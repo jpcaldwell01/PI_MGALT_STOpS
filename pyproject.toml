@@ -22,14 +22,15 @@ dependencies = [
 test = ["pytest>=8"]
 lint = ["ruff>=0.15"]
 
-# The code still runs from the repository root. Installing this only installs the
-# dependencies until the code moves into a package.
-[tool.setuptools]
-packages = []
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+mgalt_stops = ["ephemeris/data/*.mat"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "tests"]
+pythonpath = ["src", "tests"]
 addopts = "-ra --strict-markers"
 markers = ["slow: takes more than a few seconds, left out of the fast CI job"]
 filterwarnings = [

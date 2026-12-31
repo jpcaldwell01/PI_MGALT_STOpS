@@ -21,44 +21,44 @@ from types import SimpleNamespace
 import numpy as np
 from julian import to_jd
 
-import PI_MGALT_STOpS
-import PI_MGALT_STOpS_Demo
-from Algorithms.Algorithm_Parameters.parametersDE import parametersDE
-from Algorithms.Algorithm_Parameters.parametersGA import parametersGA
-from Algorithms.Algorithm_Parameters.parametersMBH import parametersMBH
-from Algorithms.Algorithm_Parameters.parametersPSO import parametersPSO
-from Algorithms.Differential_Evolution.MGALT_DE import MGALT_DE
-from Algorithms.Genetic_Algorithm.MGALT_GA import MGALT_GA
-from Algorithms.Genetic_Algorithm.MGALT_GA_mating import MGALT_GA_mating
-from Algorithms.Monotonic_Basin.MGALT_MBH import MGALT_MBH
-from Algorithms.Monotonic_Basin.MGALT_MBH_basin import MGALT_MBH_basin
-from Algorithms.Monotonic_Basin.MGALT_MBH_isFeasible import MGALT_MBH_isFeasible
-from Algorithms.Monotonic_Basin.MGALT_MBH_randomize import MGALT_MBH_randomize
-from Algorithms.Particle_Swarm.MGALT_PSO import MGALT_PSO
-from Errors.errorMain import errorMain
-from Island_Model.ISL_bestSoFarCheck import ISL_bestSoFarCheck
-from Island_Model.ISL_modReplacement import ISL_modReplacement
-from Island_Model.ISL_modSelection import ISL_modSelection
-from Options.optionsCost import optionsCost
-from Options.optionsIsland import optionsIsland
-from Options.optionsLowThrust import optionsLowThrust
-from Other_Functions.clusterPruning import clusterPruning
-from Other_Functions.genPopn import genPopn
-from Other_Functions.getConstants import getConstants
-from Other_Functions.MGALT_bestLegs import MGALT_bestLegs
-from Other_Functions.MGALT_fixToF import MGALT_fixToF
-from Other_Functions.MGALT_stateBodies import MGALT_stateBodies
-from Other_Functions.MGALT_varLimits import MGALT_varLimits
-from Other_Functions.planetBodies import planetBodies
-from Solvers.Cost_Functions.MGALT_FBSM_costFun import MGALT_FBSM_costFun
-from Solvers.Direct import MGALT_DIR_FBSM_2D as _direct_module
-from Solvers.Direct.MGALT_DIR_FBSM_2D_EOM import MGALT_DIR_FBSM_2D_EOM
-from Solvers.Indirect import MGALT_IN_FBSM_2D as _indirect_module
-from Solvers.Indirect.MGALT_IN_FBSM_2D_EOM import MGALT_IN_FBSM_2D_EOM
-from Solvers.Transfer_Conditions.MGALT_conditionsGravityAssist import MGALT_conditionsGravityAssist
-from Solvers.Transfer_Conditions.MGALT_conditionsInit import MGALT_conditionsInit
-from Solvers.Transfer_Conditions.MGALT_conditionsTransFBSM import MGALT_conditionsTransFBSM
-from Solvers.Transfer_Conditions.MGALT_convertHelioLVLH import MGALT_convertHelioLVLH
+from mgalt_stops import optimizer as PI_MGALT_STOpS
+from mgalt_stops import missions as PI_MGALT_STOpS_Demo
+from mgalt_stops.options.de import parametersDE
+from mgalt_stops.options.ga import parametersGA
+from mgalt_stops.options.mbh import parametersMBH
+from mgalt_stops.options.pso import parametersPSO
+from mgalt_stops.islands.de import MGALT_DE
+from mgalt_stops.islands.ga import MGALT_GA
+from mgalt_stops.islands.ga_mating import MGALT_GA_mating
+from mgalt_stops.islands.mbh import MGALT_MBH
+from mgalt_stops.islands.mbh_basin import MGALT_MBH_basin
+from mgalt_stops.islands.mbh_feasible import MGALT_MBH_isFeasible
+from mgalt_stops.islands.mbh_randomize import MGALT_MBH_randomize
+from mgalt_stops.islands.pso import MGALT_PSO
+from mgalt_stops.validation import errorMain
+from mgalt_stops.islands.best import ISL_bestSoFarCheck
+from mgalt_stops.islands.replacement import ISL_modReplacement
+from mgalt_stops.islands.selection import ISL_modSelection
+from mgalt_stops.options.cost import optionsCost
+from mgalt_stops.options.island import optionsIsland
+from mgalt_stops.options.thrust import optionsLowThrust
+from mgalt_stops.islands.pruning import clusterPruning
+from mgalt_stops.islands.population import genPopn
+from mgalt_stops.ephemeris.body_constants import getConstants
+from mgalt_stops.islands.best_legs import MGALT_bestLegs
+from mgalt_stops.islands.dates import MGALT_fixToF
+from mgalt_stops.ephemeris.state import MGALT_stateBodies
+from mgalt_stops.search_space import MGALT_varLimits
+from mgalt_stops.ephemeris.tables import planetBodies
+from mgalt_stops.solvers.cost import MGALT_FBSM_costFun
+from mgalt_stops.solvers import direct as _direct_module
+from mgalt_stops.solvers.direct_eom import MGALT_DIR_FBSM_2D_EOM
+from mgalt_stops.solvers import indirect as _indirect_module
+from mgalt_stops.solvers.indirect_eom import MGALT_IN_FBSM_2D_EOM
+from mgalt_stops.solvers.gravity_assist import MGALT_conditionsGravityAssist
+from mgalt_stops.solvers.conditions import MGALT_conditionsInit
+from mgalt_stops.solvers.flyby_conditions import MGALT_conditionsTransFBSM
+from mgalt_stops.solvers.lvlh import MGALT_convertHelioLVLH
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

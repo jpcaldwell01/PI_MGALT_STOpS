@@ -1,5 +1,5 @@
-import PI_MGALT_STOpS
-import PI_MGALT_STOpS_Demo
+from mgalt_stops import optimizer as PI_MGALT_STOpS
+from mgalt_stops import missions as PI_MGALT_STOpS_Demo
 
 #%% Run Mission
 
