@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from mgalt_stops.islands.sharing import BestSolutions, Offer, offer_best, receive_best
+from mgalt_stops.islands.sharing import BestSolutions, Offer, choose_offer, receive_offers
 from mgalt_stops.problem import Problem, costs_of, evaluate_all
 from mgalt_stops.progress import Progress, ProgressCallback
 
@@ -44,7 +44,7 @@ class IslandRun:
         """Mix in what the islands offered in the round before."""
         if self.migration == 0:
             return members
-        return receive_best(self.options, self.offers, self.migration - 1, self.island, members)
+        return receive_offers(self.options, self.rng, self.offers, self.migration - 1, self.island, members)
 
     def evaluate(self, members):
         """Costs and leg costs of all members, counted."""
@@ -81,7 +81,7 @@ class IslandRun:
     def finish(self, best: BestSolutions) -> IslandResult:
         """Offer the best solutions to the other islands and close the record."""
         costs, members = best.ranked()
-        self.offers[self.migration][self.island] = offer_best(self.options, self.island, costs, members)
+        self.offers[self.migration][self.island] = choose_offer(self.options, self.rng, self.island, costs, members)
         return IslandResult(
             costs,
             members,

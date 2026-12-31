@@ -109,12 +109,16 @@ class Mission:
         if not others or others[0] == 0:
             return
         order = [*range(others[0], len(islands.algorithms)), *range(others[0])]
+        methods = islands.selection_method, islands.replacement_method
+        selection, replacement = (m if isinstance(m, str) else tuple(m[i] for i in order) for m in methods)
         self.islands = replace(
             islands,
             algorithms=[islands.algorithms[i] for i in order],
             share=tuple(islands.share[i] for i in order),
             receive=tuple(islands.receive[i] for i in order),
             connections=tuple(tuple(islands.connections[i][j] for j in order) for i in order),
+            selection_method=selection,
+            replacement_method=replacement,
         )
 
     def _check_mbh_percentages(self):

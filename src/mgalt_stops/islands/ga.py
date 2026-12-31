@@ -5,7 +5,7 @@ import numpy as np
 from mgalt_stops.islands.best_legs import substitute_legs
 from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.population import random_members
-from mgalt_stops.islands.random import random_int
+from mgalt_stops.islands.random import random_float, random_int, roulette
 from mgalt_stops.islands.repair import repair_member
 from mgalt_stops.islands.sharing import BestSolutions
 
@@ -27,17 +27,40 @@ def run_ga(run: IslandRun) -> IslandResult:
 
 
 def next_generation(problem, rng, members, costs):
-    """The elite, and children of random pairs out of the elite and the tournament winners."""
+    """The elite, and children of random pairs of parents."""
     options = problem.mission.ga
-    parents = tournament(options, rng, members[np.argsort(costs)])
+    order = np.argsort(costs)
+    parents = select_parents(options, rng, members[order], costs[order])
+    elite = 0 if options.generation_method == "total_random_replacement" else options.elite
     new = np.zeros_like(members)
-    new[: options.elite] = parents[: options.elite]
-    for i in range(options.elite, len(members), 2):
+    new[:elite] = parents[:elite]
+    if len(parents) == elite:  # no cost is below the threshold
+        new[elite:] = random_members(problem, rng, len(members) - elite)
+        return new
+    for i in range(elite, len(members), 2):
         first = parents[random_int(rng, 0, len(parents) - 1)]
         second = parents[random_int(rng, 0, len(parents) - 1)]
         children = mate(problem, rng, first, second)
         new[i : i + 2] = children[: len(members) - i]
     return new
+
+
+def select_parents(options, rng, ranked, costs):
+    """The members that may have children: everyone, or the elite and those that a method selects.
+
+    ``ranked`` are the members and ``costs`` their costs, best first.
+    """
+    method, elite = options.generation_method, options.elite
+    if method == "total_random_replacement":
+        return ranked
+    if method == "natural_selection":
+        return ranked[: elite + options.keep]
+    if method == "thresholding":
+        return ranked[: max(elite, np.count_nonzero(costs <= options.threshold))]
+    if method == "weighted_random":
+        others = elite + roulette(rng, costs[elite:], options.keep, options.weight)
+        return ranked[np.concatenate((np.arange(elite), others))]
+    return tournament(options, rng, ranked)
 
 
 def tournament(options, rng, ranked):
@@ -57,10 +80,13 @@ def tournament(options, rng, ranked):
 
 
 def mate(problem, rng, parent1, parent2):
-    """Two children: crossover of the parents' bits, mutation, and reuse of remembered legs."""
+    """Two children: crossover or blending of the parents, mutation, and reuse of remembered legs."""
     options = problem.mission.ga
-    children = crossover(options, rng, parent1, parent2)
     low, high = problem.space.limits
+    if options.mating_method == "blending":
+        children = blend(options, rng, parent1, parent2, high - low)
+    else:
+        children = crossover(options, rng, parent1, parent2)
     for i in range(2):
         if rng.random() <= options.mutation_probability:
             children[i] = (high - low) * rng.random(len(low)) + low
@@ -69,6 +95,22 @@ def mate(problem, rng, parent1, parent2):
         for child in children:
             substitute_legs(problem.best_legs, rng, child, problem.space.layout)
     return [repair_member(problem, child) for child in children]
+
+
+def blend(options, rng, parent1, parent2, ranges):
+    """Children between their parents, or outside by up to the share ``out_of_bounds`` of the distance.
+
+    Each variable of a child keeps the value of its own parent if it is not chosen for blending.
+    Children of two equal parents move by up to ``out_of_bounds`` of the range of each variable instead.
+    """
+    outside = options.out_of_bounds
+    chosen = rng.random((2, len(parent1))) <= options.crossover_probability
+    if np.array_equal(parent1, parent2):
+        moves = random_float(rng, -outside, outside, chosen.shape) * ranges
+        return list(parent1 + np.where(chosen, moves, 0.0))
+    share = random_float(rng, -outside, 1 + outside, chosen.shape)
+    blended = share * parent1 + (1 - share) * parent2
+    return list(np.where(chosen, blended, [parent1, parent2]))
 
 
 def crossover(options, rng, parent1, parent2):

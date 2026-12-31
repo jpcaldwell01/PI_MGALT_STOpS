@@ -19,6 +19,11 @@ def check_choice(option, value, ported, unported=()):
         raise ValueError(f"{option} must be one of {', '.join(map(repr, (*ported, *unported)))}, not {value!r}")
 
 
+def _check_count(option, value, method):
+    if not isinstance(value, int) or value < 0:
+        raise ValueError(f"{option} must be a number of solutions for the method {method!r}, not {value!r}")
+
+
 @dataclass
 class ThrustOptions:
     """Spacecraft and engines."""
@@ -114,13 +119,15 @@ class GAOptions:
     mutation_probability: float = 0.01  # of a child getting all new variables
     cross_points: int = 30  # cuts in the binary string of a member, for 'random_crossover'
     elite: int = 1  # best members that always survive
+    # Who may have children, next to the elite. 'tournament': winners of fights. 'natural_selection': the best.
+    # 'weighted_random': random members, better ones more often. 'thresholding': all with a low cost, or a new
+    # random population if there are none. 'total_random_replacement': everyone, and no elite survives.
     generation_method: str = "tournament"
-    mating_method: str = "random_crossover"  # or 'uniform_crossover'
-    # Settings of methods that are not ported yet
-    keep: int = 50  # members kept by 'natural_selection' and 'weighted_random'
+    mating_method: str = "random_crossover"  # or 'uniform_crossover', cuts between all bits, or 'blending'
+    keep: int = 50  # members that 'natural_selection' and 'weighted_random' select, next to the elite
     threshold: float = 1000  # highest cost for 'thresholding'
-    weight: str = "cost"  # 'cost' or 'rank', for 'weighted_random'
-    out_of_bounds: float = 0.1  # for 'blending'
+    weight: str = "cost"  # chance of a member for 'weighted_random': by its 'cost' or its 'rank'
+    out_of_bounds: float = 0.1  # for 'blending': how far children may lie outside their parents, as a share
 
     def __post_init__(self):
         self.validate()
@@ -129,12 +136,17 @@ class GAOptions:
         check_choice(
             "GA generation method",
             self.generation_method,
-            ("tournament",),
-            ("total_random_replacement", "natural_selection", "thresholding", "weighted_random"),
+            ("tournament", "total_random_replacement", "natural_selection", "thresholding", "weighted_random"),
         )
         if self.elite >= self.population:
             raise ValueError("the elite of GA must be smaller than its population")
-        check_choice("GA mating method", self.mating_method, ("random_crossover", "uniform_crossover"), ("blending",))
+        if self.generation_method in ("natural_selection", "weighted_random"):
+            if not 1 <= self.keep <= self.population - self.elite:
+                raise ValueError("keep of GA must be at least 1 and leave room for the elite in the population")
+        check_choice("GA weight", self.weight, ("cost", "rank"))
+        check_choice("GA mating method", self.mating_method, ("random_crossover", "uniform_crossover", "blending"))
+        if self.out_of_bounds < 0:
+            raise ValueError("out_of_bounds of GA cannot be negative")
 
 
 @dataclass
@@ -145,11 +157,16 @@ class DEOptions:
     generations: int
     tournament_size: int  # opponents of each member, at least 2
     crossover_probability: float = 0.8
-    scale: tuple[float, float] = (0.5, 0.9)  # range of the factor on the difference of two members
+    # Range of the factor on the difference of two members, or one number for the scale method 'constant'
+    scale: tuple[float, float] | float = (0.5, 0.9)
+    # What the difference is added to: 'random', a random member. 'best_so_far', the best one.
+    # 'random_best_blend', a point between those two.
     base_method: str = "random_best_blend"
-    scale_method: str = "jitter"  # a new factor for each variable
+    scale_method: str = "jitter"  # a new factor for each variable, 'dither' for each member, or 'constant'
+    # Who goes on, out of the members and their trials. 'tournament': those that lose the fewest fights.
+    # 'natural_selection': the best. 'weighted_random': random ones, better ones more often.
     survival_method: str = "tournament"
-    weight: str = "cost"  # 'cost' or 'rank', for 'weighted_random' (not ported yet)
+    weight: str = "cost"  # chance of a member for 'weighted_random': by its 'cost' or its 'rank'
 
     def __post_init__(self):
         self.validate()
@@ -157,11 +174,12 @@ class DEOptions:
     def validate(self):
         if self.population < 4:
             raise ValueError("DE needs a population of at least 4: it combines four different members")
-        check_choice("DE base method", self.base_method, ("random_best_blend",), ("random", "best_so_far"))
-        check_choice("DE scale method", self.scale_method, ("jitter",), ("constant", "dither"))
-        check_choice(
-            "DE survival method", self.survival_method, ("tournament",), ("natural_selection", "weighted_random")
-        )
+        check_choice("DE base method", self.base_method, ("random_best_blend", "random", "best_so_far"))
+        check_choice("DE scale method", self.scale_method, ("jitter", "dither", "constant"))
+        if (self.scale_method == "constant") == isinstance(self.scale, Sequence):
+            raise ValueError("scale of DE must be one number for the scale method 'constant', and a range otherwise")
+        check_choice("DE survival method", self.survival_method, ("tournament", "natural_selection", "weighted_random"))
+        check_choice("DE weight", self.weight, ("cost", "rank"))
 
 
 @dataclass
@@ -207,22 +225,34 @@ class IslandOptions:
 
     migrations: int  # rounds after the first one
     algorithms: list[str] = field(default_factory=lambda: ["DE", "GA", "PSO", "MBH"])
-    share: Sequence[int] | int = 15  # solutions each island offers
-    receive: Sequence[int] | int = 15  # solutions each island takes in
+    # Solutions each island offers and takes in. All settings from here on can be given for each island, or
+    # once for all of them. For the methods with a threshold this is that threshold instead.
+    share: Sequence[float] | float = 15
+    receive: Sequence[float] | float = 15
     connections: Sequence[Sequence[int]] | None = None  # [giver][receiver], default: all connected
-    selection_method: str = "natural_selection"  # offers the best solutions
-    replacement_method: str = "best_n"  # takes the best of all offers
+    # What to offer. 'natural_selection': the best. 'random': any. 'rank_weighted' and 'cost_weighted': random
+    # ones, better ones more often. 'threshold': all with a cost up to ``share``.
+    selection_method: Sequence[str] | str = "natural_selection"
+    # What to take out of all offers. 'best_n': the best. 'random_n': any. 'all'. 'threshold_cost': all with a
+    # cost up to ``receive``. 'threshold_percent': the best, as a share ``receive`` of all offers from 0 to 1.
+    replacement_method: Sequence[str] | str = "best_n"
 
     def __post_init__(self):
         count = len(self.algorithms)
         self.algorithms = list(self.algorithms)
-        if isinstance(self.share, int):
+        if isinstance(self.share, (int, float)):
             self.share = (self.share,) * count
-        if isinstance(self.receive, int):
+        if isinstance(self.receive, (int, float)):
             self.receive = (self.receive,) * count
         if self.connections is None:
             self.connections = ((1,) * count,) * count
         self.validate()
+
+    def selection_of(self, island: int) -> str:
+        return self.selection_method if isinstance(self.selection_method, str) else self.selection_method[island]
+
+    def replacement_of(self, island: int) -> str:
+        return self.replacement_method if isinstance(self.replacement_method, str) else self.replacement_method[island]
 
     def validate(self):
         for name in self.algorithms:
@@ -231,15 +261,24 @@ class IslandOptions:
         sizes = [len(self.share), len(self.receive), len(self.connections), *map(len, self.connections)]
         if any(size != count for size in sizes):
             raise ValueError(f"share, receive and connections must have a value for each of the {count} islands")
-        check_choice(
-            "selection method",
-            self.selection_method,
-            ("natural_selection",),
-            ("random", "threshold", "rank_weighted", "cost_weighted"),
-        )
-        check_choice(
-            "replacement method",
-            self.replacement_method,
-            ("best_n",),
-            ("all", "random_n", "threshold_cost", "threshold_percent"),
-        )
+        for methods in (self.selection_method, self.replacement_method):
+            if not isinstance(methods, str) and len(methods) != count:
+                raise ValueError(f"give one selection and replacement method, or one for each of the {count} islands")
+        for i in range(count):
+            selection, replacement = self.selection_of(i), self.replacement_of(i)
+            check_choice(
+                "selection method",
+                selection,
+                ("natural_selection", "random", "rank_weighted", "cost_weighted", "threshold"),
+            )
+            check_choice(
+                "replacement method",
+                replacement,
+                ("best_n", "random_n", "all", "threshold_cost", "threshold_percent"),
+            )
+            if selection != "threshold":
+                _check_count("share", self.share[i], selection)
+            if replacement in ("best_n", "random_n"):
+                _check_count("receive", self.receive[i], replacement)
+            if replacement == "threshold_percent" and not 0 <= self.receive[i] <= 1:
+                raise ValueError("receive must lie between 0 and 1 for the replacement method 'threshold_percent'")

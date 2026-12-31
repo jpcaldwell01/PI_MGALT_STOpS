@@ -4,6 +4,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from mgalt_stops.islands.random import roulette
+
 NO_COST = 999999999999999999999.0
 
 
@@ -40,19 +42,44 @@ class BestSolutions:
         return self.costs[order], self.members[order]
 
 
-def offer_best(options, island, costs, members) -> Offer:
+def choose_offer(options, rng, island, costs, members) -> Offer:
     """The solutions an island shares, out of ``costs`` and ``members`` that are sorted."""
-    count = options.share[island]
-    return Offer(costs[:count].copy(), members[:count].copy())
+    method, share = options.selection_of(island), options.share[island]
+    if method == "threshold":
+        chosen = costs <= share
+    elif method == "natural_selection":
+        chosen = slice(share)
+    else:
+        count = min(share, len(costs))
+        if method == "random":
+            chosen = rng.choice(len(costs), count, replace=False)
+        else:
+            chosen = roulette(rng, costs, count, method.removesuffix("_weighted"))
+        chosen = np.sort(chosen)
+    return Offer(costs[chosen].copy(), members[chosen].copy())
 
 
-def receive_best(options, offers, migration, island, members):
-    """Replace the first members by the best different solutions that connected islands offered in a round."""
+def receive_offers(options, rng, offers, migration, island, members):
+    """Replace the first members by different solutions that connected islands offered in a round."""
     received = {}
     for giver, offer in enumerate(offers[migration]):
         if offer is not None and options.connections[giver][island]:
             received.update(zip(*offer, strict=True))
-    count = min(options.receive[island], len(members), len(received))
-    for i, cost in enumerate(sorted(received)[:count]):
+    chosen = _choose_received(options, rng, island, sorted(received))[: len(members)]
+    for i, cost in enumerate(chosen):
         members[i] = received[cost]
     return members
+
+
+def _choose_received(options, rng, island, costs):
+    """The costs of the solutions that an island takes in, out of all that it is offered, best first."""
+    method, receive = options.replacement_of(island), options.receive[island]
+    if method == "all":
+        return costs
+    if method == "random_n":
+        return [costs[i] for i in rng.permutation(len(costs))[:receive]]
+    if method == "threshold_cost":
+        return [cost for cost in costs if cost <= receive]
+    if method == "threshold_percent":
+        return costs[: int(receive * len(costs) + 0.5)]
+    return costs[:receive]

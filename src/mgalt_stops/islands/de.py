@@ -6,7 +6,7 @@ from mgalt_stops.islands.best_legs import substitute_legs
 from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.population import random_members
 from mgalt_stops.islands.pruning import prune_to_clusters
-from mgalt_stops.islands.random import random_float, random_int
+from mgalt_stops.islands.random import random_float, random_int, roulette
 from mgalt_stops.islands.repair import repair_member
 from mgalt_stops.islands.sharing import BestSolutions
 
@@ -44,11 +44,13 @@ def run_de(run: IslandRun) -> IslandResult:
 
 def trial_members(problem, rng, members, costs):
     """A trial for every member: some variables come from a base vector plus the scaled
-    difference of two other members. Base vectors lie between a random member and the best."""
-    count = len(members)
-    bases = _base_indices(rng, count)
-    best = members[np.argmin(costs)]
-    base_vectors = members[bases] + rng.random((count, 1)) * (best - members[bases])
+    difference of two other members."""
+    count, method = len(members), problem.mission.de.base_method
+    best = np.argmin(costs)
+    bases = np.full(count, best) if method == "best_so_far" else _base_indices(rng, count)
+    base_vectors = members[bases]
+    if method == "random_best_blend":
+        base_vectors = members[bases] + rng.random((count, 1)) * (members[best] - members[bases])
     return np.array([_trial(problem, rng, members, i, bases[i], base_vectors[i]) for i in range(count)])
 
 
@@ -64,7 +66,9 @@ def _trial(problem, rng, members, target, base, base_vector):
     options, genes = problem.mission.de, members.shape[1]
     first = _other_member(rng, len(members), (target, base))
     second = _other_member(rng, len(members), (target, base, first))
-    scale = random_float(rng, *options.scale, genes)
+    scale = options.scale
+    if options.scale_method != "constant":
+        scale = random_float(rng, *options.scale, genes if options.scale_method == "jitter" else None)
     mutant = base_vector + scale * (members[first] - members[second])
     trial = np.where(rng.random(genes) <= options.crossover_probability, mutant, members[target])
     if problem.mission.best_leg_tracking:
@@ -80,12 +84,21 @@ def _other_member(rng, count, taken):
 
 
 def survivors(options, rng, members, costs, leg_costs):
-    """The half that loses the fewest fights against random opponents: members, costs and leg costs."""
-    losses = np.zeros(len(members))
-    for i in range(len(members)):
-        opponents = [j for j in range(len(members)) if j != i]
+    """The half that goes on: members, costs and leg costs."""
+    order = _order_of_survival(options, rng, costs)[: len(members) // 2]
+    return members[order], costs[order], leg_costs[order]
+
+
+def _order_of_survival(options, rng, costs):
+    if options.survival_method == "natural_selection":
+        return np.argsort(costs)
+    if options.survival_method == "weighted_random":
+        return roulette(rng, costs, len(costs) // 2, options.weight)
+    # Those that lose the fewest fights against random opponents
+    losses = np.zeros(len(costs))
+    for i in range(len(costs)):
+        opponents = [j for j in range(len(costs)) if j != i]
         for _ in range(options.tournament_size):
             opponent = opponents.pop(random_int(rng, 0, len(opponents) - 1))
             losses[i] += costs[opponent] <= costs[i]
-    order = np.argsort(losses)[: len(members) // 2]
-    return members[order], costs[order], leg_costs[order]
+    return np.argsort(losses)

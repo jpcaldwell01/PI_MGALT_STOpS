@@ -32,8 +32,9 @@ from mgalt_stops.islands import best_legs, de, ga, mbh, pso
 from mgalt_stops.islands.island import IslandRun
 from mgalt_stops.islands.population import random_members
 from mgalt_stops.islands.pruning import prune_to_clusters
+from mgalt_stops.islands.random import roulette as roulette_wheel
 from mgalt_stops.islands.repair import repair_dates
-from mgalt_stops.islands.sharing import BestSolutions, empty_offers, offer_best, receive_best
+from mgalt_stops.islands.sharing import BestSolutions, choose_offer, empty_offers, receive_offers
 from mgalt_stops.missions import MISSIONS, get_mission
 from mgalt_stops.optimizer import ALGORITHMS, RunResult, optimize
 from mgalt_stops.options import CostOptions, DEOptions, GAOptions, IslandOptions, MBHOptions, PSOOptions, ThrustOptions
@@ -352,8 +353,10 @@ def octave_mission(inputs):
     )
 
 
-def island_settings(islands, migrations, share, connections=None):
-    return IslandOptions(migrations, list(islands), share=share, receive=share, connections=connections)
+def island_settings(islands, migrations, share, connections=None, **methods):
+    """``methods``: receive (default: like share), selection_method, replacement_method."""
+    options = {"share": share, "receive": share, "connections": connections, **methods}
+    return IslandOptions(migrations, list(islands), **options)
 
 
 def sharing_by_algorithm(mission):
@@ -418,6 +421,7 @@ def set_algorithms(
     migrations=1,
     share=3,
     connections=None,
+    sharing=None,
     **changes,
 ):
     """Copy of the mission with tiny algorithm settings. ``changes`` e.g. GA={'Npop': 6}."""
@@ -426,7 +430,7 @@ def set_algorithms(
     config.parallel = parallel
     if leg_tracking is not None:
         config.best_leg_tracking = leg_tracking
-    config.islands = island_settings(islands, migrations, share, connections)
+    config.islands = island_settings(islands, migrations, share, connections, **(sharing or {}))
     presets = algorithm_presets()
     tiny = {
         "GA": {**presets["GA"]["75_30"], "Npop": 6, "Ngen": 3, "T": 2},
@@ -885,8 +889,28 @@ def de_base_vectors(count):
     return de._base_indices(new_rng(), count)
 
 
+def roulette(costs, count, weight):
+    """Indices of members picked by a roulette wheel."""
+    return roulette_wheel(new_rng(), costs, count, weight)
+
+
+def ga_parents(mission, ranked, costs):
+    """The members that may have children, out of members sorted by cost."""
+    return ga.select_parents(mission.config.ga, new_rng(), np.array(ranked), np.array(costs, dtype=float))
+
+
+def ga_blend(mission, parent1, parent2, ranges):
+    return ga.blend(mission.config.ga, new_rng(), np.array(parent1), np.array(parent2), np.array(ranges))
+
+
+def de_survivors(mission, costs):
+    """Costs of the half that goes on."""
+    costs = np.array(costs, dtype=float)
+    return de.survivors(mission.config.de, new_rng(), costs[:, None], costs, costs[:, None])[1]
+
+
 def de_trials(mission, members):
-    """A trial member for every member."""
+    """A trial member for every member. The first one has the lowest cost."""
     members = np.array(members)
     return de.trial_members(mission.problem, new_rng(), members, np.arange(len(members), dtype=float))
 
@@ -930,14 +954,14 @@ def update_best(costs, members, best_costs, best_members):
 
 def select_for_sharing(island, costs, members, selected, index, migration):
     order = np.argsort(costs)
-    selected[migration][index] = offer_best(
-        _islands(island), index, np.array(costs, dtype=float)[order], np.array(members)[order]
+    selected[migration][index] = choose_offer(
+        _islands(island), new_rng(), index, np.array(costs, dtype=float)[order], np.array(members)[order]
     )
     return selected
 
 
 def receive_shared(island, selected, migration, index, population):
-    return receive_best(_islands(island), selected, migration, index, np.array(population, dtype=float))
+    return receive_offers(_islands(island), new_rng(), selected, migration, index, np.array(population, dtype=float))
 
 
 def prune_clusters(mission, dates):

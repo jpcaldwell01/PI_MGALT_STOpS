@@ -71,24 +71,6 @@ def test_command_line_rejects_unknown_missions(capsys):
     assert "demo_short" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(
-    "name, value",
-    [
-        ("GA.mate_method", "blending"),
-        ("GA.gen_method", "natural_selection"),
-        ("GA.gen_method", "thresholding"),
-        ("DE.sel_method", "best_so_far"),
-        ("DE.F_method", "dither"),
-        ("DE.surv_method", "weighted_random"),
-    ],
-)
-def test_options_that_are_not_ported_say_so(mission, name, value):
-    m = adapter.set_algorithms(mission("indirect_2"))
-    adapter.change_input(m, name, value)
-    with pytest.raises(NotImplementedError, match=value):
-        adapter.check_inputs(m)
-
-
 def test_unknown_methods_are_rejected(mission):
     m = adapter.set_algorithms(mission("indirect_2"))
     adapter.change_input(m, "GA.mate_method", "magic")
