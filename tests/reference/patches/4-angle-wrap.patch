@@ -1,0 +1,24 @@
+--- a/Solvers/Cost_Functions/MGALT_FBSM_costFun.py
++++ b/Solvers/Cost_Functions/MGALT_FBSM_costFun.py
+@@ -71,7 +71,9 @@
+         J_trans = J_trans + (opts['cost']['R']*JR)
+     
+         # ---------- Minimize Final Angular Displacement Error ----------------
+-        JT = (ang[0] - ang[1])**2/(opts['cost']['tolTheta']**2)
++        dang = ang[0] - ang[1]
++        dang = dang - 360*np.round(dang/360)    # shortest way around the circle
++        JT = dang**2/(opts['cost']['tolTheta']**2)
+         J_trans = J_trans + (opts['cost']['Theta']*JT)
+     
+         # ---------- Minimize Final Radial Velocity Error ---------------------
+@@ -96,7 +98,9 @@
+             J_trans[0,i4] = J_trans[0,i4] + (opts['cost']['R']*JR)
+         
+             # ---------- Minimize Final Angular Displacement Error ----------------
+-            JT = (ang[i4,0] - ang[i4,1])**2/(opts['cost']['tolTheta']**2)
++            dang = ang[i4,0] - ang[i4,1]
++            dang = dang - 360*np.round(dang/360)    # shortest way around the circle
++            JT = dang**2/(opts['cost']['tolTheta']**2)
+             J_trans[0,i4] = J_trans[0,i4] + (opts['cost']['Theta']*JT)
+         
+             # ---------- Minimize Final Radial Velocity Error ---------------------

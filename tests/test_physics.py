@@ -29,7 +29,8 @@ def test_cost_is_the_weighted_match_point_error(mission, name):
     t = adapter.evaluate(m, random_member(m))
     c = m.spec["cost"]
     gap = t.forward_end - t.backward_end
-    gap[:, 1] = t.forward_end[:, 1] % 360 - t.backward_end[:, 1] % 360
+    around = abs(gap[:, 1]) % 360
+    gap[:, 1] = np.minimum(around, 360 - around)
     legs = ((gap[:, :4] / [c["tolR"], c["tolTheta"], c["tolU"], c["tolV"]]) ** 2).sum(axis=1)
     np.testing.assert_allclose(t.leg_costs, legs, rtol=1e-9)
 
@@ -206,3 +207,42 @@ def test_velocity_change_before_each_flyby_uses_the_mass_of_its_leg(mission):
             m, t.dates[flyby, 1], flyby + 1, x[m.tof_index(flyby)], t.forward_end[flyby, 4], [0.6, -0.5]
         )
         np.testing.assert_allclose(t.backward_start[flyby, 2:4], arrival["polar"][2:], rtol=1e-9)
+
+
+@pytest.mark.parametrize("name", SOLVED)
+@pytest.mark.parametrize(
+    "forward, backward, apart",
+    [
+        (359, 1, 2),
+        (1, 359, 2),
+        (0.5, 0.25, 0.25),
+        (-1, 1, 2),
+        (180, 0, 180),
+        (0, 180, 180),
+        (270, 90, 180),
+        (181, 0, 179),
+        (0, 179, 179),
+        (361, 359, 2),
+        (725, 3, 2),
+        (-355, 730, 5),
+        (720, 0, 0),
+    ],
+)
+def test_angle_errors_go_the_short_way_around(mission, name, forward, backward, apart):
+    """User decision: 359 and 1 degrees are 2 degrees apart."""
+    m = mission(name)
+    same = np.ones((m.legs, 2))
+    total, legs = adapter.match_cost(m, same, [[forward, backward]] * m.legs, same, same, same)
+    np.testing.assert_allclose(legs, (apart / m.spec["cost"]["tolTheta"]) ** 2, rtol=1e-12)
+    assert total == pytest.approx(m.legs * legs[0])
+
+
+@pytest.mark.parametrize("name", SOLVED)
+def test_members_across_zero_degrees_are_not_punished(mission, name):
+    """The angle term of a whole evaluation never exceeds that of half a circle."""
+    m = mission(name)
+    c = m.spec["cost"]
+    for _ in range(5):
+        t = adapter.evaluate(m, random_member(m))
+        others = (((t.forward_end - t.backward_end)[:, [0, 2, 3]] / [c["tolR"], c["tolU"], c["tolV"]]) ** 2).sum(axis=1)
+        assert (t.leg_costs - others <= (180 / c["tolTheta"]) ** 2 * (1 + 1e-9)).all()

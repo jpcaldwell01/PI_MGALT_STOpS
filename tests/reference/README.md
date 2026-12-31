@@ -56,6 +56,7 @@ as described above, never from the new code. The tests use the last set that a m
 | `orbit3d_fixed` | 1 | stored for all; differs for the members tagged `orbit3d_z` |
 | `last_leg_mass_fixed` | 1, 2 | `direct_2_onoff-switching`, `direct_2-good_0`, `direct_2-clean_good` |
 | `costates_fixed` | 1, 2, 3 | those tagged `indirect_single_costates` or `indirect_middle_legs`, and `indirect_5-clean_*` |
+| `angle_wrapped` | 1, 2, 3, 4 | the 21 members with a leg whose angles differ by more than 180 degrees |
 
 The tag `direct_last_leg_mass` is missing on two members. The bug also acts with variable thrust: a segment of exactly 0 N
 burns nothing, and both have one after the last match point. So `direct_2-clean_good` was not free of bugs: its cost moves
@@ -64,3 +65,7 @@ by 0.7 percent.
 The costs of `indirect_5-clean_*` only move by 1e-7 to 4e-7, as planned: their middle legs have the costates of the outer
 legs and controls of 1e-5, so only the mass in the velocity change before a flyby is left of the bug. That moves some start
 states and small leg costs by more than the tests allow, hence their second set.
+
+`angle_wrapped` is a decision of the author, not a bug found in the code: 359 and 1 degrees are 2 degrees apart. It changes
+`cost` and `leg_costs` only, by up to 75 percent, also for `clean_*` members. One case of `match_cost` in `helpers.json` has
+a second set too, made with patch 4.

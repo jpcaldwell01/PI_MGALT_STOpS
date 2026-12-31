@@ -66,7 +66,7 @@ def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: 
     forward_end = np.array([leg.forward.end for leg in legs])
     backward_end = np.array([leg.backward.end for leg in legs])
     times = np.array([steering.flight_times(leg) for leg in range(setup.legs)])
-    costs = match_costs(setup, _angle_in_circle(forward_end), _angle_in_circle(backward_end), times)
+    costs = match_costs(setup, forward_end, backward_end, times)
     return Evaluation(
         np.sum(costs),
         costs,
@@ -76,9 +76,3 @@ def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: 
         backward_end,
         tuple(legs),
     )
-
-
-def _angle_in_circle(states):
-    states = states.copy()
-    states[:, 1] = (states[:, 1] / 360 - np.floor(states[:, 1] / 360)) * 360
-    return states

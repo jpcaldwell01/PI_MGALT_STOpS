@@ -91,8 +91,9 @@ def test_match_cost(mission, case):
     total, legs = adapter.match_cost(
         mission(case["spec"]), *(case[k] for k in ("radius", "angle", "v_rad", "v_tan", "time"))
     )
-    close(total, case["expected"]["total"])
-    close(legs, case["expected"]["legs"])
+    expected = case.get("angle_wrapped", case["expected"])
+    close(total, expected["total"])
+    close(legs, expected["legs"])
 
 
 @cases("state_derivative", lambda c: c["spec"]["solver"][6:8])
