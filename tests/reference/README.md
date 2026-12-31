@@ -1,0 +1,48 @@
+# Reference values
+
+These files hold what the code returned **before** the refactoring (solver code of commit `537bdaf`).
+They protect the results of the thesis code. Never regenerate them to make a test pass.
+
+| File | Content |
+|---|---|
+| `trajectories.json` | 57 member vectors for both solvers and 1, 2 and 5 transfers, with the complete mission, the costs, the states at both ends of each half leg, the masses and the dates |
+| `helpers.json` | Inputs and outputs of the deterministic helpers |
+| `good_members.json` | Low-cost members used as input: the best member of a `demo_short` run, and results of short random searches |
+| `generate_reference.py` | The script that made the first two. It only works on that commit and the tests do not need it |
+
+## Two values per trajectory
+
+`value` is what the code returned. `tight` is the result of the same equations with DOP853 at rtol 3e-14 and
+atol 1e-14 (converged to 4e-10 or better, see `tight_uncertainty`). Their difference is the integration error of the
+original code. Relative error of the cost:
+
+| Members | Smallest | Median | Largest |
+|---|---|---|---|
+| indirect, 1 transfer | 1.2e-5 | 5.0e-5 | 1.6e-4 |
+| indirect, 2 transfers | 5.6e-7 | 1.2e-5 | 2.9e-4 |
+| indirect, 5 transfers | 1.1e-7 | 2.6e-6 | 2.9e-5 |
+| direct, 1 transfer | 1.6e-8 | 2.9e-7 | 9.5e-6 |
+| direct, 2 transfers | 1.0e-8 | 1.4e-7 | 6.9e-7 |
+| direct, 5 transfers | 4.2e-9 | 4.9e-8 | 1.5e-7 |
+
+The indirect solver passes rtol=1e-8 to `solve_ivp` but leaves atol at SciPy's default of 1e-6, which decides the
+accuracy because the states are of order 1. A new integrator may therefore return anything between `value` and
+`tight`, plus 1e-6 relative. `tests/compare.py` holds that rule.
+
+## Known bugs in the stored values
+
+The original code has bugs that change costs. `known_bugs` lists the ones each member is exposed to:
+
+| Tag | Bug | Effect of fixing it on the cost |
+|---|---|---|
+| `orbit3d_z` | `orbit3D.py` uses the velocity Vx as the position z | 2e-8 to 5e-5 relative |
+| `indirect_single_costates` | the indirect solver reads the arrival costates of a single transfer from genes 4, 3, 2 | large |
+| `indirect_middle_legs` | the indirect solver gives middle legs the costates of the outer legs, and the mass of the first leg | 0.6 to 7 percent |
+| `direct_last_leg_mass` | the direct solver uses one segment's on/off switch for the whole last leg when it computes the arrival mass | only with on/off thrust |
+
+Members without tags (`clean_*`) were chosen so that no known bug affects them. **They must keep passing when
+the bugs are fixed**, to 1e-6 plus the integration error.
+
+For `orbit3d_z` the file also holds complete values from the original code with only that bug corrected
+(`orbit3d_fixed`). The commit that fixes the bug switches `REFERENCE_VARIANT` in `tests/adapter.py`.
+For the two costate bugs, the commit that fixes them must mark exactly the tagged members as superseded and say so in the changelog.
