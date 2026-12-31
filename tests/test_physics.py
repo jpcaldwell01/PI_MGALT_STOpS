@@ -250,6 +250,37 @@ def test_angle_errors_go_the_short_way_around(mission, name, forward, backward, 
     assert total == pytest.approx(m.legs * legs[0])
 
 
+@pytest.mark.parametrize("name", ["indirect_2", "direct_1"])
+@pytest.mark.parametrize(
+    "radius, forward, backward, tolerance, feasible",
+    [
+        # At 1 DU, 1 degree is an arc of 0.01745 DU
+        (1.0, 100, 101, 0.0175, True),
+        (1.0, 100, 101, 0.0174, False),
+        (1.0, 101, 100, 0.0174, False),
+        # Farther out the same angle is a longer arc
+        (5.0, 100, 101, 0.0873, True),
+        (5.0, 100, 101, 0.0872, False),
+        # The short way around
+        (1.0, 359, 1, 0.0350, True),
+        (1.0, 359, 1, 0.0348, False),
+        (1.0, -1, 1, 0.0350, True),
+        (1.0, -1, 1, 0.0348, False),
+        (1.0, 0, 0.5, 0.0088, True),
+        (1.0, 725, 5, 1e-9, True),
+        (1.0, 90, 270, 3.14, False),
+    ],
+)
+def test_arcs_meet_if_their_distance_along_the_orbit_is_small_too(
+    mission, name, radius, forward, backward, tolerance, feasible
+):
+    m = mission(name)
+    x = (m.low + m.high) / 2
+    dates = adapter.evaluate(m, x).dates
+    ends = [[[radius, angle, 0.1, 0.8, 1000]] * m.legs for angle in (forward, backward)]
+    assert adapter.is_feasible(m, dates, *ends, tolerance, 1) == [feasible] * m.legs
+
+
 @pytest.mark.parametrize("name", SOLVED)
 def test_members_across_zero_degrees_are_not_punished(mission, name):
     """The angle term of a whole evaluation never exceeds that of half a circle."""

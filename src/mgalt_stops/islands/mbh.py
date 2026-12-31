@@ -17,6 +17,7 @@ from mgalt_stops.islands.repair import repair_dates, repair_member
 from mgalt_stops.islands.sharing import BestSolutions
 from mgalt_stops.numerics.threads import map_threads
 from mgalt_stops.problem import costs_of, evaluate, evaluate_all
+from mgalt_stops.solvers.cost import angle_gap
 from mgalt_stops.solvers.encounter import enters_sphere
 from mgalt_stops.solvers.evaluation import with_trajectory
 from mgalt_stops.solvers.setup import FORWARD_ONLY, SEGMENTED
@@ -140,6 +141,8 @@ def _is_feasible(problem, result, tolerance):
 def feasible_legs(problem, result, tolerance):
     """For each leg, whether both arcs meet within ``tolerance`` [DU, DU/TU] at the match point.
 
+    The tolerance holds for each part of the gap: the distances away from the Sun and along the orbit,
+    which is the angle between both ends times the radius, and the radial and tangential velocities.
     With forward shooting, whether the trajectory enters the target's sphere of influence, made larger
     by the share ``tolerance``. No leg is feasible if a date lies outside the limits or the integration failed.
     """
@@ -157,7 +160,6 @@ def feasible_legs(problem, result, tolerance):
         samples = max(2, PATH_POINTS // setup.segments) if solver in SEGMENTED else PATH_POINTS
         flight = with_trajectory(solver, setup, result, samples).legs[0].forward
         return [enters_sphere(flight.states[:, -5:], result.backward_end[0], radius)]
-    # Radius, radial and tangential velocity have to agree, and the angle in its sign only
-    gaps = np.abs(result.forward_end - result.backward_end)[:, [0, 2, 3]]
-    same_side = np.all(np.sign(result.forward_end[:, :2]) == np.sign(result.backward_end[:, :2]), axis=1)
-    return list(np.all(gaps <= tolerance, axis=1) & same_side)
+    gaps = (result.forward_end - result.backward_end)[:, :4]
+    gaps[:, 1] = result.forward_end[:, 0] * np.radians(angle_gap(gaps[:, 1]))
+    return list(np.all(np.abs(gaps) <= tolerance, axis=1))

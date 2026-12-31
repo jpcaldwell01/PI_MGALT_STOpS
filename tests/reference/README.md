@@ -61,6 +61,7 @@ as described above, never from the new code. The tests use the last set that a m
 | `sun_centred` | 1 to 6 | all 57 |
 | `flyby_vector` | 1 to 7 | the 39 members with a flyby |
 | `arrival_mass` | 1 to 8 | the 19 members of `indirect_2` and `indirect_5` |
+| `feasible_angle` | 1 to 9 | none; two cases of `is_feasible` in `helpers.json` |
 
 The tag `direct_last_leg_mass` is missing on two members. The bug also acts with variable thrust: a segment of exactly 0 N
 burns nothing, and both have one after the last match point. So `direct_2-clean_good` was not free of bugs: its cost moves
@@ -97,3 +98,8 @@ angle of the hyperbola. The 18 members with a single leg are bit-identical. Cost
 point. Patch 8 uses the mass at the planet, as the direct solver always did. The other 38 members are bit-identical.
 Costs move by -8 to +15 percent, and `indirect_2-good_0` and `indirect_2-clean_good`, optimized for the old mass, by 2.6
 times.
+
+`feasible_angle`: for monotonic basin hopping, the original compared the angles of both arcs by their sign only. With
+patch 9 the distance along the orbit has to be within the tolerance too, the short way around the circle. The solvers do
+not use it, so all members are bit-identical. The two cases labelled "angle ignored", 40 degrees apart, are not feasible
+now.

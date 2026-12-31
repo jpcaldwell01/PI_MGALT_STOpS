@@ -1,0 +1,30 @@
+--- a/Algorithms/Monotonic_Basin/MGALT_MBH_isFeasible.py
++++ b/Algorithms/Monotonic_Basin/MGALT_MBH_isFeasible.py
+@@ -202,8 +202,11 @@
+             # Check feasibility of position X and Y
+             if (abs(norm_pos_fs-norm_pos_bs) <= (tol*per_feas)):
+                 
+-                # Make sure in the same quadrant
+-                if (np.sign(forward[-1,4]) == np.sign(backward[-1,4])) and (np.sign(forward[-1,5]) == np.sign(backward[-1,5])):
++                # The distance along the orbit counts as much as the one in radius: the angle between both
++                # ends the short way around the circle, times the radius
++                angle = abs(forward[-1,5]-backward[-1,5]) % 360
++                angle = min(angle,360-angle)
++                if norm_pos_fs*np.pi/180*angle <= (tol*per_feas):
+                     check[0] = 1
+             
+             # Check feasibility of radial velocity
+@@ -251,8 +254,11 @@
+             # Check feasibility of position X and Y
+             if abs(norm_pos_fs-norm_pos_bs) <= (tol*per_feas):
+                 
+-                # Make sure in the same quadrant
+-                if np.sign(forward[-1,1]) == np.sign(backward[-1,1]) and np.sign(forward[-1,2]) == np.sign(backward[-1,2]):
++                # The distance along the orbit counts as much as the one in radius: the angle between both
++                # ends the short way around the circle, times the radius
++                angle = abs(forward[-1,2]-backward[-1,2]) % 360
++                angle = min(angle,360-angle)
++                if norm_pos_fs*np.pi/180*angle <= (tol*per_feas):
+                     check[0] = 1
+             
+             # Check feasibility of radial velocity

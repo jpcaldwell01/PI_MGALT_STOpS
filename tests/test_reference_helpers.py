@@ -117,7 +117,7 @@ def test_is_feasible(mission, case):
     actual = adapter.is_feasible(
         mission(case["spec"]), *(case[k] for k in ("dates", "forward_end", "backward_end", "tolerance", "percent"))
     )
-    assert actual == case["expected"]
+    assert actual == current(case)
 
 
 @cases("fix_dates", lambda c: f"{len(c['spec']['bodies']) - 1}legs-{c['label'].replace(' ', '_')}")

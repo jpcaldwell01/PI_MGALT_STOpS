@@ -21,6 +21,7 @@ VARIANTS = (
     "sun_centred",
     "flyby_vector",
     "arrival_mass",
+    "feasible_angle",
 )
 
 
