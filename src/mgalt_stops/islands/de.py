@@ -55,15 +55,9 @@ def trial_members(problem, rng, members, costs):
 def _base_indices(rng, count):
     """Random order of all members in which none is in its own place."""
     while True:
-        available = list(range(count))
-        bases = [available.pop(random_int(rng, 0, len(available) - 1)) for _ in range(count)]
-        for _ in range(12):
-            if all(base != i for i, base in enumerate(bases)):
-                return bases
-            for i in range(count):
-                if bases[i] == i:
-                    other = i - 1 if i > 1 else i + 1
-                    bases[i], bases[other] = bases[other], bases[i]
+        bases = rng.permutation(count)
+        if np.all(bases != np.arange(count)):
+            return bases
 
 
 def _trial(problem, rng, members, target, base, base_vector):

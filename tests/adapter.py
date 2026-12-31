@@ -681,6 +681,11 @@ def pso_own_best_costs(mission, costs_by_step):
     return swarm.own_best_costs
 
 
+def de_base_vectors(count):
+    """For each member, the index of the member its base vector starts from."""
+    return de._base_indices(new_rng(), count)
+
+
 def de_trials(mission, members):
     """A trial member for every member."""
     members = np.array(members)

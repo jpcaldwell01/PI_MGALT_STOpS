@@ -464,6 +464,19 @@ def test_crossover_does_not_shift_the_variables(mission):
     assert abs(np.mean(genes - start)) < 1e-4
 
 
+@pytest.mark.parametrize("count", [4, 7])
+def test_de_base_vectors_never_start_from_the_member_itself(count):
+    """And come from every other member about as often. Each member is used once."""
+    used = np.zeros((count, count))
+    for _ in range(3000):
+        bases = adapter.de_base_vectors(count)
+        np.testing.assert_array_equal(np.sort(bases), np.arange(count))
+        used[np.arange(count), bases] += 1
+    assert (np.diag(used) == 0).all()
+    others = used[~np.eye(count, dtype=bool)] / 3000 * (count - 1)
+    np.testing.assert_allclose(others, 1, atol=0.25)
+
+
 # ---- On/off thrust ---------------------------------------------------------------------- #
 
 
