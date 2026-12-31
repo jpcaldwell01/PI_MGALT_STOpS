@@ -77,8 +77,11 @@ def _evaluation(member, dates, states, leg_costs, solved):
     )
 
 
-def with_trajectory(solver: str, setup: SolverSetup, evaluation: Evaluation) -> Evaluation:
-    """The evaluation with its trajectory. It repeats the integration, and keeps points for plots."""
+def with_trajectory(solver: str, setup: SolverSetup, evaluation: Evaluation, samples: int = SAMPLES) -> Evaluation:
+    """The evaluation with its trajectory. It repeats the integration, and keeps points for plots.
+
+    ``samples`` is their number per arc, or per segment if the solver has segments.
+    """
     if evaluation.dates is None:
         return evaluation
     legs = []
@@ -86,11 +89,14 @@ def with_trajectory(solver: str, setup: SolverSetup, evaluation: Evaluation) -> 
         flight_time = evaluation.member[setup.genes.time_of_flight[leg]] * 86400 / TU
         forward_start, backward_start = evaluation.forward_start[leg], evaluation.backward_start[leg]
         if solver in FORWARD_ONLY:
-            forward, backward = _trace(solver, setup, evaluation.member, leg, forward_start, 0, flight_time), None
+            forward, backward = (
+                _trace(solver, setup, evaluation.member, leg, forward_start, 0, flight_time, samples),
+                None,
+            )
         else:
             match = flight_time / 2
-            forward = _trace(solver, setup, evaluation.member, leg, forward_start, 0, match)
-            backward = _trace(solver, setup, evaluation.member, leg, backward_start, match, 0)
+            forward = _trace(solver, setup, evaluation.member, leg, forward_start, 0, match, samples)
+            backward = _trace(solver, setup, evaluation.member, leg, backward_start, match, 0, samples)
         legs.append(
             Leg(
                 departure,
@@ -104,27 +110,27 @@ def with_trajectory(solver: str, setup: SolverSetup, evaluation: Evaluation) -> 
     return replace(evaluation, legs=tuple(legs))
 
 
-def _trace(solver, setup, member, leg, start, first, last):
+def _trace(solver, setup, member, leg, start, first, last, samples):
     """The arc that starts with the state ``start`` at the time ``first`` and ends at ``last``.
 
     It is a forward arc if ``first`` is 0. The times of a backward arc count down to 0 at the match point.
     """
     is_forward = first == 0
     if solver not in SEGMENTED:
-        states = np.empty((SAMPLES, 8))
+        states = np.empty((samples, 8))
         sample_arc = sample_free if solver == LT_INDIRECT else sample_indirect
         sample_arc(setup, member, leg, is_forward, start, last - first, states)
-        return Arc(np.linspace(first, last, SAMPLES), states)
+        return Arc(np.linspace(first, last, samples), states)
 
     first_gene = setup.genes.steering[leg]
     genes = member[first_gene : first_gene + 2 * setup.segments].reshape(-1, 2)
     if solver not in FORWARD_ONLY:
         half = setup.segments // 2
         genes = genes[:half] if is_forward else genes[half:][::-1]
-    states = np.empty((len(genes), SAMPLES, 5))
+    states = np.empty((len(genes), samples, 5))
     sample_direct(setup, member, leg, is_forward, start, last - first, states)
 
     edges = np.linspace(first, last, len(genes) + 1)
     segment_times = np.column_stack((edges[:-1], edges[1:]))
-    times = np.linspace(edges[:-1], edges[1:], SAMPLES, axis=1).ravel()
+    times = np.linspace(edges[:-1], edges[1:], samples, axis=1).ravel()
     return SegmentedArc(times, states.reshape(-1, 5), segment_times, states[:, 0], genes[:, 0], genes[:, 1])

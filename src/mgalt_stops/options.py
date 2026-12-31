@@ -162,10 +162,12 @@ class MBHOptions:
     global_tries: int  # tries without improvement before a basin is left
     local_members: int  # around each cluster of the second search
     local_tries: int
-    feasibility_percent: Sequence[float]  # factor on the tolerance, for each migration
+    # For each migration, a factor on the tolerance. With forward shooting, how much larger the sphere of
+    # influence is that the trajectory must pass through: 0.5 for 1.5 times its radius
+    feasibility_percent: Sequence[float]
     perturbation_percent: Sequence[float]  # largest change of a variable as a share of it, for each migration
     max_clusters: int = 5
-    feasibility_tolerance: float = 1e-5  # largest gap at the match point [DU, DU/TU]
+    feasibility_tolerance: float = 1e-5  # largest gap at the match point [DU, DU/TU], not for forward shooting
     all_legs_feasible: bool = False  # otherwise one feasible leg is enough
 
 

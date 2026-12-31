@@ -2,11 +2,13 @@
 
 A global search evaluates many random members. If the arcs of a member meet closely enough
 it is feasible, and the basin around it is explored by small random changes. A local search
-then repeats this with new members around the best basins.
+then repeats this with new members around the best basins. With forward shooting, a member is
+feasible if the trajectory passes through the sphere of influence of its target.
 """
 
 import numpy as np
 
+from mgalt_stops.ephemeris.constants import AU
 from mgalt_stops.islands.best_legs import substitute_legs
 from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.population import random_members
@@ -15,9 +17,13 @@ from mgalt_stops.islands.repair import repair_dates, repair_member
 from mgalt_stops.islands.sharing import BestSolutions
 from mgalt_stops.numerics.threads import map_threads
 from mgalt_stops.problem import costs_of, evaluate, evaluate_all
+from mgalt_stops.solvers.encounter import enters_sphere
+from mgalt_stops.solvers.evaluation import with_trajectory
+from mgalt_stops.solvers.setup import FORWARD_ONLY, SEGMENTED
 
 KEEP = 100  # best members of a search that are checked for feasibility
 CHUNK = 100  # members evaluated between two progress reports
+PATH_POINTS = 400  # of a trajectory, to see whether it passes its target
 
 
 def run_mbh(run: IslandRun) -> IslandResult:
@@ -71,7 +77,9 @@ def _search(run, members, name, tries, loop):
     costs, leg_costs = costs_of(results)
     kept = np.sort(np.argsort(costs)[:KEEP])
     costs, leg_costs, members = costs[kept], leg_costs[kept], members[kept]
-    tolerance = options.feasibility_tolerance * options.feasibility_percent[run.migration]
+    tolerance = options.feasibility_percent[run.migration]
+    if problem.mission.solver not in FORWARD_ONLY:
+        tolerance = options.feasibility_tolerance * tolerance
     feasible = np.array([_is_feasible(problem, results[i], tolerance) for i in kept])
 
     starts = np.flatnonzero(feasible)
@@ -100,7 +108,7 @@ def explore_basin(problem, rng, cost, member, leg_costs, tries, tolerance, sprea
     while failures < tries:
         evaluations += 1
         result = evaluate(problem, perturb(problem, rng, member, spread))
-        if _is_feasible(problem, result, tolerance) and result.cost < cost:
+        if result.cost < cost and _is_feasible(problem, result, tolerance):
             cost, member, leg_costs = result.cost, result.member, result.leg_costs
             failures = 0
             tolerance, spread = tolerance / 2, spread / 2
@@ -132,7 +140,8 @@ def _is_feasible(problem, result, tolerance):
 def feasible_legs(problem, result, tolerance):
     """For each leg, whether both arcs meet within ``tolerance`` [DU, DU/TU] at the match point.
 
-    No leg is feasible if a date lies outside the limits or the integration failed.
+    With forward shooting, whether the trajectory enters the target's sphere of influence, made larger
+    by the share ``tolerance``. No leg is feasible if a date lies outside the limits or the integration failed.
     """
     layout, (low, high) = problem.space.layout, problem.space.limits
     if result.dates is None:
@@ -142,6 +151,12 @@ def feasible_legs(problem, result, tolerance):
         in_window = low[start] <= departure <= high[start]
         if not (in_window and low[start] + low[days] <= arrival <= high[start] + high[days]):
             return [False] * layout.legs
+    if problem.mission.solver in FORWARD_ONLY:
+        radius = problem.setup.soi_radius[1] / AU * (1 + tolerance)
+        solver, setup = problem.mission.solver, problem.setup
+        samples = max(2, PATH_POINTS // setup.segments) if solver in SEGMENTED else PATH_POINTS
+        flight = with_trajectory(solver, setup, result, samples).legs[0].forward
+        return [enters_sphere(flight.states[:, -5:], result.backward_end[0], radius)]
     # Radius, radial and tangential velocity have to agree, and the angle in its sign only
     gaps = np.abs(result.forward_end - result.backward_end)[:, [0, 2, 3]]
     same_side = np.all(np.sign(result.forward_end[:, :2]) == np.sign(result.backward_end[:, :2]), axis=1)

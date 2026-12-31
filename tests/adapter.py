@@ -41,7 +41,7 @@ from mgalt_stops.plotting.orbits import plot_thrust_angle, plot_trajectory
 from mgalt_stops.presets import COST, DE, GA, ISLANDS, MBH, PSO, THRUST
 from mgalt_stops.report import format_report
 from mgalt_stops.search_space import search_space
-from mgalt_stops.solvers import conditions, flyby
+from mgalt_stops.solvers import conditions, encounter, flyby
 from mgalt_stops.solvers.cost import match_cost as project_match_cost
 from mgalt_stops.solvers.direct import fly_half
 from mgalt_stops.solvers.eom import costate_side, direct_rates, free_costate_rates, indirect_rates
@@ -333,12 +333,12 @@ def octave_mission(inputs):
     """Mission with the inputs of a trajectory in reference/octave/results.json."""
     options, member = inputs["OPT"], inputs["member"]
     engine = options["thrust"]
-    window = from_jd(member[0]).date().isoformat()
+    first, last = (from_jd(member[0] + days).date().isoformat() for days in (0, 1))
     return build_mission(
         {
             "bodies": inputs["BOD"]["bodies"],
-            "window1": window,
-            "window2": window,
+            "window1": first,
+            "window2": last,
             "tof": [engine["tt_end"]],
             "margin": [[200, 200]],
             "solver": options["solver"],
@@ -728,6 +728,22 @@ def is_feasible(mission, dates, forward_end, backward_end, tolerance, percent):
         np.array(backward_end, dtype=float),
     )
     return [bool(x) for x in mbh.feasible_legs(mission.problem, result, tolerance * percent)]
+
+
+def is_flight_feasible(mission, member, share):
+    """Whether a flight passes the sphere of influence of its target, made larger by a share of its radius."""
+    result = problem_module.evaluate(mission.problem, np.array(member, dtype=float))
+    return bool(mbh.feasible_legs(mission.problem, result, share)[0])
+
+
+def first_entry(path, center, radius):
+    found, state = encounter.first_entry(np.array(path, dtype=float), *map(float, center), float(radius))
+    return bool(found), state
+
+
+def cartesian_path(states):
+    """x, y, vx, vy of states that end with radius, angle, radial and tangential velocity, and mass."""
+    return encounter.cartesian_path(np.ascontiguousarray(states[:, -5:]))
 
 
 def fix_dates(mission, member):
