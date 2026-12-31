@@ -1,4 +1,4 @@
-"""Define a mission and run it: Earth to Mars with small populations, a few minutes on a laptop."""
+"""Define a mission and run it: Earth to Mars with small populations. Takes seconds, but the first run compiles."""
 
 import logging
 from datetime import datetime

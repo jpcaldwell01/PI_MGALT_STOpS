@@ -60,7 +60,7 @@ _T2_DIRECT_SHORT = replace(
 )
 
 MISSIONS = {
-    # Checks an installation in under a minute. Its results are poor.
+    # Checks an installation. Its results are poor.
     "tiny": replace(
         _T2_INDIRECT_SHORT,
         islands=IslandOptions(1, share=3, receive=3),
@@ -69,7 +69,7 @@ MISSIONS = {
         pso=PSOOptions(10, 3, informants=3),
         mbh=MBHOptions(20, 3, 3, 3, (75, 10), (0.13, 0.09)),
     ),
-    # A small test that does not always give good results: 12 minutes on a Raspberry Pi 5
+    # A small test that does not always give good results: 6 seconds on a Raspberry Pi 5
     "demo_short": _T2_INDIRECT_SHORT,
     "demo_long": _T2_INDIRECT_LONG,
     "custom": _EARTH_MARS,

@@ -1,6 +1,7 @@
 """The compiled core: accuracy against SciPy, the same results as plain Python, and its cache on disk."""
 
 import json
+import os
 import subprocess
 import sys
 
@@ -107,3 +108,36 @@ def test_every_mission_uses_the_same_compiled_solver(mission):
         adapter.change_input(m, "thrust.m0", 15000)
         adapter.raw_solver_result(m, random_member(m))
         assert adapter.solver_versions(m) == 1
+
+
+def run_compiled_force(folder, **environment):
+    done = subprocess.run(
+        [sys.executable, "-c", adapter.COMPILED_FORCE],
+        env={**os.environ, "PYTHONPATH": str(folder), **environment},
+        cwd=folder,
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stderr
+    return float(done.stdout), done.stderr
+
+
+def test_compiled_code_on_disk_follows_changes_in_other_files(tmp_path):
+    """Numba itself only looks at the file of the function, so it would go on with the old constant."""
+    constants = adapter.copy_compiled_code(tmp_path)
+    before, _ = run_compiled_force(tmp_path)
+    assert list(tmp_path.glob("mgalt_stops/solvers/__pycache__/*.nbc"))
+    text = constants.read_text()
+    assert "AU = 1.496e8" in text
+    constants.write_text(text.replace("AU = 1.496e8", "AU = 2.992e8"))
+    after, _ = run_compiled_force(tmp_path)
+    assert after == pytest.approx(before / 2, rel=1e-12)
+
+
+def test_works_without_a_folder_for_compiled_code(tmp_path):
+    """As with a read-only installation and home folder. One warning, not one for each function."""
+    adapter.copy_compiled_code(tmp_path)
+    # This locator only accepts packages inside a zip file, so none is left for normal files
+    force, messages = run_compiled_force(tmp_path, NUMBA_CACHE_LOCATOR_CLASSES="ZipCacheLocator")
+    assert force == pytest.approx(run_compiled_force(tmp_path)[0], rel=1e-12)
+    assert messages.count("Every run has to compile the solvers again") == 1

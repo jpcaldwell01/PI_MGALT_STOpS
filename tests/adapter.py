@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import os
+import shutil
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -500,6 +501,23 @@ def evaluate_population(mission, members, workers):
 def solver_versions(mission):
     """Number of argument types that the solver of a mission has been compiled for."""
     return len((solve_indirect if mission.config.solver == INDIRECT else solve_direct).signatures)
+
+
+# For a separate process: one newton in the units of the solvers, from a small compiled function
+# that uses constants of another file.
+COMPILED_FORCE = "from mgalt_stops.solvers.setup import force; print(force(1.0))"
+
+
+def copy_compiled_code(folder):
+    """Copy the files that hold compiled code. Returns the file with the constants."""
+    for part in ("__init__.py", "numerics", "solvers", "ephemeris"):
+        source, target = REPO_ROOT / "src" / "mgalt_stops" / part, folder / "mgalt_stops" / part
+        if source.is_file():
+            target.parent.mkdir()
+            shutil.copy(source, target)
+        else:
+            shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__", "data"))
+    return folder / "mgalt_stops" / "ephemeris" / "constants.py"
 
 
 def start_costates(mission, member):

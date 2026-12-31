@@ -45,6 +45,7 @@ def optimize(
     problem = build_problem(mission)
     rng = np.random.default_rng(seed)
 
+    log.info("Starting. The first run on a computer also compiles the solver, which can take a minute.")
     offers = empty_offers(mission.islands)
     results = []
     for migration in range(mission.islands.migrations + 1):

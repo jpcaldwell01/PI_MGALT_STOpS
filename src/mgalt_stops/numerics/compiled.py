@@ -7,6 +7,7 @@ other functions as arguments. They become part of the compiled function that cal
 Set the environment variable NUMBA_DISABLE_JIT=1 to run everything as plain Python, e.g. in a debugger.
 """
 
+import functools
 import hashlib
 import logging
 from pathlib import Path
@@ -41,9 +42,17 @@ def compiled(function):
     function.__qualname__ += f"_{SOURCE_VERSION}"
     try:
         return numba.njit(cache=True, **OPTIONS)(function)
-    except RuntimeError as error:  # neither the package folder nor the user's cache folder is writable
-        log.warning("Compiled code cannot be kept, every run has to compile again: %s", error)
+    except RuntimeError:  # neither the package folder nor the user's cache folder is writable
+        _warn_without_cache()
         return numba.njit(**OPTIONS)(function)
+
+
+@functools.cache  # once is enough
+def _warn_without_cache():
+    log.warning(
+        "Every run has to compile the solvers again, because the compiled code cannot be kept. "
+        "Set NUMBA_CACHE_DIR to a folder that can be written."
+    )
 
 
 def generic(function):
