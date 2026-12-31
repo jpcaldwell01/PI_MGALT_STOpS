@@ -18,6 +18,7 @@ class IslandResult:
     mean_costs: np.ndarray
     all_costs: np.ndarray  # every cost, for plots and statistics
     all_leg_costs: np.ndarray
+    model_quality: np.ndarray | None = None  # of each generation, see ``Progress``. nan without a model
 
 
 @dataclass
@@ -55,7 +56,7 @@ class IslandRun:
         self.all_costs.append(np.array(costs))
         self.all_leg_costs.append(np.array(leg_costs))
 
-    def report(self, phase, step, steps, costs):
+    def report(self, phase, step, steps, costs, model_quality=None):
         options = self.options
         self.on_progress(
             Progress(
@@ -70,13 +71,14 @@ class IslandRun:
                 float(min(costs)),
                 float(np.mean(costs)),
                 self.evaluations,
+                model_quality,
             )
         )
 
-    def report_generation(self, step, steps, costs):
+    def report_generation(self, step, steps, costs, model_quality=None):
         self.best_costs.append(min(costs))
         self.mean_costs.append(np.mean(costs))
-        self.report("generation", step, steps, costs)
+        self.report("generation", step, steps, costs, model_quality)
 
     def finish(self, best: BestSolutions) -> IslandResult:
         """Offer the best solutions to the other islands and close the record."""

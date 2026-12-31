@@ -14,13 +14,14 @@ from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.mbh import run_mbh
 from mgalt_stops.islands.pso import run_pso
 from mgalt_stops.islands.sharing import empty_offers
+from mgalt_stops.islands.surrogate import run_surrogate
 from mgalt_stops.problem import Problem, build_problem, evaluate_with_trajectory
 from mgalt_stops.progress import ProgressCallback, log_progress
 from mgalt_stops.solvers.result import Evaluation
 
 log = logging.getLogger(__name__)
 
-ALGORITHMS = {"GA": run_ga, "DE": run_de, "PSO": run_pso, "MBH": run_mbh}
+ALGORITHMS = {"GA": run_ga, "DE": run_de, "PSO": run_pso, "MBH": run_mbh, "SURROGATE": run_surrogate}
 
 
 @dataclass(frozen=True)

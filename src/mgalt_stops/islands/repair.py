@@ -10,6 +10,33 @@ def repair_member(problem, member):
     return repair_dates(problem, member)
 
 
+def repair_members(problem, members):
+    """``repair_member`` for every row at once. Also limits the flyby controls to the unit circle.
+
+    Fast enough for the many candidates that a model compares. The solver limits the controls too, in small
+    steps, so the member that comes back from it can differ a little.
+    """
+    layout, jd = problem.space.layout, problem.setup.ephemeris.jd
+    members = np.clip(members, *problem.space.limits)
+    switches = problem.space.switches
+    if switches.any():
+        members[:, switches] = np.round(members[:, switches])
+    for leg in range(layout.legs - 1):
+        controls = members[:, layout.controls(leg)]
+        members[:, layout.controls(leg)] = controls / np.maximum(1, np.linalg.norm(controls, axis=1, keepdims=True))
+
+    members[:, 0] = np.maximum(members[:, 0], jd[0])
+    if layout.legs == 1:
+        members[:, -1] = np.minimum(members[:, -1], jd[-1] - members[:, 0])
+        return members
+    departures = [layout.departure(leg) for leg in range(layout.legs)]
+    flights = members[:, [layout.time_of_flight(leg) for leg in range(layout.legs)]]
+    members[:, departures[1:]] = members[:, :1] + np.cumsum(flights[:, :-1], axis=1)
+    overshoot = np.minimum(0, jd[-1] - (members[:, departures[-1]] + members[:, -1]))
+    members[:, departures] += overshoot[:, None]
+    return members
+
+
 def round_switches(space, member):
     member[space.switches] = np.round(member[space.switches])
 

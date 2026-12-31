@@ -29,16 +29,26 @@ from mgalt_stops.ephemeris.spk import sample_spk
 from mgalt_stops.ephemeris.state import body_state as project_body_state
 from mgalt_stops.ephemeris.tables import load_ephemeris
 from mgalt_stops.ephemeris.two_body import propagate
-from mgalt_stops.islands import best_legs, de, ga, mbh, pso
+from mgalt_stops.islands import best_legs, de, ga, mbh, pso, surrogate
 from mgalt_stops.islands.island import IslandRun
 from mgalt_stops.islands.population import random_members
 from mgalt_stops.islands.pruning import prune_to_clusters
 from mgalt_stops.islands.random import roulette as roulette_wheel
-from mgalt_stops.islands.repair import repair_dates
+from mgalt_stops.islands.repair import repair_dates, repair_member, repair_members
 from mgalt_stops.islands.sharing import BestSolutions, choose_offer, empty_offers, receive_offers
+from mgalt_stops.learning import archive, encoding, gap_model, network
 from mgalt_stops.missions import MISSIONS, get_mission
 from mgalt_stops.optimizer import ALGORITHMS, RunResult, optimize
-from mgalt_stops.options import CostOptions, DEOptions, GAOptions, IslandOptions, MBHOptions, PSOOptions, ThrustOptions
+from mgalt_stops.options import (
+    CostOptions,
+    DEOptions,
+    GAOptions,
+    IslandOptions,
+    MBHOptions,
+    PSOOptions,
+    SurrogateOptions,
+    ThrustOptions,
+)
 from mgalt_stops.plotting.orbits import plot_thrust_angle, plot_trajectory
 from mgalt_stops.presets import COST, DE, GA, ISLANDS, MBH, PSO, THRUST
 from mgalt_stops.report import format_report
@@ -157,6 +167,19 @@ _ALGORITHMS = {
             "per_feas": "feasibility_percent",
             "per_rand": "perturbation_percent",
             "feas_tol": "feasibility_tolerance",
+        },
+    ),
+    "SURROGATE": (
+        SurrogateOptions,
+        {
+            "Npop": "population",
+            "Ngen": "generations",
+            "candidates": "candidates",
+            "step_share": "step_share",
+            "hidden": "hidden",
+            "epochs": "epochs",
+            "examples": "examples",
+            "model": "model",
         },
     ),
 }
@@ -464,10 +487,12 @@ def set_algorithms(
             "per_feas": [75.0] * (migrations + 1),
             "per_rand": [0.1] * (migrations + 1),
         },
+        "SURROGATE": {"Npop": 6, "Ngen": 3, "candidates": 4, "hidden": (8,), "epochs": 2},
     }
     for name, values in tiny.items():
         options, names = _ALGORITHMS[name]
         setattr(config, name.lower(), options(**_from_spec({**values, **changes.get(name, {})}, names)))
+    mission.problem.archive = new_archive(mission) if "SURROGATE" in islands else None
     return mission
 
 
@@ -963,6 +988,21 @@ def mbh_basin(mission, member, loop=1):
     )
 
 
+def surrogate_candidates(mission, members, tries=4):
+    """New members that the surrogate island makes out of others, before a model compares them."""
+    members = np.array(members)
+    population = surrogate._Population(members, np.arange(len(members), dtype=float), None, None)
+    return surrogate.combine_members(mission.problem, new_rng(), population, tries)
+
+
+def repaired(mission, members):
+    """Every member repaired by the function for one, and all of them by the one for many."""
+    return np.array([repair_member(mission.problem, x) for x in members]), repair_members(mission.problem, members)
+
+
+rank_correlation = surrogate.rank_correlation
+
+
 def update_best(costs, members, best_costs, best_members):
     best = BestSolutions(*np.shape(best_members), legs=1)
     best.costs, best.members = np.array(best_costs, dtype=float), np.array(best_members, dtype=float)
@@ -1056,3 +1096,82 @@ def command_environment(tests=False):
 
 def add_mission(monkeypatch, name, mission):
     monkeypatch.setitem(MISSIONS, name, mission.config)
+
+
+# --------------------------------------------------------------------------- #
+# Models that learn from evaluations
+# --------------------------------------------------------------------------- #
+
+
+def new_network(sizes, seed=1):
+    return network.Network(sizes, np.random.default_rng(seed))
+
+
+def encode(mission, members):
+    """The inputs of the networks, one array for each leg."""
+    return encoding.Encoding(mission.problem)(np.array(members))
+
+
+def encoding_gradient(mission, members, leg, output_gradient):
+    """Derivatives by the variables of the members, from those by the inputs of a leg."""
+    return encoding.Encoding(mission.problem).gradient(np.array(members), leg, output_gradient)
+
+
+def new_archive(mission, capacity=1000):
+    return archive.Archive(mission.problem.setup, len(mission.low), capacity)
+
+
+def archive_members(store, mission, members):
+    """Evaluate members and let an archive remember them. Returns their costs."""
+    evaluations = [problem_module.evaluate(mission.problem, x) for x in np.array(members)]
+    store.add(evaluations)
+    return np.array([evaluation.cost for evaluation in evaluations])
+
+
+def archive_failure(store, member):
+    """Let an archive see a member whose integration has failed."""
+    store.add([Evaluation(FAILED_COST, np.array([FAILED_COST]), np.array(member))])
+
+
+def chained(mission, members):
+    """Members with departures that follow from the launch and the flight times."""
+    return repair_members(mission.problem, np.array(members))
+
+
+def new_gap_model(mission, hidden=(8, 8), workers=1, seed=1):
+    return gap_model.GapModel(mission.problem, np.random.default_rng(seed), hidden, workers=workers)
+
+
+@contextlib.contextmanager
+def failing_integrations(fails):
+    """Let the integration fail for the members whose number in a batch gives True."""
+    original = problem_module.solve
+
+    def solve(solver, setup, members, *workers):
+        results = original(solver, setup, members, *workers)
+        failed = np.full(setup.legs, FAILED_COST / setup.legs)
+        return [Evaluation(FAILED_COST, failed, r.member) if fails(i) else r for i, r in enumerate(results)]
+
+    problem_module.solve = solve
+    try:
+        yield
+    finally:
+        problem_module.solve = original
+
+
+def surrogate_steps(mission, members, reach, hidden=()):
+    """Move members by steps up to the length ``reach``, of a model that has learned from their neighbours.
+
+    Returns the real costs before and after, and the costs that the model predicts.
+    """
+    problem, members = mission.problem, np.array(members)
+    results = problem_module.evaluate_all(problem, members)
+    costs, leg_costs = problem_module.costs_of(results)
+    gaps = archive.match_gaps(problem.setup, results)
+    population = surrogate._Population(members, costs, leg_costs, gaps)
+    population.reach[:] = reach
+    model = new_gap_model(mission, hidden)
+    model.fit(problem.archive.members, problem.archive.gaps, 30)
+    errors = gaps - model.gaps(members)
+    moved, predicted = surrogate.model_steps(problem, model, population, np.arange(len(members)), errors)
+    return costs, problem_module.costs_of(problem_module.evaluate_all(problem, moved))[0], predicted

@@ -1,17 +1,17 @@
-"""Promises every island must keep, checked on tiny runs of GA, DE, PSO and MBH."""
+"""Promises every island must keep, checked on tiny runs of GA, DE, PSO, MBH and SURROGATE."""
 
 import adapter
 import numpy as np
 import pytest
 
-ISLANDS = ("GA", "DE", "PSO", "MBH")
+ISLANDS = ("GA", "DE", "PSO", "MBH", "SURROGATE")
 LT = ("lt_indirect", "lt_direct", "lt_direct_onoff")  # forward shooting, without flybys
 MIGRATIONS = 2
 
 
 @pytest.fixture(scope="module")
 def chain(mission):
-    """Run all four islands for MIGRATIONS rounds, sharing solutions. Cached per setting.
+    """Run all islands for MIGRATIONS rounds, sharing solutions. Cached per setting.
 
     MBH treats every member as feasible here, so its basin search runs too.
     """
@@ -107,6 +107,7 @@ def test_evaluation_counts_follow_the_settings(chain, parallel):
     assert results[0, "PSO"].evaluations == 6 * 3
     # 5 members, at least 2 tries in each basin, then 2 clusters of 2 with at least 2 tries each.
     assert results[0, "MBH"].evaluations >= 5 + 5 * 2 + 4 + 4 * 2
+    assert results[0, "SURROGATE"].evaluations == 6 * (3 + 1)
 
 
 @in_both_modes
@@ -135,7 +136,9 @@ def test_best_solutions_are_offered_to_the_other_islands(chain, name, parallel):
     [(island, m) for m in ("indirect_1", "direct_1", "direct_2", "direct_2_onoff", *LT) for island in ISLANDS],
 )
 def test_islands_on_other_missions(mission, name, solver_mission):
-    m = adapter.set_algorithms(mission(solver_mission), migrations=0, MBH={"feas_tol": 1.0, "N1_Outer": 4})
+    m = adapter.set_algorithms(
+        mission(solver_mission), islands=ISLANDS, migrations=0, MBH={"feas_tol": 1.0, "N1_Outer": 4}
+    )
     adapter.set_leg_substitution(m, 0.0)
     result = adapter.run_island(m, name)
     assert_valid(m, result)
@@ -143,9 +146,11 @@ def test_islands_on_other_missions(mission, name, solver_mission):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("name", ["GA", "DE", "PSO", "MBH"])
+@each_island
 def test_islands_with_five_transfers(mission, name):
-    m = adapter.set_algorithms(mission("indirect_5"), migrations=0, MBH={"feas_tol": 1.0, "N1_Outer": 4})
+    m = adapter.set_algorithms(
+        mission("indirect_5"), islands=ISLANDS, migrations=0, MBH={"feas_tol": 1.0, "N1_Outer": 4}
+    )
     adapter.set_leg_substitution(m, 0.0)
     assert_valid(m, adapter.run_island(m, name))
 
@@ -176,7 +181,12 @@ def dates_are_consistent(m, members):
 )
 def test_starting_population(mission, name, solver_mission):
     m = adapter.set_algorithms(
-        mission(solver_mission), GA={"Npop": 40}, DE={"Npop": 40}, PSO={"Npop": 40}, MBH={"N1_Outer": 40}
+        mission(solver_mission),
+        GA={"Npop": 40},
+        DE={"Npop": 40},
+        PSO={"Npop": 40},
+        MBH={"N1_Outer": 40},
+        SURROGATE={"Npop": 40},
     )
     population = adapter.generate_population(m, name)
     assert population.shape == (40, len(m.low))
@@ -192,7 +202,7 @@ def test_starting_population(mission, name, solver_mission):
 def test_direct_solver_with_other_segment_counts(mission, name, segments):
     spec = {**mission("direct_5").spec}
     spec["thrust"] = {**spec["thrust"], "Nseg": segments}
-    m = adapter.set_algorithms(adapter.build_mission(spec), migrations=0, MBH={"feas_tol": 1.0})
+    m = adapter.set_algorithms(adapter.build_mission(spec), islands=ISLANDS, migrations=0, MBH={"feas_tol": 1.0})
     assert dates_are_consistent(m, adapter.generate_population(m, name))
     adapter.set_leg_substitution(m, 0.0)
     assert_valid(m, adapter.run_island(m, name))
@@ -287,6 +297,8 @@ def test_remembered_legs_replace_the_same_leg(mission, name, solver_mission):
         new = adapter.de_trials(m, members)
     elif name == "PSO":
         new = adapter.pso_moved(m)
+    elif name == "SURROGATE":
+        new = adapter.surrogate_candidates(m, members)
     else:
         new = adapter.mbh_starting_members(m)
     controls = [i for flyby in range(m.legs - 1) for i in m.control_indices(flyby)]
@@ -305,7 +317,7 @@ def test_mbh_leg_swaps_keep_dates_consistent(mission):
 
 @each_island
 def test_islands_run_before_any_leg_is_remembered(mission, name):
-    m = adapter.set_algorithms(mission("indirect_2"), migrations=0, MBH={"feas_tol": 0.0})
+    m = adapter.set_algorithms(mission("indirect_2"), islands=ISLANDS, migrations=0, MBH={"feas_tol": 0.0})
     adapter.set_leg_substitution(m, 1.0)
     assert_valid(m, adapter.run_island(m, name))
 
@@ -315,7 +327,7 @@ def test_islands_run_before_any_leg_is_remembered(mission, name):
 
 @each_island
 def test_remembered_legs_have_their_reported_cost(mission, name):
-    m = adapter.set_algorithms(mission("indirect_2"), migrations=0, MBH={"feas_tol": 1.0})
+    m = adapter.set_algorithms(mission("indirect_2"), islands=ISLANDS, migrations=0, MBH={"feas_tol": 1.0})
     adapter.set_leg_substitution(m, 0.0)
     adapter.run_island(m, name)
     remembered = {}
@@ -347,7 +359,9 @@ def test_same_seed_gives_the_same_run(mission, name, parallel):
     runs = []
     for _ in range(2):
         np.random.seed(5)
-        m = adapter.set_algorithms(mission("indirect_2"), parallel=parallel, migrations=0, MBH={"feas_tol": 0.0})
+        m = adapter.set_algorithms(
+            mission("indirect_2"), parallel=parallel, islands=ISLANDS, migrations=0, MBH={"feas_tol": 0.0}
+        )
         runs.append(adapter.run_island(m, name))
     np.testing.assert_array_equal(runs[0].costs, runs[1].costs)
     np.testing.assert_array_equal(runs[0].members, runs[1].members)

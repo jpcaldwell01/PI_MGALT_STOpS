@@ -13,13 +13,16 @@ class Progress:
     migrations: int
     island: int  # from 0, in the order of the mission's algorithms
     islands: int
-    algorithm: str  # 'GA', 'DE', 'PSO' or 'MBH'
+    algorithm: str  # 'GA', 'DE', 'PSO', 'MBH' or 'SURROGATE'
     phase: str  # 'generation', or for MBH 'global search', 'global basins', 'local search', 'local basins'
     step: int  # from 1
     steps: int
     best_cost: float  # of this step
     mean_cost: float
     evaluations: int  # by this island in this migration so far
+    # Only from SURROGATE: rank correlation of the costs that its model predicted with the real ones, for the
+    # members of this step. 1 is a perfect order, 0 no better than chance. None if no model was used.
+    model_quality: float | None = None
 
 
 ProgressCallback = Callable[[Progress], None]
@@ -27,8 +30,9 @@ ProgressCallback = Callable[[Progress], None]
 
 def log_progress(progress: Progress):
     p = progress
+    quality = "" if p.model_quality is None else f"  model quality {p.model_quality:.2f}"
     log.info(
-        "migration %d/%d  island %d/%d %-3s  %s %d/%d  best %.6g  mean %.6g  evaluations %d",
+        "migration %d/%d  island %d/%d %-3s  %s %d/%d  best %.6g  mean %.6g  evaluations %d%s",
         p.migration,
         p.migrations,
         p.island + 1,
@@ -40,4 +44,5 @@ def log_progress(progress: Progress):
         p.best_cost,
         p.mean_cost,
         p.evaluations,
+        quality,
     )

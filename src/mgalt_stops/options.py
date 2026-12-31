@@ -216,6 +216,37 @@ class MBHOptions:
 
 
 @dataclass
+class SurrogateOptions:
+    """Search with a model of the solver, a small neural network that learns from all evaluations so far.
+
+    In each generation the model compares many new candidates, and only the best go to the solver.
+    """
+
+    population: int  # also the number of evaluations in each generation
+    generations: int
+    candidates: int = 20  # that the model compares for each member. 1 switches the comparison off
+    # Share of the members that move by a step that the model calculates (Gauss-Newton) instead
+    step_share: float = 0.25
+    hidden: Sequence[int] = (48, 48)  # hidden values in each layer of the network, () for a linear model
+    epochs: int = 1  # times the network sees each example in a generation, and 10 times that at the start
+    examples: int = 1000  # best members so far that the network learns from
+    model: bool = True  # False: the same search without a model, to see what the model is worth
+
+    def __post_init__(self):
+        self.validate()
+
+    def validate(self):
+        if self.population < 4:
+            raise ValueError("SURROGATE needs a population of at least 4: it combines four different members")
+        if self.candidates < 1 or self.epochs < 1 or self.examples < 1:
+            raise ValueError("candidates, epochs and examples of SURROGATE must be at least 1")
+        if not 0 <= self.step_share <= 1:
+            raise ValueError("step_share of SURROGATE must lie between 0 and 1")
+        if any(size < 1 for size in self.hidden):
+            raise ValueError("every hidden layer of SURROGATE needs at least 1 value")
+
+
+@dataclass
 class IslandOptions:
     """Which algorithms run, in which order, and how they share solutions."""
 
@@ -252,7 +283,7 @@ class IslandOptions:
 
     def validate(self):
         for name in self.algorithms:
-            check_choice("algorithm", name, ("GA", "DE", "PSO", "MBH"))
+            check_choice("algorithm", name, ("GA", "DE", "PSO", "MBH", "SURROGATE"))
         count = len(self.algorithms)
         sizes = [len(self.share), len(self.receive), len(self.connections), *map(len, self.connections)]
         if any(size != count for size in sizes):

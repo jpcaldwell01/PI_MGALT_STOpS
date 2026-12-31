@@ -10,11 +10,14 @@ from mgalt_stops.ephemeris.constants import BODIES
 from mgalt_stops.ephemeris.spk import sample_spk
 from mgalt_stops.ephemeris.tables import Ephemeris, load_ephemeris
 from mgalt_stops.islands.best_legs import BestLegs
+from mgalt_stops.learning.archive import Archive
 from mgalt_stops.search_space import SearchSpace, search_space
 from mgalt_stops.solvers.evaluation import solve, with_trajectory
 from mgalt_stops.solvers.layout import GeneLayout
 from mgalt_stops.solvers.result import Evaluation
 from mgalt_stops.solvers.setup import FORWARD_ONLY, SolverSetup
+
+ARCHIVE_SIZE = 4000  # members
 
 
 @dataclass
@@ -24,6 +27,7 @@ class Problem:
     space: SearchSpace
     best_legs: BestLegs
     clusters_found: bool | None = None  # by cluster pruning, None if it has not run
+    archive: Archive | None = None  # evaluated members, if an island learns from them
 
 
 def build_problem(mission: Mission) -> Problem:
@@ -32,7 +36,9 @@ def build_problem(mission: Mission) -> Problem:
     else:
         ephemeris = load_ephemeris(mission.bodies, *mission.date_span)
     space = search_space(mission, ephemeris)
-    return Problem(mission, solver_setup(mission, ephemeris, space.layout), space, BestLegs(mission.legs))
+    setup = solver_setup(mission, ephemeris, space.layout)
+    archive = Archive(setup, space.layout.size, ARCHIVE_SIZE) if "SURROGATE" in mission.islands.algorithms else None
+    return Problem(mission, setup, space, BestLegs(mission.legs), archive=archive)
 
 
 def solver_setup(mission: Mission, ephemeris: Ephemeris, layout: GeneLayout) -> SolverSetup:
@@ -97,9 +103,13 @@ def evaluate_all(problem: Problem, members: np.ndarray) -> list[Evaluation]:
     """Evaluate every row, on several cores if the mission says so.
 
     Changes ``members`` to what the costs belong to: with the flyby controls limited to the unit circle.
+    Adds them to the archive if an island learns from it.
     """
     mission = problem.mission
-    return solve(mission.solver, problem.setup, members, mission.workers if mission.parallel else 1)
+    evaluations = solve(mission.solver, problem.setup, members, mission.workers if mission.parallel else 1)
+    if problem.archive is not None:
+        problem.archive.add(evaluations)
+    return evaluations
 
 
 def costs_of(results: Sequence[Evaluation]) -> tuple[np.ndarray, np.ndarray]:
