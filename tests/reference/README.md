@@ -60,6 +60,7 @@ as described above, never from the new code. The tests use the last set that a m
 | `soi_radius_fixed` | 1 to 5 | the 37 members with a flyby above the lowest radius |
 | `sun_centred` | 1 to 6 | all 57 |
 | `flyby_vector` | 1 to 7 | the 39 members with a flyby |
+| `arrival_mass` | 1 to 8 | the 19 members of `indirect_2` and `indirect_5` |
 
 The tag `direct_last_leg_mass` is missing on two members. The bug also acts with variable thrust: a segment of exactly 0 N
 burns nothing, and both have one after the last match point. So `direct_2-clean_good` was not free of bugs: its cost moves
@@ -91,3 +92,8 @@ of `direct_1-good_0` grows from 400 to 18,000. In `helpers.json`, all planet pos
 from the difference of two speeds instead of the speed relative to the planet. Patch 7 turns the relative velocity by the
 angle of the hyperbola. The 18 members with a single leg are bit-identical. Costs move by up to -54 and +38 percent, and
 7 times for `direct_2-good_0` and `direct_2-clean_good`, which were optimized for the wrong flyby.
+
+`arrival_mass`: the original indirect solver calculated the velocity change before a flyby with the mass at the match
+point. Patch 8 uses the mass at the planet, as the direct solver always did. The other 38 members are bit-identical.
+Costs move by -8 to +15 percent, and `indirect_2-good_0` and `indirect_2-clean_good`, optimized for the old mass, by 2.6
+times.

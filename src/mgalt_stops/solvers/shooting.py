@@ -9,8 +9,11 @@ A solver is a pair of compiled functions that turn the genes of a leg into arcs:
     Integrates an arc from the state ``start`` over ``duration`` [TU], negative for the backward arc.
     Returns whether that succeeded and the state at the end.
 ``masses(setup, member, leg, start_mass, match_mass, half_time, excess)``
-    Returns the mass at the end of the leg, and the mass and the duty cycle for the velocity change
-    before a flyby. ``excess`` is how much the mass at the end must be lower than it seems.
+    Returns the arrival mass and the duty cycle for the velocity change before a flyby. ``excess`` is how
+    much the mass at the end must be lower than it seems.
+
+The arrival mass is what is left when the spacecraft reaches the planet at the end of the leg: the backward arc
+starts with it, the velocity change before a flyby moves it, and the next leg departs with it.
 
 If the mass flow depends on the distance from the Sun, only the backward arc shows how much it burns.
 It is then flown again with another mass at the end, until both arcs have the same mass at the match point.
@@ -86,11 +89,11 @@ def shoot(fly, masses, setup, member, states, leg_costs):
         start_mass, match_mass, excess = mass, match[4], 0.0
 
         for _ in range(MOST_FLIGHTS):
-            mass, flyby_mass, duty_cycle = masses(setup, member, leg, start_mass, match_mass, flight_time / 2, excess)
+            mass, duty_cycle = masses(setup, member, leg, start_mass, match_mass, flight_time / 2, excess)
             if leg < setup.legs - 1:
                 controls = member[genes.controls[leg] : genes.controls[leg] + 2]
                 position, velocity, (radius, angle, v_rad, v_tan), (x, y), v_spacecraft = arrival_conditions(
-                    setup, arrival, leg + 1, flight_time, flyby_mass, duty_cycle, controls[0], controls[1]
+                    setup, arrival, leg + 1, flight_time, mass, duty_cycle, controls[0], controls[1]
                 )
                 controls[0], controls[1] = x, y
             else:

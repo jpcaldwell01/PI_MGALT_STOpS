@@ -94,7 +94,7 @@ def direct_masses(setup, member, leg, start_mass, match_mass, half_time, excess)
         duty_cycle = setup.duty_cycle
     else:
         duty_cycle = 1.0 if setup.variable_thrust else np.mean(thrust_genes)
-    return arrival_mass, arrival_mass, duty_cycle
+    return arrival_mass, duty_cycle
 
 
 @compiled

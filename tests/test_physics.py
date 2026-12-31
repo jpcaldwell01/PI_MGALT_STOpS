@@ -198,16 +198,26 @@ def test_costates_come_from_the_genes_of_their_leg(mission, name):
         np.testing.assert_array_equal(arrival[leg], x[first + 3 : first + 6])
 
 
-def test_velocity_change_before_each_flyby_uses_the_mass_of_its_leg(mission):
-    """The engine changes the planet's velocity by control * thrust * time / mass, with the mass at the match point."""
-    m = mission("indirect_5")
+@pytest.mark.parametrize(
+    "name", ["indirect_2", "indirect_5", "direct_2", "direct_5", "direct_2_onoff", "indirect_2_solar", "direct_2_solar"]
+)
+def test_velocity_change_before_each_flyby_uses_the_mass_at_the_planet(mission, name):
+    """The engine changes the velocity by control * thrust * time / mass. The next leg starts with the same mass."""
+    m = mission(name)
     x = random_member(m)
     for flyby in range(m.legs - 1):
         x[m.control_indices(flyby)] = [0.6, -0.5]
     t = adapter.evaluate(m, x)
     for flyby in range(m.legs - 1):
+        mass = t.backward_start[flyby, 4]
+        assert mass == t.forward_start[flyby + 1, 4]
+        assert mass <= t.forward_end[flyby, 4]
+        duty_cycle = 1.0  # share of the time with thrust
+        if len(adapter.switches(m)):
+            first = m.departure_index(flyby) + 1
+            duty_cycle = x[first : m.control_indices(flyby)[0] - 1 : 2].mean()
         arrival = adapter.flyby_arrival_conditions(
-            m, t.dates[flyby, 1], flyby + 1, x[m.tof_index(flyby)], t.forward_end[flyby, 4], [0.6, -0.5]
+            m, t.dates[flyby, 1], flyby + 1, x[m.tof_index(flyby)] * duty_cycle, mass, [0.6, -0.5]
         )
         np.testing.assert_allclose(t.backward_start[flyby, 2:4], arrival["polar"][2:], rtol=1e-9)
 

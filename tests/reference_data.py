@@ -20,6 +20,7 @@ VARIANTS = (
     "soi_radius_fixed",
     "sun_centred",
     "flyby_vector",
+    "arrival_mass",
 )
 
 

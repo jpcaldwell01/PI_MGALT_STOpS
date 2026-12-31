@@ -91,12 +91,9 @@ def sample_free(setup, member, leg, is_forward, start, duration, samples):
 
 @compiled
 def indirect_masses(setup, member, leg, start_mass, match_mass, half_time, excess):
-    """The engine never stops, so both halves of a leg burn the same.
-
-    The velocity change takes the mass at the match point as the average of the leg.
-    """
+    """The engine never stops, so both halves of a leg burn the same."""
     duty_cycle = 1.0 if np.isnan(setup.duty_cycle) else setup.duty_cycle
-    return start_mass - 2 * (start_mass - match_mass) - excess, match_mass, duty_cycle
+    return start_mass - 2 * (start_mass - match_mass) - excess, duty_cycle
 
 
 @compiled

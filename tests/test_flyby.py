@@ -182,7 +182,7 @@ def test_solvers_fly_by_on_the_chosen_side(mission, name):
             np.testing.assert_array_equal(np.flatnonzero(changed), [flyby + 1])  # only the leg after it
             jd, days = t.dates[flyby, 1], x[free.tof_index(flyby)]
             arrival = adapter.flyby_arrival_conditions(
-                free, jd, flyby + 1, days, burning_mass(t, flyby, name), t.member[free.control_indices(flyby)]
+                free, jd, flyby + 1, days, t.backward_start[flyby, 4], t.member[free.control_indices(flyby)]
             )
             coefficient = x[free.control_indices(flyby)[0] - 1]
             v_out = adapter.gravity_assist(
@@ -190,11 +190,6 @@ def test_solvers_fly_by_on_the_chosen_side(mission, name):
             )["v_out"]
             expected_start = adapter.helio_to_lvlh(free, arrival["r"], v_out)["v"][:2]
             np.testing.assert_allclose(other.forward_start[flyby + 1, 2:4], expected_start, rtol=1e-9, atol=1e-12)
-
-
-def burning_mass(t, flyby, name):
-    """The mass for the velocity change before a flyby."""
-    return t.forward_end[flyby, 4] if name.startswith("indirect") else t.backward_start[flyby, 4]
 
 
 def test_report_names_the_side(mission):

@@ -35,6 +35,14 @@
     "scipy": "1.15.3",
     "jplephem": "2.17",
     "machine": "aarch64"
+   },
+   "arrival_mass": {
+    "patches": ["1-orbit3d.patch", "2-last-leg-mass.patch", "3-costates.patch", "4-angle-wrap.patch", "5-soi-radius.patch", "6-sun-centred.patch", "7-flyby-vector.patch", "8-arrival-mass.patch"],
+    "python": "3.11.18",
+    "numpy": "1.23.5",
+    "scipy": "1.15.3",
+    "jplephem": "2.17",
+    "machine": "aarch64"
    }
   }
  },

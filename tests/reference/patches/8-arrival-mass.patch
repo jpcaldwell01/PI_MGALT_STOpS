@@ -1,0 +1,33 @@
+--- a/Solvers/Indirect/MGALT_IN_FBSM_2D.py
++++ b/Solvers/Indirect/MGALT_IN_FBSM_2D.py
+@@ -304,12 +304,13 @@
+         pos_ang_sc_fs[0,cost_count]    	= (Ytot_fs[-1,4]/360 - math.floor(Ytot_fs[-1,4]/360))*360   # Accounts for being larger than 360
+         vel_rad_sc_fs[0,cost_count]   	= Ytot_fs[-1,5]
+         vel_tan_sc_fs[0,cost_count]     	= Ytot_fs[-1,6]
+-        mass_sc_fs_end                  = Ytot_fs[-1,7]
++        # The planet is reached with the mass at the start of the backward arc, not at the match point
++        mass_sc_arrival                 = mass_fs_Y0 - 2*(Ytot_fs[0,-1]-Ytot_fs[-1,-1])
+         transfer_time_sc_fs[0,cost_count]	= ttot_fs[-1]
+         
+         # Get transfer body position and s/c positions
+         # [planet_R_trans,planet_V_trans,sc_trans_pos_rad,sc_trans_pos_ang,sc_trans_vel_rad,sc_trans_vel_tan,control,sc_vel_helio_enter]
+-        [planet_R_trans,planet_V_trans,sc_trans_pos_rad,sc_trans_pos_ang,sc_trans_vel_rad,sc_trans_vel_tan,control,sc_vel_helio_enter] = MGALT_conditionsTransFBSM(JD[0,1],bod,const,opts,var,tspan[0],mass_sc_fs_end,[1,1],member[array_member].tolist() + [opts['weighting']['control_v']],sc_dep_pos_rad,array_bodies)
++        [planet_R_trans,planet_V_trans,sc_trans_pos_rad,sc_trans_pos_ang,sc_trans_vel_rad,sc_trans_vel_tan,control,sc_vel_helio_enter] = MGALT_conditionsTransFBSM(JD[0,1],bod,const,opts,var,tspan[0],mass_sc_arrival,[1,1],member[array_member].tolist() + [opts['weighting']['control_v']],sc_dep_pos_rad,array_bodies)
+ 
+         # Change the control numbers
+         member[array_member] = control[0:2]
+@@ -402,11 +403,12 @@
+             vel_rad_sc_fs[0,cost_count]   	= Ytot_fs[-1,5]
+             vel_tan_sc_fs[0,cost_count]     	= Ytot_fs[-1,6]
+             transfer_time_sc_fs[0,cost_count]	= tspan_fs[-1]
+-            mass_sc_fs_end                  = Ytot_fs[-1,7]
++            # The planet is reached with the mass at the start of the backward arc, not at the match point
++            mass_sc_arrival                 = mass_fs_Y0 - 2*(Ytot_fs[0,-1]-Ytot_fs[-1,-1])
+             
+             
+             # Get transfer body position and s/c positions                           
+-            [planet_R_trans,planet_V_trans,sc_trans_pos_rad,sc_trans_pos_ang,sc_trans_vel_rad,sc_trans_vel_tan,control,sc_vel_helio_enter] = MGALT_conditionsTransFBSM(JD[i3,1],bod,const,opts,var,tspan[i3],mass_sc_fs_end,[1,1],member[array_member].tolist() + [opts['weighting']['control_v']],sc_dep_pos_rad,array_bodies)
++            [planet_R_trans,planet_V_trans,sc_trans_pos_rad,sc_trans_pos_ang,sc_trans_vel_rad,sc_trans_vel_tan,control,sc_vel_helio_enter] = MGALT_conditionsTransFBSM(JD[i3,1],bod,const,opts,var,tspan[i3],mass_sc_arrival,[1,1],member[array_member].tolist() + [opts['weighting']['control_v']],sc_dep_pos_rad,array_bodies)
+ 
+             
+             # Change the control numbers
