@@ -40,9 +40,16 @@ The original code has bugs that change costs. `known_bugs` lists the ones each m
 | `indirect_middle_legs` | the indirect solver gives middle legs the costates of the outer legs, and the mass of the first leg | 0.6 to 7 percent |
 | `direct_last_leg_mass` | the direct solver uses one segment's on/off switch for the whole last leg when it computes the arrival mass | only with on/off thrust |
 
-Members without tags (`clean_*`) were chosen so that no known bug affects them. **They must keep passing when
-the bugs are fixed**, to 1e-6 plus the integration error.
+Members without tags (`clean_*`) were chosen so that no bug known at the time affects them. They must keep passing when
+those bugs are fixed, to 1e-6 plus the integration error.
 
-For `orbit3d_z` the file also holds complete values from the original code with only that bug corrected
-(`orbit3d_fixed`). The commit that fixes the bug switches `REFERENCE_VARIANT` in `tests/adapter.py`.
-For the two costate bugs, the commit that fixes them must mark exactly the tagged members as superseded and say so in the changelog.
+## Values after bug fixes
+
+The original values are never changed. When a bug is fixed, the members it affects get a second set of values, stored
+beside `baseline` under the name of the fix. It comes from commit `537bdaf` plus only the patches named below, integrated
+as described above, never from the new code. The tests use the last set that a member has (`VARIANTS` in
+`tests/reference_data.py`), so a fix cannot move a member without a second set.
+
+| Name | Patches | Members |
+|---|---|---|
+| `orbit3d_fixed` | 1 | stored for all; differs for the members tagged `orbit3d_z` |

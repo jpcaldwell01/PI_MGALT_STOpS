@@ -1,0 +1,11 @@
+--- a/Other_Functions/orbit3D.py
++++ b/Other_Functions/orbit3D.py
+@@ -47,7 +47,7 @@
+     # Unpack
+     Rx = Y[0]          # [km]
+     Ry = Y[1]          # [km]
+-    Rz = Y[3]          # [km]
++    Rz = Y[2]          # [km]
+     R = [Rx, Ry, Rz] 	# [km]
+     r = math.sqrt(Rx**2 + Ry**2 + Rz**2)        # [km]
+     Vx = Y[3]          # [km/s]

@@ -4,7 +4,7 @@ import adapter
 import numpy as np
 import pytest
 from compare import assert_between
-from reference_data import HELPERS
+from reference_data import HELPERS, current
 
 RTOL = 1e-10  # plain algebra; leaves room for another order of operations
 
@@ -53,7 +53,7 @@ def test_variable_limits(mission, case):
 def test_body_state(mission, case):
     """Planet position [km] and velocity [km/s] between ephemeris samples."""
     r, v = adapter.body_state(mission(case["spec"]), case["jd"], case["body"])
-    expected = case[adapter.REFERENCE_VARIANT]
+    expected = current(case)
     allowance = np.repeat([1e-9 * 1.5e8, 1e-9 * 30], 3)
     assert_between(np.concatenate([r, v]), expected["value"], expected["tight"], allowance, "planet state")
 

@@ -164,7 +164,6 @@ def test_flyby_without_velocity_change(mission):
         assert np.isfinite(adapter.evaluate(m, x).cost)
 
 
-@pytest.mark.xfail(strict=True, reason="orbit3D.py reads Rz from Y[3], which is Vx, instead of Y[2]")
 def test_planet_position_between_ephemeris_samples(mission):
     """Two-body motion from the nearest sample. Over 2.4 h the series below is good to a centimetre or so."""
     m = mission("indirect_2")

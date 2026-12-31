@@ -4,3 +4,13 @@ from pathlib import Path
 HERE = Path(__file__).parent / "reference"
 TRAJECTORIES = json.loads((HERE / "trajectories.json").read_text())["missions"]
 HELPERS = json.loads((HERE / "helpers.json").read_text())
+
+# The sets of values in the reference files. "baseline" is the original code. Each later one is
+# the original code with one more bug corrected, stored for the members that the bug affects
+# (see reference/README.md). Add one in the commit that fixes a bug, not for any other reason.
+VARIANTS = ("baseline", "orbit3d_fixed")
+
+
+def current(entry):
+    """The values the code must match: those of the last bug fix that affects the entry."""
+    return entry[next(name for name in reversed(VARIANTS) if name in entry)]

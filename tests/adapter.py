@@ -48,12 +48,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # Cost the indirect solver gives a member whose integration fails.
 FAILED_INDIRECT_COST = 9999999999999999
 
-# Which set of values in tests/reference/trajectories.json the code must match.
-# "baseline" is the code before refactoring. "orbit3d_fixed" is the same baseline
-# commit with only the orbit3D z-coordinate bug corrected (see reference/README.md).
-# Change this in the commit that fixes that bug, not for any other reason.
-REFERENCE_VARIANT = "baseline"
-
 
 def new_rng():
     """Generator that depends on numpy's global seed, which the tests set."""
