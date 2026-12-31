@@ -49,14 +49,18 @@ def find_limit(rates, constants, state, step, slopes, new):
     before = _furthest_beyond(state, sides) - OVERSHOOT / 2
     runge_kutta_step(rates, constants, state, end, slopes, new)
     behind = _furthest_beyond(new, sides) - OVERSHOOT / 2
+    if behind <= OVERSHOOT / 2:
+        return end
     last = 0
     for _ in range(MOST_TRIES):
-        if abs(behind) <= OVERSHOOT / 2:
-            break
         middle = (start * behind - end * before) / (behind - before)
         runge_kutta_step(rates, constants, state, middle, slopes, new)
         value = _furthest_beyond(new, sides) - OVERSHOOT / 2
-        if value > -OVERSHOOT / 2:
+        if abs(value) <= OVERSHOOT / 2:
+            return middle
+        # The rule halves a value whose side has not moved twice in a row, so ``before`` and
+        # ``behind`` are only weights and must not decide whether the search is over
+        if value > 0:
             end, behind = middle, value
             before = before / 2 if last == 1 else before
             last = 1
@@ -64,6 +68,7 @@ def find_limit(rates, constants, state, step, slopes, new):
             start, before = middle, value
             behind = behind / 2 if last == -1 else behind
             last = -1
+    runge_kutta_step(rates, constants, state, end, slopes, new)
     return end
 
 
