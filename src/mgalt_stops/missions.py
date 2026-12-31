@@ -1,349 +1,103 @@
-# PI-MGALT-STOpS Demo - Performance Improved Multiple Gravity Assist Low-Thrust Trajectory Optimization Suite Demo
-
-#%% Good Ol' Imports
+"""The missions that come with the package. Use them as examples for your own."""
+import copy
+from dataclasses import replace
 from datetime import datetime
-from julian import to_jd
-import time
 
-from mgalt_stops.options.thrust import optionsLowThrust
-from mgalt_stops.options.island import optionsIsland
-from mgalt_stops.options.cost import optionsCost
+from mgalt_stops.config import Mission
+from mgalt_stops.options import DEOptions, GAOptions, IslandOptions, MBHOptions, PSOOptions
+from mgalt_stops.presets import DE, GA, ISLANDS, MBH, PSO, THRUST
+from mgalt_stops.solvers.setup import DIRECT, INDIRECT
 
-from mgalt_stops.islands.ga import MGALT_GA
-from mgalt_stops.islands.de import MGALT_DE
-from mgalt_stops.islands.pso import MGALT_PSO
-from mgalt_stops.islands.mbh import MGALT_MBH
-from mgalt_stops.options.ga import parametersGA
-from mgalt_stops.options.de import parametersDE
-from mgalt_stops.options.pso import parametersPSO
-from mgalt_stops.options.mbh import parametersMBH
+_EARTH_MARS = Mission(
+    bodies=("Earth", "Mars"),
+    window_start=datetime(2021, 10, 1),
+    window_end=datetime(2022, 12, 1),
+    times_of_flight=[752],
+    time_margins=[(100, 100)],
+    solver=INDIRECT,
+    thrust=THRUST["Yam-STOUR"],
+    islands=ISLANDS["2M-all"],
+    ga=GA["75_30"],
+    de=DE["75_30"],
+    pso=PSO["50_50"],
+    mbh=MBH["1450_75"],
+    parallel=False,
+    cluster_pruning=False,
+    best_leg_tracking=False,
+)
 
-from mgalt_stops.validation import errorMain
+# Earth to Jupiter with a flyby of Mars
+_T2_INDIRECT_SHORT = replace(
+    _EARTH_MARS,
+    bodies=("Earth", "Mars", "Jupiter"),
+    window_start=datetime(2020, 11, 1),
+    window_end=datetime(2022, 12, 1),
+    times_of_flight=[752, 1448],
+    time_margins=[(100, 100), (300, 300)],
+    parallel=True,
+    cluster_pruning=True,
+    best_leg_tracking=True,
+)
+_T2_INDIRECT_LONG = replace(
+    _T2_INDIRECT_SHORT,
+    islands=ISLANDS["4M-all"],
+    ga=GA["450_180"],
+    de=DE["450_180"],
+    pso=PSO["350_150"],
+    mbh=MBH["15000_1500"],
+)
+_T2_DIRECT_SHORT = replace(
+    _T2_INDIRECT_SHORT,
+    window_start=datetime(2021, 9, 16),
+    window_end=datetime(2022, 1, 16),
+    times_of_flight=[855, 1346],
+    time_margins=[(50, 50), (50, 50)],
+    solver=DIRECT,
+    thrust=THRUST["Yam-GALLOP"],
+    mbh=MBH["750_300"],
+    constraint_pruning=True,
+)
 
-from mgalt_stops.ephemeris.tables import planetBodies
-from mgalt_stops.search_space import MGALT_varLimits
-from mgalt_stops.ephemeris.body_constants import getConstants
-from mgalt_stops.report import displayResults
+MISSIONS = {
+    # Checks an installation in under a minute. Its results are poor.
+    "tiny": replace(
+        _T2_INDIRECT_SHORT,
+        islands=IslandOptions(1, share=3, receive=3),
+        ga=GAOptions(10, 3, tournament_size=3),
+        de=DEOptions(10, 3, tournament_size=3),
+        pso=PSOOptions(10, 3, informants=3),
+        mbh=MBHOptions(20, 3, 3, 3, (75, 10), (0.13, 0.09)),
+    ),
+    # A small test that does not always give good results: 25 minutes on a Raspberry Pi 5
+    "demo_short": _T2_INDIRECT_SHORT,
+    "demo_long": _T2_INDIRECT_LONG,
+    "custom": replace(_EARTH_MARS, best_leg_tracking=True),
+    "EVMVEJ_IN": replace(
+        _T2_INDIRECT_LONG,
+        bodies=("Earth", "Venus", "Mars", "Venus", "Earth", "Jupiter"),
+        window_start=datetime(2021, 9, 24),
+        window_end=datetime(2021, 11, 24),
+        times_of_flight=[150, 128, 330, 58, 770],
+        time_margins=[(50, 50), (50, 50), (50, 50), (15, 50), (50, 50)],
+    ),
+    "MGALT_STOpS_T2_IN_SHORT": replace(_T2_INDIRECT_SHORT, parallel=False, constraint_pruning=True),
+    "MGALT_STOpS_T2_IN_LONG": _T2_INDIRECT_LONG,
+    "MGALT_STOpS_T2_DIR_SHORT": _T2_DIRECT_SHORT,
+    "MGALT_STOpS_T2_DIR_LONG": replace(
+        _T2_DIRECT_SHORT,
+        window_start=datetime(2021, 8, 1),
+        window_end=datetime(2022, 3, 1),
+        islands=ISLANDS["3M-all"],
+        ga=GA["300_115"],
+        de=DE["300_115"],
+        pso=PSO["250_100"],
+        mbh=MBH["10000_800"],
+    ),
+}
 
-#%% Demo Mission
-class presets():
-    
-    def demo_short():
-        
-        # Initializing...
-        bod = {}
-        opts = {}
-                
-        
-        #%% Departure/Transfer/Arrival Planet and Earliest/Latest Departure
-        """
-        Section Description:
 
-        -Each body is a string cooresponding to one of the 9 planets.
-        -Options are: 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 
-          'Uranus', and 'Neptune'.
-        -The position and velocity of the departure body at the start time will 
-          be used to create the inital conditions for the trajectory. The position 
-          and velocity of the arrival body at the end time will be used to create 
-          the end conditions for the trajectory.
-        -If the trajectory's goal is not to arrive at the arrival body, but just 
-          to insert into its orbit, the arrival body's location will be ignored 
-          and the end conditions become the position and velocity at some point 
-          on its orbit.
-        -All entries are spelling and case sensitive
-        """
-    
-        bod['bodies'] = ('Earth','Mars','Jupiter')
-        
-        #%% Launch Window
-        
-        """
-        Section Description:
-            
-        -Here the user is required to enter the earliest and latest departure date
-          from the departure body. The earliest date is refered to as window1 and
-          the latest departure date is refered to as window2.  The format for the
-          date is datetime(YEAR,MONTH,DAY) with each input (year, month, and day) being an
-          integer.
-        """
-        bod['window1'] = datetime(2020,11,1)       # earliest launch day	[year,month,day]
-        bod['window2'] = datetime(2022,12,1)       # latest launch day  	[year,month,day]
-        
-        #%% Time of Flight Options
-        """
-        Section Description:
-            
-        -Time of flight parameters for the whole solver in days.
-          It is important to specify the desired transfer time between each
-          transfer segment, with the allowable tolerance.
-            -Ex: On a mission from Earth->Mars->Jupiter, there are 2 flight
-            segments which need a time specified for them
-                tof_total = [(300),(900)]
-                tof_margin = [(50,50)],(250,250)]
-            This tells the solver that a trajectory time of 300-+50 days is desired
-            for the transfer from Earth->Mars, and 900-+250 days is desired from
-            Mars->Jupiter
-        -Add margin to the desired days for random perturbations
-        """
-        opts['tof_total'] = [(752),\
-                             (1448)] # tof w/ gravity assists [days]
-            
-        opts['tof_margin'] = [(100,100),\
-                              (300,300)] # margin on tof -/+     [days]    
-    
-        #%% Solver and Thrust Method
-        """
-        Section Description:
-
-        -The chosen cost funtion dictates how the trajectory is described. A 
-          variable string decribes each possible trajectory. In this work there 
-          are two main structures for the variable strings.
-
-        -In what will be called the segmented method the trajectory is divided 
-          into N segments each with a thrust value and a thrust pointing angle. 
-          The variable string for the segmented method consists of a departure 
-          time, the thrust and pointing angle for each segment, and an arrival 
-          time. 
-
-        -In what will be called the costate method the trajectory has a consant 
-          or equation thrust and the time dependent thrust angle is described 
-          with three intial costate variables. The variable string for the 
-          Conway method consists of a departure time, the three costate variables, 
-          and an arrival time. 
-
-        -The two cost function handles available coorespond to the two variable 
-          composition methods. They are: 'EP_cost_fun_segmented_2D' and 
-          'EP_cost_fun_costate_2D'. The cost function is spelling and case 
-          sensitive.
-
-        """
-        opts['solver'] = 'MGALT_IN_FBSM_2D'
-        
-        #%% Optimization Options
-        
-        opts['thrust'] = optionsLowThrust(opts,'Yam-STOUR')
-        
-            #%%% Island Model
-        
-        opts['island'] = optionsIsland('2M-all')
-        
-            #%%% Cost Function
-        
-        [opts['cost'],opts['weighting'],opts['ode']] = optionsCost(opts,'default')
-
-            #%%% Algorithm Parameters
-        
-        opts['GA'] = parametersGA('75_30')#     # Genetic Algorithm Island #1
-        opts['DE'] = parametersDE('75_30')#      # Differential Evolution Island #1
-        opts['PSO'] = parametersPSO('50_50')#     # Particle Swarm Island #1
-        opts['MBH'] = parametersMBH('1450_75')#     # Particle Swarm Island
-
-            #%%% Additional Features 
-        opts['parallel'] = 'y' # 'y' or 'n' #Decides Parallel Programming
-        opts['constraint_Pruning'] = 'n' # 'y' or 'n' # Recommended on for Direct Method, off for Indirect Method
-        opts['cluster_Pruning'] = 'y' # 'y' or 'n' # Recommended on for longer runs, off for short runs
-        opts['best_Leg_Tracking'] = 'y'  # 'y' or 'n' # Decides Best Leg Solution Tracking
-        
-        return bod, opts
-        
-    def demo_long():
-        
-        # Initializing...
-        bod = {}
-        opts = {}
-                
-        
-        #%% Departure/Transfer/Arrival Planet and Earliest/Latest Departure
-        """
-        Section Description:
-
-        -Each body is a string cooresponding to one of the 9 planets.
-        -Options are: 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 
-          'Uranus', and 'Neptune'.
-        -The position and velocity of the departure body at the start time will 
-          be used to create the inital conditions for the trajectory. The position 
-          and velocity of the arrival body at the end time will be used to create 
-          the end conditions for the trajectory.
-        -If the trajectory's goal is not to arrive at the arrival body, but just 
-          to insert into its orbit, the arrival body's location will be ignored 
-          and the end conditions become the position and velocity at some point 
-          on its orbit.
-        -All entries are spelling and case sensitive
-        """
-    
-        bod['bodies'] = ('Earth','Mars','Jupiter')
-        
-        #%% Launch Window
-        
-        """
-        Section Description:
-            
-        -Here the user is required to enter the earliest and latest departure date
-          from the departure body. The earliest date is refered to as window1 and
-          the latest departure date is refered to as window2.  The format for the
-          date is datetime(YEAR,MONTH,DAY) with each input (year, month, and day) being an
-          integer.
-        """
-        bod['window1'] = datetime(2020,11,1)       # earliest launch day	[year,month,day]
-        bod['window2'] = datetime(2022,12,1)       # latest launch day  	[year,month,day]
-        
-        #%% Time of Flight Options
-        """
-        Section Description:
-            
-        -Time of flight parameters for the whole solver in days.
-          It is important to specify the desired transfer time between each
-          transfer segment, with the allowable tolerance.
-            -Ex: On a mission from Earth->Mars->Jupiter, there are 2 flight
-            segments which need a time specified for them
-                tof_total = [(300),(900)]
-                tof_margin = [(50,50)],(250,250)]
-            This tells the solver that a trajectory time of 300-+50 days is desired
-            for the transfer from Earth->Mars, and 900-+250 days is desired from
-            Mars->Jupiter
-        -Add margin to the desired days for random perturbations
-        """
-        opts['tof_total'] = [(752),\
-                             (1448)] # tof w/ gravity assists [days]
-            
-        opts['tof_margin'] = [(100,100),\
-                              (300,300)] # margin on tof -/+     [days]    
-    
-        #%% Solver and Thrust Method
-        """
-        Section Description:
-
-        -The chosen cost funtion dictates how the trajectory is described. A 
-          variable string decribes each possible trajectory. In this work there 
-          are two main structures for the variable strings.
-
-        -In what will be called the segmented method the trajectory is divided 
-          into N segments each with a thrust value and a thrust pointing angle. 
-          The variable string for the segmented method consists of a departure 
-          time, the thrust and pointing angle for each segment, and an arrival 
-          time. 
-
-        -In what will be called the costate method the trajectory has a consant 
-          or equation thrust and the time dependent thrust angle is described 
-          with three intial costate variables. The variable string for the 
-          Conway method consists of a departure time, the three costate variables, 
-          and an arrival time. 
-
-        -The two cost function handles available coorespond to the two variable 
-          composition methods. They are: 'EP_cost_fun_segmented_2D' and 
-          'EP_cost_fun_costate_2D'. The cost function is spelling and case 
-          sensitive.
-
-        """
-        opts['solver'] = 'MGALT_IN_FBSM_2D'
-        
-        #%% Optimization Options
-        
-        opts['thrust'] = optionsLowThrust(opts,'Yam-STOUR')
-        
-            #%%% Island Model
-        
-        opts['island'] = optionsIsland('4M-all')
-        
-            #%%% Cost Function
-        
-        [opts['cost'],opts['weighting'],opts['ode']] = optionsCost(opts,'default')
-
-            #%%% Algorithm Parameters
-        
-        opts['GA'] = parametersGA('450_180')#     # Genetic Algorithm Island
-        opts['DE'] = parametersDE('450_180')#      # Differential Evolution Island
-        opts['PSO'] = parametersPSO('350_150')#     # Particle Swarm Island
-        opts['MBH'] = parametersMBH('15000_1500')#     # Particle Swarm Island
-
-            #%%% Additional Features 
-        opts['parallel'] = 'y' # 'y' or 'n' #Decides Parallel Programming
-        opts['constraint_Pruning'] = 'n' # 'y' or 'n' # Recommended on for Direct Method, off for Indirect Method
-        opts['cluster_Pruning'] = 'y' # 'y' or 'n' # Recommended on for longer runs, off for short runs
-        opts['best_Leg_Tracking'] = 'y'  # 'y' or 'n' # Decides Best Leg Solution Tracking
-        
-        return bod, opts
-    
-    # Mission Initialization Complete...
-    
-#%% Run Mission
-def run(miss):
-    # # # Core Functionality # # #
-    start = time.time() #start timer
-
-    if miss in dir(presets):
-        func = getattr(presets, miss)
-        [bod,opts] = func()
-    else:
-        raise Exception("Please enter valid mission name.")
-    
-    opts['ephemeris'] = 'JPL_Horizons' #or 'jplEphem'
-    [isBroken,opts] = errorMain(bod,opts)
-    
-    bod['windows'] = [bod['window1'],bod['window2']]
-    bod['JD1'] = to_jd(bod['windows'][0])
-    bod['JD2'] = to_jd(bod['windows'][1]) + sum(opts['thrust']['tt_end']) + sum(i[1] for i in opts['thrust']['time'])
-    bod['tspan'] = [bod['JD1'],bod['JD2']]
-    bod['bodies_R'],bod['bodies_V'],bod['bodies_JD'] = planetBodies(bod,opts)
-    var = MGALT_varLimits(bod,opts)
-    const = getConstants(bod)
-    
-    #%% Optimization
-
-        # Section Description:
-    '''
-    -Here is where the optimization is actually run. All of the user inputs
-      from the previous sections are run through here into the optimization
-      algorithms.
-    '''
-    selected = [[{'f':[],'sol':[]} for iter in range(len(opts['island']['isl_list']))] for it in range(opts['island']['Nmig']+1)]
-    eval_info = [[{'optimal_soln':[],'f_best':[],'iterations':[],'maxcost':[],'mincost':[],'avgcost':[],'total_evals':[]} for iter in range(len(opts['island']['isl_list']))] for it in range(opts['island']['Nmig']+1)]
-
-    # Run through the solver
-    for num_mig in range(opts['island']['Nmig']+1):
-
-        # Algorithm counter in case an algorithm is used more than once
-        count_GA = 0 
-        count_DE = 0 
-        count_PSO = 0 
-        count_MBH = 0
-        
-        # Run through all the islands
-        for num_isl in range(opts['island']['Nisl']):
-
-            if opts['island']['isl_list'][num_isl] == 'GA':
-            
-                [eval_info[num_mig][num_isl], selected,fs,fs_trans_GA] = MGALT_GA(bod,const,opts,var,selected,num_mig,num_isl,count_GA)
-                count_GA = count_GA + 1
-                
-                bees = 0
-            
-            elif opts['island']['isl_list'][num_isl] == 'DE':
-                
-                [eval_info[num_mig][num_isl], selected,fs,fs_trans_DE] = MGALT_DE(bod,const,opts,var,selected,num_mig,num_isl,count_DE) #ok<*SAGROW>
-                count_DE = count_DE + 1
-
-                bees = 0
-                
-            elif opts['island']['isl_list'][num_isl] == 'PSO':
-                
-                [eval_info[num_mig][num_isl], selected,fs,bees,fs_trans_PSO] = MGALT_PSO(bod,const,opts,var,selected,num_mig,num_isl,count_PSO) #ok<*SAGROW>
-                count_PSO = count_PSO + 1
-                
-            elif opts['island']['isl_list'][num_isl] == 'MBH':
-                
-                [eval_info[num_mig][num_isl], selected,fs,fs_trans_MBH] = MGALT_MBH(bod,const,opts,var,selected,num_mig,num_isl,count_MBH) #ok<*SAGROW>
-                count_MBH = count_MBH + 1
-                
-                bees = 0
-                
-            else:
-                
-                raise Exception("Invalid Island")
-                
-        #%% Gather Results
-    print('Migrations Complete!')
-    end = time.time() #end timer
-    run_time = end-start
-    best_sol = displayResults(bod,const,opts,var,run_time,eval_info)
-    return bod,opts,var,isBroken,best_sol
+def get_mission(name: str) -> Mission:
+    """A copy of a mission, free to change."""
+    if name not in MISSIONS:
+        raise ValueError(f"there is no mission {name!r}; choose from {', '.join(MISSIONS)}")
+    return copy.deepcopy(MISSIONS[name])

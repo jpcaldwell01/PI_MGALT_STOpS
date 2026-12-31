@@ -1,0 +1,42 @@
+"""Everything the trajectory solvers need, as plain numbers and arrays."""
+from typing import NamedTuple
+
+import numpy as np
+
+from mgalt_stops.ephemeris.constants import AU, SECONDS_PER_DAY, SUN_MU, TU_DAYS
+from mgalt_stops.ephemeris.tables import Ephemeris
+
+INDIRECT = "MGALT_IN_FBSM_2D"       # costates steer a constant thrust
+DIRECT = "MGALT_DIR_FBSM_2D"        # thrust and angle are constant in each segment
+
+TU = TU_DAYS * SECONDS_PER_DAY      # time unit [s]
+MU = SUN_MU * (TU**2 / AU**3)       # Sun [DU^3/TU^2]
+
+
+class SolverSetup(NamedTuple):
+    legs: int
+    ephemeris: Ephemeris
+    # Flyby data of every body of the mission
+    body_mu: np.ndarray             # [km^3/s^2]
+    min_flyby_radius: np.ndarray    # [km]
+    soi_radius: np.ndarray          # [km]
+    # Spacecraft
+    segments: int                   # per leg, direct solver only
+    mass: float                     # at launch [kg]
+    thrust: float                   # largest thrust [N]
+    variable_thrust: bool           # direct solver: genes hold a thrust [N] instead of an on/off switch
+    mass_flow: float                # [kg/s]
+    duty_cycle: float | None        # None: calculated from the segments that thrust
+    launch_dv: tuple[float, float]  # radial, tangential [km/s]
+    # Cost
+    tolerances: tuple[float, float, float, float]   # radius [DU], angle [deg], radial and tangential velocity [DU/TU]
+    weights: tuple[float, float, float, float]      # of the four errors
+    time_weight: float
+    time_tolerance: float           # [TU]
+    times_of_flight: np.ndarray     # wanted for each leg [days]
+    control_step: float             # step for shrinking flyby controls to the unit circle
+
+
+def force(newton):
+    """Thrust in kg*DU/TU^2."""
+    return newton / 1000 * TU**2 / AU

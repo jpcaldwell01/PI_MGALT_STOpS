@@ -1,0 +1,52 @@
+"""Where each variable of a trajectory sits in a member of the population.
+
+A member lists, for each leg: departure date, the leg's steering variables and time of
+flight. Before the time of flight of every leg that ends in a flyby come the periapsis
+coefficient and the two velocity controls of that flyby.
+
+    indirect: [JD, 3 departure costates, 3 arrival costates, (rp, x, y,) days, JD, ...]
+    direct:   [JD, (thrust, angle) for each segment,         (rp, x, y,) days, JD, ...]
+"""
+from typing import NamedTuple
+
+
+class GeneLayout(NamedTuple):
+    legs: int
+    steering: int       # steering variables per leg
+
+    @property
+    def stride(self):
+        """Distance between two departure dates."""
+        return self.steering + 5
+
+    @property
+    def size(self):
+        return self.legs * self.stride - 3
+
+    def departure(self, leg):
+        return leg * self.stride
+
+    def time_of_flight(self, leg):
+        return self.size - 1 if leg == self.legs - 1 else (leg + 1) * self.stride - 1
+
+    def steering_genes(self, leg):
+        first = leg * self.stride + 1
+        return slice(first, first + self.steering)
+
+    def periapsis(self, leg):
+        """Periapsis coefficient (0 to 1) of the flyby at the end of a leg."""
+        return (leg + 1) * self.stride - 4
+
+    def controls(self, leg):
+        """Controls (-1 to 1) of the velocity change before the flyby at the end of a leg."""
+        return slice((leg + 1) * self.stride - 3, (leg + 1) * self.stride - 1)
+
+    @property
+    def dates(self):
+        """Departure date, every time of flight, then the dates of the flybys."""
+        return ([0] + [self.time_of_flight(leg) for leg in range(self.legs)]
+                + [self.departure(leg) for leg in range(1, self.legs)])
+
+
+def gene_layout(direct: bool, legs: int, segments: int) -> GeneLayout:
+    return GeneLayout(legs, 2 * segments if direct else 6)

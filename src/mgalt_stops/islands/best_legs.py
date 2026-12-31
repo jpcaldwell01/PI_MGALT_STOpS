@@ -1,50 +1,47 @@
-# FORM: var = MGALT_bestLegs(var,popn,f_trans)
-#
-# |-----------------------------------------------------------------------
-# |
-# | NOTES:
-# |     -This function keeps track of the Best-So-Far Legs found
-# |      throughout optimization
-# |
-# |-----------------------------------------------------------------------
-# |
-# | INPUTS:
-# |     -var               (10)       [dict]        [unitless]
-# |         A dict containing the variable limits
-# |     -f_trans           (Npop,transfers) [array]        [unitless]
-# |         Evaluated cost of individual transfer legs for each popn member
-# |     -popn              (Npop,len(member))       [int]           [unitless]
-# |         The current migration's population
-# |
-# |-----------------------------------------------------------------------
-# |
-# | OUTPUTS:
-# |     -var          (10)       [struct]        [unitless]
-# |         A dict containing the variable limits
-# |
-# |-----------------------------------------------------------------------
-# |
-# | MISC:
-# |
-# |-----------------------------------------------------------------------
-
+"""Memory of the best legs found so far, and reuse of them in new members."""
 import numpy as np
 
-def MGALT_bestLegs(var,popn,f_trans):
-    
-    for it1 in range(var['transfers']):
-        for it2 in range(np.shape(f_trans)[0]):
-            
-            # if best leg arrays haven't been filled, append popn and costs. If these arrays were initialized with zeros, there is a possibility that bogus values could be substituted into optimization
-            if np.shape(var['bestLegCosts']['leg%i' %(it1)])[0] < var['bestLegsKept']:
-                var['bestLegCosts']['leg%i' %(it1)] = np.append(var['bestLegCosts']['leg%i' %(it1)],f_trans[it2,:][None,:],axis=0)
-                var['bestLegMembers']['leg%i' %(it1)] = np.append(var['bestLegMembers']['leg%i' %(it1)],popn[it2,:][None,:],axis=0)
-                continue
-            # if popn[it2,I[it1]:I[it1]] in var['bestLegMembers']['leg%i' %(it1)] or popn[it2,I[0]:] in var['bestLegMembers']['leg%i' %(it1)]:
-            max_f = np.max(var['bestLegCosts']['leg%i' %(it1)][:,it1])
-            if f_trans[it2,it1] < max_f:
-                max_f_I = np.argmax(var['bestLegCosts']['leg%i' %(it1)][:,it1])
-                var['bestLegCosts']['leg%i' %(it1)][max_f_I,:]= f_trans[it2,:]
-                var['bestLegMembers']['leg%i' %(it1)][max_f_I,:]= popn[it2,:]
-                
-    return var
+from mgalt_stops.islands.random import random_int
+
+
+class BestLegs:
+    """For each leg, the members in which that leg was cheapest."""
+
+    def __init__(self, legs: int, size: int = 100, probability: float = 0.05):
+        self.size = size
+        self.probability = probability      # of replacing a leg of a new member
+        self.members: list[list[np.ndarray]] = [[] for _ in range(legs)]
+        self.leg_costs: list[list[np.ndarray]] = [[] for _ in range(legs)]
+
+    def remember(self, members, leg_costs):
+        for leg, (kept, kept_costs) in enumerate(zip(self.members, self.leg_costs, strict=True)):
+            for member, costs in zip(members, leg_costs, strict=True):
+                if len(kept) < self.size:
+                    kept.append(member.copy())
+                    kept_costs.append(costs.copy())
+                    continue
+                worst = np.argmax([c[leg] for c in kept_costs])
+                if costs[leg] < kept_costs[worst][leg]:
+                    kept[worst], kept_costs[worst] = member.copy(), costs.copy()
+
+    def pick(self, rng, leg):
+        """A random remembered member for a leg."""
+        return self.members[leg][random_int(rng, 0, len(self.members[leg]) - 1)]
+
+
+def departure_order(member, legs):
+    """Indices of the departure dates, latest first. They are the largest numbers of a member."""
+    return np.argsort(member)[::-1][:legs]
+
+
+def substitute_first_legs(memory: BestLegs, rng, member, order):
+    """Replace each leg but the last by a remembered one, with the memory's probability."""
+    for i in range(len(order) - 1, 0, -1):
+        if rng.random() <= memory.probability:
+            genes = slice(order[i], order[i - 1])
+            member[genes] = memory.pick(rng, len(order) - 1 - i)[genes]
+
+
+def substitute_last_leg(memory: BestLegs, rng, member, order):
+    if rng.random() <= memory.probability:
+        member[order[0]:] = memory.pick(rng, len(order) - 1)[order[0]:]

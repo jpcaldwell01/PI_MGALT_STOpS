@@ -1,297 +1,95 @@
-# FORM: [] = displayResults(bod,const,opts,var,run_time,eval_info)
-#
-# |-----------------------------------------------------------------------
-# |
-# | NOTES:
-# |     -Function designed to display optimization results
-# |
-# |     -This funciton gives info regarding optimization time and 
-# |     iterations, orbital transfers, and other information regarding 
-# |     some of the inputs used for STOpS
-# |
-# |-----------------------------------------------------------------------
-# |
-# | INPUTS:
-# |     -BOD                (1,1)       [struct]        [unitless]
-# |         A struct containing information pertaining to the planetary
-# |         bodies. Contains list of bodies, launch windows and ToF, and 
-# |         planetary R/V/JD vectors. This struct has dynamic fields and 
-# |         will adapt to contain only the necesary information
-# |     -CONST              (1,1)       [struct]        [unitless]
-# |         A struct containing constants used in the calcs. Contains
-# |         values for AU, TU, Sun (rad/mu/rp) and (rad/mu/rp/SOI/per) 
-# |         for any bodies used in the optimization scheme. This is a 
-# |         dynamic struct and will adapt to contain only the necesary 
-# |         information
-# |     -OPT                (1,1)       [struct]        [unitless]
-# |         A struct containing constants user options. Contains the save 
-# |         folder, ToF values, and more structs containing informaiton 
-# |         for the island model, cost parameters, weighting parameters, 
-# |         and all of the islands used in the optimization process
-# |     -VAR                (1,1)       [struct]        [unitless]
-# |         A struct containing the variable limits
-# |     -run_time        	(1,1)       [float]        	[min]
-# |         How long the optimization process took to run
-# |     -eval_info          (1,1)       [struct]        [unitless]
-# |         Best solutions, best costs, number of iterations, etc...
-# |
-# |-----------------------------------------------------------------------
-# |
-# | OUTPUTS:
-# |
-# |-----------------------------------------------------------------------
-# |
-# | MISC:
-# |
-# |-----------------------------------------------------------------------
-#%%
+"""Text summary of a run."""
+from mgalt_stops.ephemeris.dates import from_jd
+from mgalt_stops.optimizer import RunResult
+from mgalt_stops.solvers.setup import DIRECT
 
-import numpy as np
-from mgalt_stops.solvers import indirect as MGALT_IN_FBSM_2D
-from mgalt_stops.solvers import direct as MGALT_DIR_FBSM_2D
-from IPython import get_ipython
-from julian import from_jd
-from mgalt_stops.plotting.orbits import plotOrbits
-#%%
-def displayResults(bod,const,opts,var,run_time,eval_info):
-    
-    ## Plot Results
-    
-    #Section Description:
-    '''
-    -Check through all of the results in order to fund the best results for the
-      optimization methods.
-    '''
-    
-    # ***Calculated***
-    final_soln = np.zeros((opts['island']['Nisl'],len(var['bin'])))
-    final_f = np.zeros((1,opts['island']['Nisl']))
-    
-    for i3 in range(opts['island']['Nisl']):
-        final_soln[i3,:] = eval_info[opts['island']['Nmig']][i3]['optimal_soln'][0,:]
-        final_f[0,i3] = eval_info[opts['island']['Nmig']][i3]['f_best'][0][0]
-    
-    I = np.argsort(final_f)
-    sorted_final_soln = final_soln[I][0,:,:]
-    
-    # Plot the results
-    if opts['solver'] ==  'MGALT_IN_FBSM_2D':
-        feval = getattr(MGALT_IN_FBSM_2D,'MGALT_IN_FBSM_2D')
-    elif opts['solver'] ==  'MGALT_DIR_FBSM_2D':
-        feval = getattr(MGALT_DIR_FBSM_2D,'MGALT_DIR_FBSM_2D')
+LOW_MASS = 1        # [kg], a trajectory that burns almost everything has not converged
 
-    [f,plot_vars,f_trans] = feval(sorted_final_soln[0,:],bod,const,opts,var)
-    plotOrbits(bod,const,opts,var,plot_vars)
-    run_time = run_time/60
-    run_time_hrs = run_time/60.
-    ## Display Completion Message
-    
-    get_ipython().magic('clear')
-    print('---------------------\n')
-    print('Optimization Complete\n')
-    print('---------------------\n\n')
-    print('   Solver Used: ',opts['solver'],'\n\n')
-    print('Total Run Time: %.2f minutes' % run_time)
-    print('                %.2f hours\n' % run_time_hrs)
-    print('      Parallel: ',opts['parallel'],' \n')
-    print('      Constraint Pruning: ',opts['constraint_Pruning'],' \n')
-    print('      Cluster Pruning: ',opts['cluster_Pruning'],' \n')
-    print('      Leg Tracking: ',opts['best_Leg_Tracking'],' \n')
 
-    if opts['cluster_Pruning'] == 'y':
-        print('          Cluster Pruning Results:')
-        if len(var['clusterResults']) > 0:
-            date1 = from_jd(var['clusterResults'][0,0])
-            date2 = from_jd(var['clusterResults'][0,1])
+def format_report(result: RunResult) -> str:
+    return "\n".join([*_optimization(result), "", *_trajectory(result), "", *_inputs(result.problem.mission)])
 
-            print('               Departure Window from',bod['bodies'][0],': ',date1.strftime("%d/%m/%Y"),'-->',date2.strftime("%d/%m/%Y"),'   (DD/MM/YYYY)')
-            
-            for it in range(var['transfers']):
-                print('               ToF from',bod['bodies'][it], 'to',bod['bodies'][it+1],': %.2f --> %.2f days' % (var['clusterResults'][it+1,0],var['clusterResults'][it+1,1]))
-            print('\n')
-        else:
-            print('               No significant clusters found. It is recommended to try larger departure and ToF windows, as well as change the parameters of the DE algorithm to include more evaluations.')
-    
-    total = 0
-    for i1 in range(np.shape(eval_info)[0]):
-        for i2 in range(np.shape(eval_info)[1]):
-            total = total+eval_info[i1][i2]['total_evals']
-    
-    print('   Total Iters: ',total,'\n')
-    print('     Best Total Cost: %.2f \n' % f)
-    if var['transfers'] > 1:
-        for i in range(var['transfers']):
-            print('        Cost from',bod['bodies'][i],'to',bod['bodies'][i+1],': %f' % f_trans[0,i])
-    print('\n\n\n')
-    
-    ## Orbit Information
-    
-    TU = const['TU'][0]
-    
-    print('-----------------\n')
-    print('Orbit Information\n')
-    print('-----------------\n\n')
-    print('                *  DD/MM/YYYY  HH:MM:SS  *\n\n')
-    
-    date_info = from_jd(sorted_final_soln[0,0])
-    print('   Departure Body: ',bod['bodies'][0],'\n')
-    print('   Departure Date: ',date_info.strftime("%d/%m/%Y"),' ',date_info.strftime("%H:%M:%S"))
-    print('\n====>\n\n')
-    
-    ToF = np.zeros((var['transfers']-1,1))
-    # Display the transfers
-    if var['transfers'] == 1:
-        
-        # Time fo Flight
-        if opts['solver'] == 'LT_DIR_FSM_2D':
-            1/0
-            # ToF = plot_vars.tspan{1,1}(end,end)*TU
-        elif opts['solver'] == 'MGALT_DIR_FBSM_2D':
-            ToF = plot_vars['tspan_fs'][-1,-1]*2*TU
-        elif opts['solver'] in ['LT_IN_FSM_2D','MGALT_IN_FBSM_2D']:
-            ToF = plot_vars['tspan'][-1,-1]*TU
 
-        # Arrival Date
-        date = from_jd(plot_vars['JD'][-1,-1])
+def _title(text):
+    return [text, "-" * len(text)]
 
-        # Fuel Usage
-        data = plot_vars['transfers'][:,-1]
-        fuel_start = data[0]
-        fuel_end = data[-1]
-        
-        print('     Arrival Body: ',bod['bodies'][-1],'\n')
-        print('   Time of Flight: %.2f days\n' % ToF)
-        print('     Arrival Date: ',date_info.strftime("%d/%m/%Y"),' ',date_info.strftime("%H:%M:%S"))
-        print('   Fuel Mass Start: %.2f kg\n' % fuel_start)
-        print('     Fuel Mass End: %.2f kg\n' % fuel_end)
 
-        # Fuel warning
-        if fuel_end <= 1:
-            print('\nWARNING!\n')
-            print('Fuel dropped below 1kg. \n')
-            print('Most likely the orbit did not converge with',bod['bodies'][-1],'\n')
-            print('Re-run the solver with different engine parameters!\n')
+def _date(jd):
+    return from_jd(jd).strftime("%d/%m/%Y %H:%M:%S")
 
-        print('\n. . . . . . . . . . . . . . . .\n\n')
-        
-    else:
-        
-        for i4 in range(1,var['transfers']):
 
-            # Time fo Flight
-            if opts['solver'] == 'LT_DIR_FSM_2D':
-                    ToF[i4-1] = plot_vars['tspan'][i4-1,-1][-1,-1]*TU
-            elif opts['solver'] == 'MGALT_DIR_FBSM_2D':
-                    ToF[i4-1] = plot_vars['tspan_fs'][i4-1][-1,-1]*2*TU
-            if opts['solver'] in ['LT_IN_FSM_2D','MGALT_IN_FBSM_2D']:
-                    ToF[i4-1] = plot_vars['tspan'][i4-1,-1]*TU
+def _on(switch):
+    return "yes" if switch else "no"
 
-            # Flyby Dates
-            flyby = plot_vars['JD'][i4-1,-1]
-            date_info = from_jd(flyby)
 
-            # Fuel Usage
-            data = plot_vars['transfers'][:,(i4-1)*int(np.shape(plot_vars['transfers'])[1]/var['transfers']):i4*int(np.shape(plot_vars['transfers'])[1]/var['transfers'])]
-            fuel_start = data[0,-1]
-            fuel_end = data[-1,-1]
+def _optimization(result):
+    mission, best = result.problem.mission, result.best
+    lines = [
+        *_title("Optimization Complete"),
+        f"Solver Used:         {mission.solver}",
+        f"Total Run Time:      {result.seconds / 60:.2f} minutes ({result.seconds / 3600:.2f} hours)",
+        f"Parallel:            {_on(mission.parallel)}",
+        f"Constraint Pruning:  {_on(mission.constraint_pruning)}",
+        f"Cluster Pruning:     {_on(mission.cluster_pruning)}",
+        *_clusters(result.problem),
+        f"Leg Tracking:        {_on(mission.best_leg_tracking)}",
+        f"Total Evaluations:   {result.evaluations}",
+        f"Best Total Cost: {best.cost:.2f}",
+    ]
+    if mission.legs > 1:
+        lines += [f"  Cost from {start} to {end}: {cost:.6f}"
+                  for start, end, cost in zip(mission.bodies, mission.bodies[1:], best.leg_costs, strict=False)]
+    return lines
 
-            print('  Transfer Body',i4,':',bod['bodies'][i4],'\n')
-            print('    Time of Flight: %.2f days\n' % ToF[i4-1])
-            print('        Flyby Date:',date_info.strftime("%d/%m/%Y"),'',date_info.strftime("%H:%M:%S"),'\n')
-            print('   Fuel Mass Start: %.2f kg\n' % fuel_start)
-            print('     Fuel Mass End: %.2f kg\n' % fuel_end)
 
-            # Fuel warning
-            if fuel_end <= 0.5:
-                print('\nWARNING!\n')
-                print('Fuel dropped below 0.5kg on Transfer Segment',i4,'\n')
-                print('Most likely the orbit did not converge with',bod['bodies'][i4],'\n')
-                print('Re-run the solver with different engine parameters!\n\n')
-                print('This is just a warning and not an actual error, nothing was suspended during operation.\n')
+def _clusters(problem):
+    mission, space = problem.mission, problem.space
+    if not mission.cluster_pruning:
+        return []
+    if problem.clusters_found is None:
+        return ["  Did not run: it needs a DE island and at least one migration."]
+    if not problem.clusters_found:
+        return ["  No significant clusters found. Try larger launch windows and time margins, or more DE members."]
+    low, high = space.pruned_low, space.pruned_high
+    lines = [f"  Departure from {mission.bodies[0]}: {_date(low[0])} to {_date(high[0])}"]
+    for leg in range(mission.legs):
+        gene = space.layout.time_of_flight(leg)
+        lines.append(f"  Time of flight from {mission.bodies[leg]} to {mission.bodies[leg + 1]}: "
+                     f"{low[gene]:.2f} to {high[gene]:.2f} days")
+    return lines
 
-            print('\n====>\n\n')
 
-        # Time of Flight
-        if opts['solver'] == 'LT_DIR_FSM_2D':
-                ToF = np.append(ToF,plot_vars['tspan'][-1,-1][-1,-1]*TU)
-        elif opts['solver'] == 'MGALT_DIR_FBSM_2D':
-                ToF = np.append(ToF,plot_vars['tspan_fs'][-1][-1,-1]*2*TU)
-        elif opts['solver'] in ['LT_IN_FSM_2D','MGALT_IN_FBSM_2D']:
-                ToF = np.append(ToF,plot_vars['tspan'][-1,-1]*TU)
+def _trajectory(result):
+    mission, legs = result.problem.mission, result.best.legs
+    lines = _title("Trajectory (dates as DD/MM/YYYY)")
+    if not legs:
+        return [*lines, "The best member could not be integrated."]
+    lines.append(f"Departure from {mission.bodies[0]}: {_date(legs[0].departure)}")
+    for number, (leg, body) in enumerate(zip(legs, mission.bodies[1:], strict=True), 1):
+        # Known issue: a mission with one leg shows its departure date here.
+        arrival = leg.departure if len(legs) == 1 else leg.arrival
+        end_mass = leg.backward.start[4]
+        lines += [
+            f"{'Arrival at' if number == len(legs) else 'Flyby of'} {body}: {_date(arrival)}",
+            f"  Time of Flight:    {leg.arrival - leg.departure:.2f} days",
+            f"  Mass at Start:     {leg.forward.start[4]:.2f} kg",
+            f"  Mass at End:       {end_mass:.2f} kg",
+        ]
+        if end_mass <= LOW_MASS:
+            lines.append(f"  WARNING: almost no mass is left. The trajectory to {body} has most likely not converged. "
+                         "Try other engine options.")
+    days = sum(leg.arrival - leg.departure for leg in legs)
+    burned = mission.thrust.mass - legs[-1].backward.start[4]
+    return [*lines, f"Total Flight Time: {days:.2f} days ({days / 365.25:.2f} years)",
+            f"Propellant Mass Fraction: {burned / mission.thrust.mass * 100:.2f} percent"]
 
-        # Arrival Date
-        date_info = from_jd(plot_vars['JD'][-1,-1])
 
-        # Fuel Usage
-        data = plot_vars['transfers'][:,int(np.shape(plot_vars['transfers'])[1]*(var['transfers']-1)/var['transfers']):]
-        fuel_start = data[0,-1]
-        fuel_end = data[-1,-1]
-
-        print('     Arrival Body: ',bod['bodies'][-1],'\n')
-        print('   Time of Flight: %.2f days\n' % ToF[-1])
-        print('     Arrival Date: ',date_info.strftime("%d/%m/%Y"),' ',date_info.strftime("%H:%M:%S"))
-        print('   Fuel Mass Start: %.2f kg\n' % fuel_start)
-        print('     Fuel Mass End: %.2f kg\n' % fuel_end)
-
-        # Fuel warning
-        if fuel_end <= 1:
-            print('\nWARNING!\n')
-            print('Fuel dropped below 1kg on Transfer Segment',i4+1,'\n')
-            print('Most likely the orbit did not converge with',bod['bodies'][-1],'\n')
-            print('Re-run the solver with different engine parameters!\n')
-
-        print('\n. . . . . . . . . . . . . . . .\n\n')
-    
-    # Print off the total flight time
-    if var['transfers'] == 1:
-        print('Total Flight Time: %.2f days\n' % ToF)
-        print('                 : %.2f years\n\n' % (ToF/365.25))
-    else:
-        print('Total Flight Time: %.2f days\n' % np.sum(ToF,axis=None))
-        print('                 : %.2f years\n\n' % (np.sum(ToF)/365.25))
-    
-    #Print off the fuel mass fraction
-    mass_total = opts['thrust']['m0']
-    mass_structure = plot_vars['transfers'][-1,-1]
-    mass_fuel = mass_total-mass_structure
-    mass_fraction = mass_fuel/mass_total * 100
-    print('   Prop mass frac: %.2f percent\n' % mass_fraction)
-    
-    print('\n\n\n')
-    
-    
-    
-    ## Other Information
-    
-    print('-----------------\n')
-    print('Other Information\n')
-    print('-----------------\n\n')
-    
-    # Search Window
-    print('    Search Window:\n')
-    print('    ',bod['window1'].strftime("%Y %m %d"),'\n')
-    print('    ',bod['window2'].strftime("%Y %m %d"),'\n')
-    print('\n. . . . . . . . . . . . . . . .\n\n')
-    
-    # ToF Parameters
-    print('    Desired ToF:\n\n')
-    for i5 in range(var['transfers']):
-       print('    ',bod['bodies'][i5],' to ',bod['bodies'][i5+1],'\n')
-       print('    %.0f Days\n' % opts['thrust']['tt_end'][i5])
-       print('    -%4.0f +%4.0f Days\n' % (opts['thrust']['time'][i5][0],opts['thrust']['time'][i5][1]))
-       print('\n')
-
-    print('\n. . . . . . . . . . . . . . . .\n\n')
-    
-    # Thrust Parameters
-    print('    Engine Parameters:\n')
-    print('    ',opts['thrust']['thrust_method'],'\n')
-    if opts['solver'] == 'MGALT_IN_FBSM_2D': 
-        print('    @ %2.4f N\n' % opts['thrust']['thrust'])
-    elif opts['solver'] == 'MGALT_DIR_FBSM_2D':
-        print('    @ %2.4f - %2.4f N\n' % (opts['thrust']['thrust'][0],opts['thrust']['thrust'][1]))
-    print('    @ %4.2f Isp\n' % opts['thrust']['Isp'])
-    print('    @ %2.4e kg/s\n' % opts['thrust']['mdot'])
-    print('\n. . . . . . . . . . . . . . . .\n\n')
-    #%%
-    return sorted_final_soln[0,:]
+def _inputs(mission):
+    thrust = mission.thrust
+    newton = "{:.4f} to {:.4f}".format(*thrust.thrust) if mission.solver == DIRECT else f"{thrust.thrust:.4f}"
+    lines = [*_title("Inputs"),
+             f"Launch Window: {mission.window_start:%d/%m/%Y} to {mission.window_end:%d/%m/%Y}"]
+    for leg, (days, (less, more)) in enumerate(zip(mission.times_of_flight, mission.time_margins, strict=True)):
+        lines.append(f"Time of Flight from {mission.bodies[leg]} to {mission.bodies[leg + 1]}: "
+                     f"{days:.0f} days (-{less:.0f} +{more:.0f})")
+    return [*lines, f"Engines: {thrust.method} thrust, {newton} N, Isp {thrust.isp:.0f} s, {thrust.mass_flow:.4e} kg/s"]

@@ -7,20 +7,21 @@ name = "pi-mgalt-stops"
 version = "1.3.0"
 description = "Multiple gravity assist low-thrust spacecraft trajectory optimization with an island model"
 readme = "README.md"
-requires-python = ">=3.10,<3.12"
+requires-python = ">=3.11"
 dependencies = [
-    "numpy>=1.23.5,<1.24",  # the direct solver puts size-1 arrays in odeint states
-    "scipy>=1.10,<1.16",
+    "numpy>=1.25",          # Generator.spawn
+    "scipy>=1.11",
     "matplotlib>=3.7",
     "scikit-learn>=1.3",
     "joblib>=1.3",
-    "julian>=0.14",
-    "ipython>=8,<9",        # the code calls get_ipython().magic, removed in IPython 9
 ]
+
+[project.scripts]
+mgalt-stops = "mgalt_stops.cli:main"
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
-lint = ["ruff>=0.15"]
+lint = ["ruff==0.17.8"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -33,19 +34,17 @@ testpaths = ["tests"]
 pythonpath = ["src", "tests"]
 addopts = "-ra --strict-markers"
 markers = ["slow: takes more than a few seconds, left out of the fast CI job"]
-filterwarnings = [
-    "ignore::numpy.VisibleDeprecationWarning",
-    "ignore::DeprecationWarning",
-]
 
 [tool.ruff]
-target-version = "py310"
-line-length = 130
-extend-exclude = [".venv"]
+target-version = "py311"
+line-length = 120
+extend-exclude = ["tests/reference"]    # the generator belongs to an old commit and stays as it was
 
 [tool.ruff.lint]
-# Only errors that break code. Tighten when the code is cleaned up.
-select = ["E9", "F63", "F7", "F82"]
+select = ["E", "F", "W", "I", "B", "UP", "NPY"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/*" = []
+"tests/*" = [
+    "NPY002",   # tests seed numpy's global generator, the adapter derives the project's generator from it
+    "B017",     # some tests accept any exception
+]

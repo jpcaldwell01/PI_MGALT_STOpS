@@ -1,215 +1,105 @@
-# FORM: [eval_info,selected] = ...
-#       MGALT_GA(BOD,CONST,OPT,VAR,selected,num_mig,num_isl,count_GA)
-#
-# |-----------------------------------------------------------------------
-# |
-# | NOTES:
-# |     -This function is the Multiple Gravity-Assist Low-Thrust (MGALT) 
-# |     adaptation of the Genetic Algorithm (GA) function. 
-# |
-# |     -This function is the main wrapper for the GA island. Every 
-# |     instance of the GA Island object is used as an input.
-# |
-# |-----------------------------------------------------------------------
-# |
-# | INPUTS:
-# |     -BOD                (1,1)       [struct]        [unitless]
-# |         A struct containing information pertaining to the planetary
-# |         bodies. Contains list of bodies, launch windows and ToF, and 
-# |         planetary R/V/JD vectors. This struct has dynamic fields and 
-# |         will adapt to contain only the necesary information
-# |     -CONST              (1,1)       [struct]        [unitless]
-# |         A struct containing constants used in the calcs. Contains
-# |         values for AU, TU, Sun (rad/mu/rp) and (rad/mu/rp/SOI/per) 
-# |         for any bodies used in the optimization scheme. This is a 
-# |         dynamic struct and will adapt to contain only the necesary 
-# |         information
-# |     -OPT                (1,1)       [struct]        [unitless]
-# |         A struct containing constants user options. Contains the save 
-# |         folder, ToF values, and more structs containing informaiton 
-# |         for the island model, cost parameters, weighting parameters, 
-# |         and all of the islands used in the optimization process
-# |     -VAR                (1,1)       [struct]        [unitless]
-# |         A struct containing the variable limits
-# |     -selected           (Nmig,Nisl) [struct]        [unitless]
-# |         Shared solutions from each island for each migration
-# |     -num_mig            (1,1)       [int]           [unitless]
-# |         The current migration number
-# |     -num_isl            (1,1)       [int]           [unitless]
-# |         The current island number
-# |     -count_GA           (1,1)       [int]           [unitless]
-# |         The current DE island number
-# |
-# |-----------------------------------------------------------------------
-# |
-# | OUTPUTS:
-# |     -eval_info          (1,1)       [struct]        [unitless]
-# |         Best solutions, best costs, number of iterations, etc...
-# |     -selected           (Nmig,Nisl) [struct]        [unitless]
-# |         Shared solutions from each island for each migration
-# |
-# |-----------------------------------------------------------------------
-# |
-# | MISC:
-# |
-# |-----------------------------------------------------------------------
+"""Genetic algorithm island."""
 import numpy as np
-from mgalt_stops.islands.population import genPopn
-from mgalt_stops.islands.replacement import ISL_modReplacement
-from mgalt_stops.islands.selection import ISL_modSelection
-from mgalt_stops.solvers import indirect as MGALT_IN_FBSM_2D
-from mgalt_stops.solvers import direct as MGALT_DIR_FBSM_2D
-from mgalt_stops.islands.best import ISL_bestSoFarCheck
-from mgalt_stops.islands.ga_next_generation import MGALT_GA_nextGeneration
-from IPython import get_ipython
-from joblib import Parallel, delayed
-from mgalt_stops.islands.best_legs import MGALT_bestLegs
 
-def MGALT_GA(bod,const,opts,var,selected,num_mig,num_isl,count_GA):
+from mgalt_stops.islands.best_legs import departure_order, substitute_first_legs, substitute_last_leg
+from mgalt_stops.islands.dates import repair_dates
+from mgalt_stops.islands.island import IslandResult, IslandRun
+from mgalt_stops.islands.population import random_members
+from mgalt_stops.islands.random import random_int
+from mgalt_stops.islands.sharing import BestSolutions
 
-    #%% Pre-Allocation
-    transfers = len(bod['bodies'])-1
-    all_fs = []
-    all_fs_trans = np.ndarray((0,var['transfers']))
-    dates = np.zeros((opts['GA']['Ngen']*opts['GA']['Npop'],2*transfers))
-    memberDates = np.zeros((1,2*transfers))
-    # Solver Selection
-    
-    if opts['solver'] == 'MGALT_IN_FBSM_2D':
-        feval = getattr(MGALT_IN_FBSM_2D, 'MGALT_IN_FBSM_2D')
-        I = [0] + [11*x-1 for x in range(1,var['transfers'])] + [-1] + [11*x for x in range(1,var['transfers'])] # Cluster pruning indexes
+DIGITS = 1000       # variables are mated as binary numbers with 3 decimals
 
-    elif opts['solver'] == 'MGALT_DIR_FBSM_2D':
-        feval = getattr(MGALT_DIR_FBSM_2D, 'MGALT_DIR_FBSM_2D')
-        I = [0] + [(opts['thrust']['Nseg']*2+5)*x-1 for x in range(1,var['transfers'])] + [-1] + [(opts['thrust']['Nseg']*2+5)*x for x in range(1,var['transfers'])] # Cluster pruning indexes
 
-    else:
-        raise Exception('Invalid Solver Selection')
-    
-    # Cost Parameters
-            ########### MATLAB CODE (note difference in count_GA)###########
-            # f = zeros(OPT.GA(count_GA).Npop,1)
-            # avgcost = zeros(OPT.GA(count_GA).Ngen,1)
-            # mincost = zeros(OPT.GA(count_GA).Ngen,1)
-            # maxcost = zeros(OPT.GA(count_GA).Ngen,1)
-    f = np.zeros((opts['GA']['Npop'],1)) 
-    f_trans = np.zeros((opts['GA']['Npop'],var['transfers']))
-    avgcost = np.zeros((opts['GA']['Ngen'],1))
-    mincost = np.zeros((opts['GA']['Ngen'],1))
-    maxcost = np.zeros((opts['GA']['Ngen'],1))
-    
-    # Solution Stagnation
-    stagnation = 0 
-    
-    # Number of evals
-    nfeval = 0
-    # Make arrays of 0's for the best solution and cost
-                            ########### MATLAB CODE (note difference in count_GA)###########
-                        # optimal_soln = zeros(OPT.GA(count_GA).Npop,size(VAR.bin,2))
-                        # f_best = 999999999999999999999*ones(OPT.GA(count_GA).Npop,1)
-    optimal_soln = np.zeros((opts['GA']['Npop'],len(var['bin'])))
-    f_best =  999999999999999999999*np.ones((opts['GA']['Npop'],1))
-    
-    
-    ## Generate Initial Population
-                        # popn = genPopn('GA',OPT,OPT.GA(count_GA),VAR)[0]
-    popn = genPopn('GA',opts,opts['GA'],var)[0]
-    
-    # popn = MGALT_constraintPruning(bod,opts,const,var,popn)
-    # all_popn = 1*popn
-    
-    ## Add Shared Solutions if Migration Has Occurred
-    
-    if num_mig > 0:
-        popn = ISL_modReplacement(opts['island'],selected,num_mig-1,num_isl,popn)
-        # all_popn = np.vstack((all_popn,popn))
+def run_ga(run: IslandRun) -> IslandResult:
+    problem, options = run.problem, run.problem.mission.ga
+    members = run.add_shared(random_members(problem, run.rng, options.population))
+    best = BestSolutions(*members.shape)
+    for generation in range(options.generations):
+        costs, leg_costs = run.evaluate(members)
+        run.record(costs, leg_costs)
+        problem.best_legs.remember(members, leg_costs)
+        run.report_generation(generation + 1, options.generations, costs)
+        best.update(costs, members)
+        members = next_generation(problem, run.rng, members, costs)
+    return run.finish(best)
 
-    
-    # Fix Initial Thruster Angles
-    
-    
-    
-    #%% Iterate Generations
-    
-    # Progress Display
 
-    get_ipython().magic('clear')
-    print('~~~~~~~~~~~ Migrations Completed ',num_mig,'/',opts['island']['Nmig'],'~~~~~~~~~~~')
-    print('    Island: ',num_isl+1,'/',opts['island']['Nisl'])
-    print('    Algorithm: ',opts['island']['isl_list'][num_isl])
-    
-    if opts['parallel'] == 'y':
-        ll_par = print('\n    Parallel Processing   \n')
-        ll_RAM = print('    Watch CPU/RAM usage   \n\n')
-    
-    for num_gen in range(opts['GA']['Ngen']):
-        
-        # Calculate Fitness Value for Each Member
-        
-        if opts['parallel'] == 'y':
-            
-            # Display Info
-            print('\r','Generation: ',num_gen+1,'/',opts['GA']['Ngen'],end=" ")
-            
-            # Cost
-            f,plot_vars,f_trans = zip(*Parallel(n_jobs=8)(delayed(feval)(popn[member],bod,const,opts,var) for member in range(opts['GA']['Npop'])))
-            f = np.asarray(f)
-            all_fs = np.append(all_fs,f)
-            if opts['best_Leg_Tracking'] == 'y':
-                all_fs_trans = np.append(all_fs_trans,np.squeeze(f_trans),axis=0)
-                var = MGALT_bestLegs(var,popn,np.squeeze(f_trans))
+def next_generation(problem, rng, members, costs):
+    """The elite, and children of random pairs of tournament winners.
 
-            
-        elif opts['parallel'] == 'n':
-        
-            # Display Info
-            print("\r",'   Generation: ',str(num_gen+1),'/',str(opts['GA']['Ngen']),end='')
-                
-            for member in range(opts['GA']['Npop']):
-                
-                # Cost
-                f[member],plot_vars,f_trans[member,:] = feval(popn[member],bod,const,opts,var)
-            
-            all_fs = np.append(all_fs,f)
-            if opts['best_Leg_Tracking'] == 'y':
-                all_fs_trans = np.append(all_fs_trans,f_trans,axis=0)
-                var = MGALT_bestLegs(var,popn,f_trans)
-                
-        else:
-            raise Exception("Invalid Parallel Processing Input. Must be 'y' or 'n'")
-            
-        nfeval = nfeval + opts['GA']['Npop']
-        
-        # Generate Statistics for Current Generation
-        avgcost[num_gen] = np.mean(f) 
-        mincost[num_gen] = min(f) 
-        maxcost[num_gen] = max(f)
-        
-        # Organize Best So Far Solutions
-        [f_best,optimal_soln,stagnation] = ISL_bestSoFarCheck(f,popn,f_best,optimal_soln,stagnation)
-            
-        # Get dates to see clusters            
-        for it in range(np.shape(popn)[0]):
-            memberDates[0,:] = popn[it,I]       
-            dates[(num_gen)*opts['GA']['Npop'] + it,:] = 1*memberDates
-        
-        # Select Mating Pool Mate to Create Next Generation
-        popn = MGALT_GA_nextGeneration(bod,opts,opts['GA'],var,popn,f)
-        # popn = MGALT_constraintPruning(bod,opts,const,var,popn)
-        # all_popn = np.vstack((all_popn,popn))
-    
-    #%% Selecting Solutions For Sharing
-    
-    [selected,sorted_optimal_soln,sorted_f_best] = ISL_modSelection(f_best,optimal_soln,selected,num_isl,num_mig,opts['island'])
-    
-    ## Eval Info
-    eval_info = {}
-    eval_info['optimal_soln'] = sorted_optimal_soln
-    eval_info['f_best'] = sorted_f_best
-    eval_info['iterations'] = opts['GA']['Ngen']
-    eval_info['maxcost'] = maxcost 
-    eval_info['mincost'] = mincost 
-    eval_info['avgcost'] = avgcost
-    eval_info['total_evals'] = nfeval
-    
-    return eval_info,selected,all_fs,all_fs_trans
+    Known issue: the best member is never a parent.
+    """
+    options = problem.mission.ga
+    parents = tournament(options, rng, members[np.argsort(costs)])
+    new = np.zeros_like(members)
+    new[:options.elite] = parents[:options.elite]
+    for i in range(options.elite, len(members), 2):
+        first = parents[_skipping_first(rng, len(parents))]
+        second = parents[_skipping_first(rng, len(parents))]
+        children = mate(problem, rng, first, second)
+        new[i: i + 2] = children[: len(members) - i]
+    return new
+
+
+def tournament(options, rng, ranked):
+    """The elite, then the winner of each tournament until everyone has fought.
+
+    ``ranked`` are the members, best first. Known issue: with an elite of 2 or more, the wrong
+    members are kept out of the tournaments.
+    """
+    winners = list(range(options.elite))
+    available = list(range(len(ranked)))
+    for i in range(options.elite):
+        del available[i]
+    while len(available) > 1:
+        fighters = [available.pop(_skipping_first(rng, len(available)))
+                    for _ in range(min(options.tournament_size, len(available)))]
+        winners.append(min(fighters))
+    return ranked[winners]
+
+
+def mate(problem, rng, parent1, parent2):
+    """Two children: crossover of the parents' bits, mutation, and reuse of remembered legs."""
+    options = problem.mission.ga
+    children = crossover(options, rng, parent1, parent2)
+    low, high = problem.space.limits
+    for i in range(2):
+        if rng.random() <= options.mutation_probability:
+            children[i] = (high - low) * rng.random(len(low)) + low
+
+    if problem.mission.best_leg_tracking:
+        order = departure_order(children[0], problem.setup.legs)
+        for child in children:
+            substitute_first_legs(problem.best_legs, rng, child, order)
+        for child in children:
+            substitute_last_leg(problem.best_legs, rng, child, order)
+    return [repair_dates(problem, np.clip(child, low, high)) for child in children]
+
+
+def crossover(options, rng, parent1, parent2):
+    """Swap random pieces of the binary strings of both parents."""
+    shift = max(0, -min(parent1.min(), parent2.min()))      # no negative numbers
+    numbers = [[int(x * DIGITS) for x in parent + shift] for parent in (parent1, parent2)]
+    widths = [max(1, a.bit_length(), b.bit_length()) for a, b in zip(*numbers, strict=True)]
+    strings = ["".join(f"{x:0{w}b}" for x, w in zip(row, widths, strict=True)) for row in numbers]
+
+    places = list(range(len(strings[0]) - 1))
+    count = len(places) if options.mating_method == "uniform_crossover" else min(options.cross_points, len(places))
+    # Known issue: the piece behind the last cut is never swapped.
+    cuts = sorted([0] + [places.pop(_skipping_first(rng, len(places))) for _ in range(count)])
+
+    kids = [list(string) for string in strings]
+    for start, end in zip(cuts, cuts[1:], strict=False):
+        for kid, other in zip(kids, reversed(strings), strict=True):
+            if rng.random() <= options.crossover_probability:
+                kid[start:end] = other[start:end]
+
+    ends = np.cumsum(widths)
+    children = [[int("".join(kid[end - width: end]), 2) for end, width in zip(ends, widths, strict=True)] for kid in kids]
+    return [np.array(child) / DIGITS - shift for child in children]
+
+
+def _skipping_first(rng, count):
+    """Random index that is only 0 if there is no other. Known issue: 0 should be as likely as the rest."""
+    return random_int(rng, 1, count - 1)

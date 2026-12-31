@@ -3,68 +3,46 @@
 Every test calls the project through this module. When code moves, is renamed
 or changes signature, update this file and leave the tests alone.
 
-The dictionaries below (``bod``, ``opts``, ``var``, ``const``) are the project's
-own. Tests build them from a neutral "mission spec" (plain JSON types, see
-``build_mission``), so a change to the project's option layout also stays here.
+Tests describe missions with a neutral "mission spec" (plain JSON types, see
+``build_mission``) that uses the option names of the original code. The tables
+below translate them, so a change to the project's options also stays here.
 """
 from __future__ import annotations
 
 import contextlib
 import copy
-import functools
-import sys
+import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
-from julian import to_jd
 
-from mgalt_stops import optimizer as PI_MGALT_STOpS
-from mgalt_stops import missions as PI_MGALT_STOpS_Demo
-from mgalt_stops.options.de import parametersDE
-from mgalt_stops.options.ga import parametersGA
-from mgalt_stops.options.mbh import parametersMBH
-from mgalt_stops.options.pso import parametersPSO
-from mgalt_stops.islands.de import MGALT_DE
-from mgalt_stops.islands.ga import MGALT_GA
-from mgalt_stops.islands.ga_mating import MGALT_GA_mating
-from mgalt_stops.islands.mbh import MGALT_MBH
-from mgalt_stops.islands.mbh_basin import MGALT_MBH_basin
-from mgalt_stops.islands.mbh_feasible import MGALT_MBH_isFeasible
-from mgalt_stops.islands.mbh_randomize import MGALT_MBH_randomize
-from mgalt_stops.islands.pso import MGALT_PSO
-from mgalt_stops.validation import errorMain
-from mgalt_stops.islands.best import ISL_bestSoFarCheck
-from mgalt_stops.islands.replacement import ISL_modReplacement
-from mgalt_stops.islands.selection import ISL_modSelection
-from mgalt_stops.options.cost import optionsCost
-from mgalt_stops.options.island import optionsIsland
-from mgalt_stops.options.thrust import optionsLowThrust
-from mgalt_stops.islands.pruning import clusterPruning
-from mgalt_stops.islands.population import genPopn
-from mgalt_stops.ephemeris.body_constants import getConstants
-from mgalt_stops.islands.best_legs import MGALT_bestLegs
-from mgalt_stops.islands.dates import MGALT_fixToF
-from mgalt_stops.ephemeris.state import MGALT_stateBodies
-from mgalt_stops.search_space import MGALT_varLimits
-from mgalt_stops.ephemeris.tables import planetBodies
-from mgalt_stops.solvers.cost import MGALT_FBSM_costFun
-from mgalt_stops.solvers import direct as _direct_module
-from mgalt_stops.solvers.direct_eom import MGALT_DIR_FBSM_2D_EOM
-from mgalt_stops.solvers import indirect as _indirect_module
-from mgalt_stops.solvers.indirect_eom import MGALT_IN_FBSM_2D_EOM
-from mgalt_stops.solvers.gravity_assist import MGALT_conditionsGravityAssist
-from mgalt_stops.solvers.conditions import MGALT_conditionsInit
-from mgalt_stops.solvers.flyby_conditions import MGALT_conditionsTransFBSM
-from mgalt_stops.solvers.lvlh import MGALT_convertHelioLVLH
+from mgalt_stops import cli
+from mgalt_stops import problem as problem_module
+from mgalt_stops.config import Mission as Config
+from mgalt_stops.ephemeris.constants import AU, BODIES, SUN_MU, SUN_RADIUS, TU_DAYS
+from mgalt_stops.ephemeris.dates import from_jd, to_jd  # noqa: F401  (from_jd is used by tests)
+from mgalt_stops.ephemeris.state import body_state as project_body_state
+from mgalt_stops.ephemeris.tables import load_ephemeris
+from mgalt_stops.islands import best_legs, ga, mbh, pso
+from mgalt_stops.islands.dates import repair_dates
+from mgalt_stops.islands.island import IslandRun
+from mgalt_stops.islands.population import random_members
+from mgalt_stops.islands.pruning import prune_to_clusters
+from mgalt_stops.islands.sharing import BestSolutions, empty_offers, offer_best, receive_best
+from mgalt_stops.missions import MISSIONS, get_mission
+from mgalt_stops.optimizer import ALGORITHMS, optimize
+from mgalt_stops.options import CostOptions, DEOptions, GAOptions, IslandOptions, MBHOptions, PSOOptions, ThrustOptions
+from mgalt_stops.presets import DE, GA, ISLANDS, MBH, PSO, THRUST
+from mgalt_stops.search_space import search_space
+from mgalt_stops.solvers import conditions, flyby
+from mgalt_stops.solvers.cost import match_costs
+from mgalt_stops.solvers.eom import direct_rates, indirect_rates
+from mgalt_stops.solvers.result import Evaluation
+from mgalt_stops.solvers.setup import DIRECT, INDIRECT, MU, TU, force  # noqa: F401  (DIRECT is used by tests)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-
-INDIRECT = "MGALT_IN_FBSM_2D"
-DIRECT = "MGALT_DIR_FBSM_2D"
-_SOLVER_MODULES = {INDIRECT: _indirect_module, DIRECT: _direct_module}
 
 # Cost the indirect solver gives a member whose integration fails.
 FAILED_INDIRECT_COST = 9999999999999999
@@ -76,59 +54,59 @@ FAILED_INDIRECT_COST = 9999999999999999
 REFERENCE_VARIANT = "baseline"
 
 
+def new_rng():
+    """Generator that depends on numpy's global seed, which the tests set."""
+    return np.random.default_rng(np.random.randint(2**31))
+
+
 # --------------------------------------------------------------------------- #
-# Making the project testable
+# Option names of the specs -> names in the project
 # --------------------------------------------------------------------------- #
 
-def project_modules():
-    """Loaded modules whose source lies in the repo, without tests and venv."""
-    return _project_modules(len(sys.modules))
+_THRUST = {
+    "Nseg": "segments", "orbits": "revolutions", "m0": "mass", "thrust_method": "method", "thrust": "thrust",
+    "mdot_method": "mass_flow_method", "mdot": "mass_flow", "Isp": "isp", "n_available": "engines",
+    "duty_cycle_type": "duty_cycle_method", "duty_cycle": "duty_cycle",
+    "launch_dV_rad": "launch_dv_radial", "launch_dV_tan": "launch_dv_tangential",
+}
+_COST = {
+    "tolR": "radius_tolerance", "tolTheta": "angle_tolerance", "tolU": "radial_velocity_tolerance",
+    "tolV": "tangential_velocity_tolerance", "R": "radius_weight", "Theta": "angle_weight",
+    "U": "radial_velocity_weight", "V": "tangential_velocity_weight", "tt": "time_weight",
+}
+_WEIGHTING = {"W_tof_conv": "time_tolerance", "control_v": "control_step"}
+_ALGORITHMS = {
+    "GA": (GAOptions, {
+        "Npop": "population", "Ngen": "generations", "pc": "crossover_probability", "pm": "mutation_probability",
+        "gen_method": "generation_method", "N_keep": "keep", "T": "tournament_size", "elite": "elite", "threshold": "threshold",
+        "weight": "weight", "mate_method": "mating_method", "cross_points": "cross_points", "OB": "out_of_bounds"}),
+    "DE": (DEOptions, {
+        "Npop": "population", "Ngen": "generations", "pc": "crossover_probability", "sel_method": "base_method",
+        "F_method": "scale_method", "F": "scale", "surv_method": "survival_method", "T": "tournament_size", "weight": "weight"}),
+    "PSO": (PSOOptions, {
+        "Npop": "population", "tspan": "steps", "vmax": "max_velocity", "K": "informants", "cl": "own_confidence",
+        "cmax": "others_confidence"}),
+    "MBH": (MBHOptions, {
+        "N1_Outer": "global_members", "N1_Inner": "global_tries", "N2_Outer": "local_members", "N2_Inner": "local_tries",
+        "maxclst": "max_clusters", "per_feas": "feasibility_percent", "per_rand": "perturbation_percent",
+        "feas_tol": "feasibility_tolerance"}),
+}
+_MISSION = {
+    "bodies": "bodies", "window1": "window_start", "window2": "window_end", "solver": "solver", "ephemeris": "ephemeris",
+    "constraint_Pruning": "constraint_pruning", "cluster_Pruning": "cluster_pruning", "best_Leg_Tracking": "best_leg_tracking",
+}
 
 
-@functools.lru_cache(maxsize=1)
-def _project_modules(_count):       # looks again only when something was imported
-    found = []
-    for module in list(sys.modules.values()):
-        source = getattr(module, "__file__", None)
-        if not source:
-            continue
-        path = Path(source).resolve()
-        if REPO_ROOT not in path.parents:
-            continue
-        first = path.relative_to(REPO_ROOT).parts[0]
-        if first != "tests" and not first.startswith("."):
-            found.append(module)
-    return found
+def _to_spec(options, names):
+    return {old: getattr(options, new) for old, new in names.items()}
 
 
-class _TimeWithoutSleep:
-    """Stands in for the ``time`` module and records sleeps instead of waiting."""
-
-    def __init__(self, real, naps):
-        self._real, self._naps = real, naps
-
-    def sleep(self, seconds):
-        self._naps.append(seconds)
-
-    def __getattr__(self, name):
-        return getattr(self._real, name)
+def _from_spec(values, names):
+    return {names[old]: value for old, value in values.items() if old in names}
 
 
-def make_testable(monkeypatch):
-    """Remove the IPython requirement and the 10-15 s pauses.
-
-    Only names inside project modules are replaced, because joblib needs the real
-    ``time.sleep``. Returns the list that collects the skipped sleeps.
-    """
-    naps = []
-    shell = SimpleNamespace(magic=lambda *a: None, run_line_magic=lambda *a: None)
-    for module in project_modules():
-        if hasattr(module, "get_ipython"):
-            monkeypatch.setattr(module, "get_ipython", lambda: shell)
-        timer = getattr(module, "time", None)
-        if hasattr(timer, "sleep"):
-            monkeypatch.setattr(module, "time", _TimeWithoutSleep(timer, naps))
-    return naps
+def _switch(value):
+    return {"y": True, "n": False}.get(value, value) if isinstance(value, str) else value
 
 
 # --------------------------------------------------------------------------- #
@@ -138,29 +116,27 @@ def make_testable(monkeypatch):
 @dataclass
 class Mission:
     spec: dict
-    bod: dict
-    opts: dict
-    var: dict
-    const: dict
+    config: Config
+    problem: problem_module.Problem | None = None
 
     @property
     def legs(self):
-        return self.var["transfers"]
+        return self.config.legs
 
     @property
     def low(self):
-        return np.array(self.var["low"], dtype=float)
+        return self.problem.space.low.copy()
 
     @property
     def high(self):
-        return np.array(self.var["high"], dtype=float)
+        return self.problem.space.high.copy()
 
     @property
     def stride(self):
         """Number of genes from one departure date to the next."""
-        if self.opts["solver"] == INDIRECT:
+        if self.config.solver == INDIRECT:
             return 11
-        return 2 * self.opts["thrust"]["Nseg"] + 5
+        return 2 * self.config.thrust.segments + 5
 
     def departure_index(self, leg):
         return leg * self.stride
@@ -175,53 +151,34 @@ class Mission:
 
 
 def thrust_options(name, tof, margin):
-    return optionsLowThrust({"tof_total": tof, "tof_margin": margin}, name)
+    options = THRUST[name]
+    spec = _to_spec(options, _THRUST)
+    if name == "Rauwolf":       # the original preset leaves these out
+        del spec["launch_dV_rad"], spec["launch_dV_tan"]
+    return {**spec, "orbit_check": "on" if options.force_revolutions else "off", "tt_end": tof, "time": margin}
 
 
 def cost_options(solver):
-    cost, weighting, _ = optionsCost({"solver": solver}, "default")
-    return cost, weighting
+    options = CostOptions()
+    return {**_to_spec(options, _COST), "dV": 1}, _to_spec(options, _WEIGHTING)     # dV was never used
 
 
 def island_options(name):
-    return optionsIsland(name)
+    return _island_spec(ISLANDS[name])
+
+
+def _island_spec(options):
+    n = len(options.algorithms)
+    return {
+        "Nmig": options.migrations, "Nisl": n, "isl_list": options.algorithms, "isl_conn": options.connections,
+        "rep_pol": [options.replacement_method] * n, "rep_opt": options.receive,
+        "sel_pol": [options.selection_method] * n, "sel_opt": options.share,
+    }
 
 
 def algorithm_presets():
-    return {
-        "GA": {n: parametersGA(n) for n in ("75_30", "100_30", "300_115", "350_75", "450_180")},
-        "DE": {n: parametersDE(n) for n in ("75_30", "100_30", "300_115", "350_75", "450_180")},
-        "PSO": {n: parametersPSO(n) for n in ("50_50", "50_75", "250_100", "350_100", "350_150")},
-        "MBH": {n: parametersMBH(n) for n in ("15000_1500", "1450_75", "2000_350", "750_300", "10000_800")},
-    }
-
-
-def _bod_and_opts(spec):
-    bod = {
-        "bodies": tuple(spec["bodies"]),
-        "window1": datetime.fromisoformat(spec["window1"]),
-        "window2": datetime.fromisoformat(spec["window2"]),
-    }
-    opts = {
-        "solver": spec["solver"],
-        "tof_total": list(spec["tof"]),
-        "tof_margin": [tuple(m) for m in spec["margin"]],
-        "ephemeris": "JPL_Horizons",
-        "constraint_Pruning": spec.get("constraint_pruning", "n"),
-        "cluster_Pruning": "n",
-        "best_Leg_Tracking": "y" if len(bod["bodies"]) > 2 else "n",
-        "parallel": "n",
-        "cost": dict(spec["cost"]),
-        "weighting": dict(spec["weighting"]),
-        "ode": {},
-    }
-    thrust = dict(spec["thrust"])
-    if isinstance(thrust["thrust"], list):
-        thrust["thrust"] = tuple(thrust["thrust"])
-    thrust["tt_end"] = opts["tof_total"]
-    thrust["time"] = opts["tof_margin"]
-    opts["thrust"] = thrust
-    return bod, opts
+    return {name: {preset: _to_spec(options, _ALGORITHMS[name][1]) for preset, options in presets.items()}
+            for name, presets in (("GA", GA), ("DE", DE), ("PSO", PSO), ("MBH", MBH))}
 
 
 def time_span(spec):
@@ -232,9 +189,8 @@ def time_span(spec):
 
 def planet_table(bodies, tspan):
     """Ephemeris samples: (positions, velocities, julian dates)."""
-    bod = {"bodies": tuple(bodies), "tspan": list(tspan)}
-    r, v, jd = planetBodies(bod, {"ephemeris": "JPL_Horizons"})
-    return np.array(r), np.array(v), np.array(jd)
+    table = load_ephemeris(bodies, *tspan)
+    return table.positions, table.velocities, table.jd
 
 
 def make_spec(bodies, window1, window2, tof, margin, solver, thrust, pruning="n", **thrust_changes):
@@ -255,62 +211,82 @@ def make_spec(bodies, window1, window2, tof, margin, solver, thrust, pruning="n"
 
 
 def build_mission(spec):
-    bod, opts = _bod_and_opts(spec)
-    bod["tspan"] = time_span(spec)
-    bod["bodies_R"], bod["bodies_V"], bod["bodies_JD"] = planetBodies(bod, opts)
-    return Mission(spec, bod, opts, MGALT_varLimits(bod, opts), getConstants(bod))
+    thrust = _from_spec(spec["thrust"], _THRUST)
+    if isinstance(thrust["thrust"], list):
+        thrust["thrust"] = tuple(thrust["thrust"])
+    config = Config(
+        bodies=tuple(spec["bodies"]),
+        window_start=datetime.fromisoformat(spec["window1"]),
+        window_end=datetime.fromisoformat(spec["window2"]),
+        times_of_flight=list(spec["tof"]),
+        time_margins=[tuple(m) for m in spec["margin"]],
+        thrust=ThrustOptions(**thrust, force_revolutions=spec["thrust"]["orbit_check"] == "on"),
+        islands=IslandOptions(0),
+        solver=spec["solver"],
+        cost=CostOptions(**_from_spec(spec["cost"], _COST), **_from_spec(spec["weighting"], _WEIGHTING)),
+        constraint_pruning=_switch(spec.get("constraint_pruning", "n")),
+        cluster_pruning=False,
+        best_leg_tracking=len(spec["bodies"]) > 2,
+        parallel=False,
+    )
+    ephemeris = load_ephemeris(config.bodies, *config.date_span)
+    try:
+        space = search_space(config, ephemeris)
+    except NotImplementedError:     # on/off thrust: the solver works, but there are no limits for the variables
+        space = None
+    return Mission(spec, config, problem_module.Problem(
+        config, problem_module.solver_setup(config, ephemeris), space, best_legs.BestLegs(config.legs)))
 
 
 def island_settings(islands, migrations, share, connections=None):
     n = len(islands)
-    return {
-        "Nmig": migrations, "Nisl": n, "isl_list": list(islands),
-        "isl_conn": connections or tuple((1,) * n for _ in range(n)),     # (giver, receiver)
-        "rep_pol": ["best_n"] * n, "rep_opt": [share] * n,
-        "sel_pol": ["natural_selection"] * n, "sel_opt": [share] * n,
-    }
+    return IslandOptions(migrations, list(islands), share=[share] * n, receive=[share] * n, connections=connections)
 
 
-_MISSING = object()
-
-
-def change_input(mission, name, value=_MISSING):
+def change_input(mission, name, value=None):
     """Set one user input, e.g. 'window1' or 'MBH.per_feas'. Without a value, remove it."""
-    *path, last = name.split(".")
-    where = mission.bod if last in ("bodies", "window1", "window2") else mission.opts
-    for key in path:
-        where = where[key]
-    if value is _MISSING:
-        del where[last]
+    group, _, last = name.rpartition(".")
+    if name in _ALGORITHMS:
+        setattr(mission.config, name.lower(), value)
+    elif not group:
+        setattr(mission.config, _MISSION[name], _switch(value))
+    elif name == "thrust.orbit_check":
+        mission.config.thrust.force_revolutions = value == "on"
+    elif group == "thrust":
+        setattr(mission.config.thrust, _THRUST[last], value)
     else:
-        where[last] = value
+        setattr(getattr(mission.config, group.lower()), _ALGORITHMS[group][1][last], value)
 
 
 def ephemeris_dates(mission):
     """Julian dates of the first and last planet sample."""
-    return mission.bod["bodies_JD"][0], mission.bod["bodies_JD"][-1]
+    return mission.problem.setup.ephemeris.jd[[0, -1]]
 
 
 def set_pruned_limits(mission, gene, low, high):
-    mission.var["lowC"][gene], mission.var["highC"][gene] = low, high
+    mission.problem.space.pruned_low[gene], mission.problem.space.pruned_high[gene] = low, high
 
 
 def set_algorithms(mission, *, parallel=False, leg_tracking=None, islands=("GA", "DE", "PSO", "MBH"),
                    migrations=1, share=3, connections=None, **changes):
     """Copy of the mission with tiny algorithm settings. ``changes`` e.g. GA={'Npop': 6}."""
     mission = copy.deepcopy(mission)
-    opts = mission.opts
-    opts["parallel"] = "y" if parallel else "n"
+    config = mission.config
+    config.parallel = parallel
     if leg_tracking is not None:
-        opts["best_Leg_Tracking"] = "y" if leg_tracking else "n"
-    opts["island"] = island_settings(islands, migrations, share, connections)
-    opts["GA"] = {**parametersGA("75_30"), "Npop": 6, "Ngen": 3, "T": 2}
-    opts["DE"] = {**parametersDE("75_30"), "Npop": 6, "Ngen": 3}
-    opts["PSO"] = {**parametersPSO("50_50"), "Npop": 6, "tspan": 3, "K": 3}
-    opts["MBH"] = {**parametersMBH("1450_75"), "N1_Outer": 5, "N1_Inner": 2, "N2_Outer": 2, "N2_Inner": 2,
-                   "maxclst": 2, "per_feas": [75.0] * (migrations + 1), "per_rand": [0.1] * (migrations + 1)}
-    for name, values in changes.items():
-        opts[name].update(values)
+        config.best_leg_tracking = leg_tracking
+    config.islands = island_settings(islands, migrations, share, connections)
+    presets = algorithm_presets()
+    tiny = {
+        "GA": {**presets["GA"]["75_30"], "Npop": 6, "Ngen": 3, "T": 2},
+        "DE": {**presets["DE"]["75_30"], "Npop": 6, "Ngen": 3},
+        "PSO": {**presets["PSO"]["50_50"], "Npop": 6, "tspan": 3, "K": 3},
+        "MBH": {**presets["MBH"]["1450_75"], "N1_Outer": 5, "N1_Inner": 2, "N2_Outer": 2, "N2_Inner": 2,
+                "maxclst": 2, "per_feas": [75.0] * (migrations + 1), "per_rand": [0.1] * (migrations + 1)},
+    }
+    for name, values in tiny.items():
+        options, names = _ALGORITHMS[name]
+        setattr(config, name.lower(), options(**_from_spec({**values, **changes.get(name, {})}, names)))
     return mission
 
 
@@ -332,39 +308,31 @@ class Trajectory:
 
 
 def raw_solver_result(mission, member):
-    """What the solver returns, untouched."""
-    solve = getattr(_SOLVER_MODULES[mission.opts["solver"]], mission.opts["solver"])
-    return solve(np.array(member, dtype=float), mission.bod, mission.const, mission.opts, mission.var)
+    """What the solver returns, untouched: cost, trajectory and leg costs."""
+    setup = problem_module.solver_setup(mission.config, mission.problem.setup.ephemeris)    # with changed inputs
+    result = problem_module.solve(mission.config.solver, setup, np.array(member, dtype=float))
+    return result.cost, result.legs, result.leg_costs
 
 
 def evaluate(mission, member):
-    member = np.array(member, dtype=float)
-    solve = getattr(_SOLVER_MODULES[mission.opts["solver"]], mission.opts["solver"])
-    cost, plot, legs = solve(member, mission.bod, mission.const, mission.opts, mission.var)
-    out = Trajectory(float(np.ravel(cost)[0]), np.array(legs, dtype=float).ravel(), member=member)
-    if "JD" not in plot:
+    result = problem_module.evaluate(mission.problem, np.array(member, dtype=float))
+    out = Trajectory(float(result.cost), result.leg_costs, member=result.member)
+    if not result.legs:
         return out
-    width = 9 if mission.opts["solver"] == INDIRECT else 6
-
-    def states(name, row):
-        table = np.asarray(plot[name], dtype=float)[row].reshape(mission.legs, width)
-        return table[:, -5:].copy()
-
-    out.forward_start, out.forward_end = states("transfers_fs", 0), states("transfers_fs", -1)
-    out.backward_start, out.backward_end = states("transfers_bs", 0), states("transfers_bs", -1)
-    out.dates = np.array(plot["JD"], dtype=float).reshape(mission.legs, 2)
+    out.forward_start = np.array([leg.forward.start for leg in result.legs])
+    out.backward_start = np.array([leg.backward.start for leg in result.legs])
+    out.forward_end, out.backward_end, out.dates = result.forward_end, result.backward_end, result.dates
     return out
 
 
 def sun_mu_km(mission):
     """Gravitational parameter of the Sun in km^3/s^2."""
-    return mission.const["Sun_mu"][0]
+    return SUN_MU
 
 
 def sun_mu(mission):
     """Gravitational parameter of the Sun in DU^3/TU^2."""
-    const = mission.const
-    return const["Sun_mu"][0] * (const["TU"][0] * 86400) ** 2 / const["AU"][0] ** 3
+    return MU
 
 
 def state_derivative(mission, state, thrust=None, angle=None):
@@ -373,28 +341,28 @@ def state_derivative(mission, state, thrust=None, angle=None):
     Indirect state: 3 costates + 5 trajectory states. Direct state: 5 trajectory
     states, with the segment's thrust [N] and thrust angle [deg].
     """
-    if mission.opts["solver"] == INDIRECT:
-        rate = MGALT_IN_FBSM_2D_EOM(0.0, np.array(state), mission.const, mission.opts, sun_mu(mission))
-    else:
-        rate = MGALT_DIR_FBSM_2D_EOM(np.array(state), 0.0, mission.const, mission.opts, sun_mu(mission), thrust, angle)
-    return np.array(rate, dtype=float)
+    options = mission.config.thrust
+    flow = options.mass_flow * TU
+    if mission.config.solver == INDIRECT:
+        return np.array(indirect_rates(0.0, state, MU, force(options.thrust), flow), dtype=float)
+    angle = np.radians(angle)
+    return np.array(direct_rates(state, 0.0, MU, force(thrust), np.sin(angle), np.cos(angle), flow if thrust else 0.0))
 
 
 @contextlib.contextmanager
 def count_evaluations(mission):
     """Counts real solver calls. Works for serial runs only."""
-    module, name = _SOLVER_MODULES[mission.opts["solver"]], mission.opts["solver"]
-    original, calls = getattr(module, name), []
+    original, calls = problem_module.solve, []
 
     def counted(*args):
         calls.append(1)
         return original(*args)
 
-    setattr(module, name, counted)
+    problem_module.solve = counted
     try:
         yield calls
     finally:
-        setattr(module, name, original)
+        problem_module.solve = original
 
 
 # --------------------------------------------------------------------------- #
@@ -402,74 +370,61 @@ def count_evaluations(mission):
 # --------------------------------------------------------------------------- #
 
 def variable_limits(mission):
-    var = mission.var
-    return {k: np.ravel(np.array(var[k], dtype=float)) for k in ("low", "high", "bin")}
+    return {"low": mission.low, "high": mission.high, "bin": np.zeros(len(mission.low))}    # no variable is binary
 
 
 def constants_for(bodies):
-    """{name: number} without the units."""
-    return {k: float(v[0]) for k, v in getConstants({"bodies": tuple(bodies)}).items()}
+    """{name: number} with the names of the original code."""
+    out = {"AU": AU, "TU": TU_DAYS, "Sun_rad": SUN_RADIUS, "Sun_mu": SUN_MU, "Sun_rp": SUN_RADIUS}
+    for name in bodies:
+        for label, value in zip(("rad", "mu", "rp", "SOI", "per"), BODIES[name], strict=True):
+            out[f"{name}_{label}"] = value
+    return {k: float(v) for k, v in out.items()}
 
 
 def body_state(mission, jd, body):
-    rows = [3 * body, 3 * body + 1, 3 * body + 2]
-    r, v = MGALT_stateBodies(np.float64(jd), mission.bod, mission.const, mission.opts, mission.var, rows)
-    return np.array(r), np.array(v)
+    return project_body_state(mission.problem.setup.ephemeris, np.float64(jd), body)
 
 
 def initial_conditions(mission, jd, body):
-    rows = [3 * body, 3 * body + 1, 3 * body + 2]
-    r, v, *polar = MGALT_conditionsInit(np.float64(jd), mission.bod, mission.const, mission.opts, mission.var, rows)
-    return {"r": np.array(r), "v": np.array(v), "polar": np.array(polar, dtype=float)}
+    r, v, polar = conditions.planet_conditions(mission.problem.setup, np.float64(jd), body)
+    return {"r": r, "v": v, "polar": np.array(polar)}
 
 
 def flyby_arrival_conditions(mission, jd, body, tof_days, mass, control):
     """State at arrival at a flyby body, with the velocity change of ``control``."""
-    rows = [3 * body, 3 * body + 1, 3 * body + 2]
-    tspan = [0.0, tof_days / mission.const["TU"][0]]
-    out = MGALT_conditionsTransFBSM(np.float64(jd), mission.bod, mission.const, mission.opts, mission.var, tspan, mass, [1, 1],
-                                    list(control) + [mission.opts["weighting"]["control_v"]], 1.0, rows)
-    r, v, rad, ang, v_rad, v_tan, control, v_sc = out
-    return {"r": np.array(r), "v": np.array(v), "polar": np.array([rad, ang, v_rad, v_tan], dtype=float),
-            "control": np.array(control[:2], dtype=float), "v_spacecraft": np.array(v_sc)}
+    r, v, polar, control, v_spacecraft = flyby.arrival_conditions(
+        mission.problem.setup, np.float64(jd), body, tof_days / TU_DAYS, mass, 1.0, control)
+    return {"r": r, "v": v, "polar": np.array(polar), "control": np.array(control), "v_spacecraft": v_spacecraft}
 
 
 def gravity_assist(mission, body, r, v, v_spacecraft, coefficient):
-    v_out, periapsis = MGALT_conditionsGravityAssist(
-        mission.bod, mission.const, np.array(r), np.array(v), np.array(v_spacecraft), coefficient, body)
-    return {"v_out": np.array(v_out), "periapsis": np.array([periapsis], dtype=float)}
+    v_out, periapsis = flyby.gravity_assist(
+        mission.problem.setup, body, np.array(r), np.array(v), np.array(v_spacecraft), coefficient)
+    return {"v_out": v_out, "periapsis": np.array([periapsis])}
 
 
 def helio_to_lvlh(mission, r, v):
-    r_l, v_l, rotation = MGALT_convertHelioLVLH(mission.const, np.array(r), np.array(v))
-    return {"r": np.array(r_l), "v": np.array(v_l), "rotation": np.array(rotation)}
+    rotation, velocity = conditions.lvlh_frame(np.array(r), np.array(v))
+    return {"r": rotation[:, 0], "v": velocity, "rotation": rotation}
 
 
 def match_cost(mission, radius, angle, v_rad, v_tan, time):
     """Cost of (legs, 2) forward/backward match-point values: total and per leg."""
-    values = [np.array(a, dtype=float) for a in (radius, angle, v_rad, v_tan, time)]
-    if mission.legs == 1:
-        values = [a.ravel() for a in values]
-    total, legs = MGALT_FBSM_costFun(0, *values, mission.const, mission.opts, mission.var)
-    return float(np.ravel(total)[0]), np.array(legs, dtype=float).ravel()
+    states = np.stack([np.array(a, dtype=float) for a in (radius, angle, v_rad, v_tan)], axis=2)
+    legs = match_costs(mission.problem.setup, states[:, 0], states[:, 1], np.array(time, dtype=float))
+    return float(np.sum(legs)), legs
 
 
 def is_feasible(mission, dates, forward_end, backward_end, tolerance, percent):
     """Per-leg feasibility of match-point states and dates."""
-    lead = np.zeros((mission.legs, 9 - 5 if mission.opts["solver"] == INDIRECT else 6 - 5))
-    plot = {
-        "JD": np.array(dates, dtype=float),
-        "transfers_fs": np.hstack((lead, np.array(forward_end, dtype=float))).reshape(1, -1),
-        "transfers_bs": np.hstack((lead, np.array(backward_end, dtype=float))).reshape(1, -1),
-    }
-    feasible = MGALT_MBH_isFeasible(mission.bod, mission.const, mission.opts, {"feas_tol": tolerance},
-                                    mission.var, plot, percent)[0]
-    return [bool(x) for x in feasible]
+    result = Evaluation(0.0, np.zeros(mission.legs), None, np.array(dates, dtype=float),
+                        np.array(forward_end, dtype=float), np.array(backward_end, dtype=float))
+    return [bool(x) for x in mbh.feasible_legs(mission.problem, result, tolerance * percent)]
 
 
 def fix_dates(mission, member):
-    member = np.array(member, dtype=float)
-    return np.ravel(MGALT_fixToF(mission.bod, mission.opts, mission.var, member))
+    return repair_dates(mission.problem, np.array(member, dtype=float))
 
 
 # --------------------------------------------------------------------------- #
@@ -488,97 +443,101 @@ class IslandResult:
     mission: Mission = field(repr=False, default=None)
 
 
-_ISLANDS = {"GA": MGALT_GA, "DE": MGALT_DE, "PSO": MGALT_PSO, "MBH": MGALT_MBH}
-
-
 def empty_selection(mission):
-    return empty_shared_list(mission.opts["island"])
+    return empty_shared_list(mission.config.islands)
 
 
 def empty_shared_list(island):
-    return [[{"f": [], "sol": []} for _ in island["isl_list"]] for _ in range(island["Nmig"] + 1)]
+    return empty_offers(_islands(island))
+
+
+def _islands(island):
+    """Options from island_settings as they are, or from the neutral names of island_options."""
+    if isinstance(island, IslandOptions):
+        return island
+    return IslandOptions(island["Nmig"], island["isl_list"], island["sel_opt"], island["rep_opt"])
 
 
 def run_island(mission, name, selected=None, migration=0):
     """Run one island once. ``mission`` keeps the best-leg memory between calls."""
     selected = empty_selection(mission) if selected is None else selected
-    index = mission.opts["island"]["isl_list"].index(name)
-    out = _ISLANDS[name](mission.bod, mission.const, mission.opts, mission.var, selected, migration, index, 0)
-    info, selected, all_f, all_legs = out[0], out[1], out[2], out[-1]
-    return IslandResult(np.ravel(info["f_best"]), np.array(info["optimal_soln"]), int(info["total_evals"]),
-                        np.ravel(np.array(info["mincost"], dtype=float)), np.ravel(all_f), np.array(all_legs),
+    index = mission.config.islands.algorithms.index(name)
+    out = ALGORITHMS[name](IslandRun(mission.problem, new_rng(), selected, migration, index, lambda progress: None))
+    return IslandResult(out.costs, out.members, out.evaluations, out.best_costs, out.all_costs, out.all_leg_costs,
                         selected, mission)
 
 
 def shared_solutions(selected, migration, island):
-    cell = selected[migration][island]
-    return np.ravel(cell["f"]), np.array(cell["sol"])
+    return selected[migration][island]
 
 
 def best_leg_memory(mission):
     """[(members, per-leg costs)] remembered for each leg."""
-    var = mission.var
-    return [(var["bestLegMembers"][f"leg{i}"], var["bestLegCosts"][f"leg{i}"]) for i in range(mission.legs)]
+    memory = mission.problem.best_legs
+    return [(np.array(m), np.array(c)) for m, c in zip(memory.members, memory.leg_costs, strict=True)]
 
 
 def set_leg_substitution(mission, probability):
     """Chance that an algorithm swaps in a leg from the best-leg memory."""
-    mission.var["ps"] = probability
+    mission.problem.best_legs.probability = probability
 
 
 def remember_best_legs(mission, members, leg_costs):
-    mission.var = MGALT_bestLegs(mission.var, np.array(members), np.array(leg_costs))
+    mission.problem.best_legs.remember(np.array(members), np.array(leg_costs))
 
 
 def generate_population(mission, algorithm):
     """(population, starting points the algorithm evaluates)."""
-    members, bees = genPopn(algorithm, mission.opts, mission.opts[algorithm], mission.var)
     if algorithm == "PSO":
-        return members, np.array([bees[i]["pos"][0] for i in range(len(bees))])
+        swarm = pso.Swarm(mission.problem, new_rng())
+        return pso.starting_members(mission.problem, swarm), swarm.positions
+    if algorithm == "MBH":
+        members = mbh.starting_members(mission.problem, new_rng())
+    else:
+        members = random_members(mission.problem, new_rng(), getattr(mission.config, algorithm.lower()).population)
     return members, members
 
 
 def ga_children(mission, parent1, parent2):
-    opts = mission.opts
-    return MGALT_GA_mating(mission.bod, opts, opts["GA"], mission.var, np.array(parent1), np.array(parent2))
+    return ga.mate(mission.problem, new_rng(), np.array(parent1), np.array(parent2))
 
 
 def mbh_perturb(mission, member, percent):
-    return np.ravel(MGALT_MBH_randomize(mission.bod, mission.opts, mission.var, np.array(member), percent))
+    return mbh.perturb(mission.problem, new_rng(), np.array(member), percent)
 
 
 def mbh_basin(mission, member, loop=1):
     """Basin search from a member: (cost, member, leg costs, evaluations)."""
-    start = evaluate(mission, member)
-    cost, best, legs, count = MGALT_MBH_basin(
-        mission.bod, mission.const, mission.opts, mission.opts["MBH"], mission.var,
-        start.cost, start.member, start.leg_costs[None, :], 0, 0, loop)
-    return float(np.ravel(cost)[0]), np.ravel(best), np.ravel(legs), count
+    start, options = evaluate(mission, member), mission.config.mbh
+    return mbh.explore_basin(
+        mission.problem, new_rng(), start.cost, start.member, start.leg_costs,
+        options.global_tries if loop == 1 else options.local_tries,
+        options.feasibility_tolerance * options.feasibility_percent[0], options.perturbation_percent[0] / loop)
 
 
 def update_best(costs, members, best_costs, best_members):
-    f, m, _ = ISL_bestSoFarCheck(np.array(costs, dtype=float), np.array(members, dtype=float),
-                                 np.array(best_costs, dtype=float).reshape(-1, 1), np.array(best_members, dtype=float), 0)
-    return np.ravel(f), m
+    best = BestSolutions(len(best_costs), np.shape(best_members)[1])
+    best.costs, best.members = np.array(best_costs, dtype=float), np.array(best_members, dtype=float)
+    best.update(np.array(costs, dtype=float), np.array(members, dtype=float))
+    return best.costs, best.members
 
 
-def select_for_sharing(island_options_, costs, members, selected, island, migration):
-    f = np.array(costs, dtype=float).reshape(-1, 1)
-    return ISL_modSelection(f, np.array(members, dtype=float), selected, island, migration, island_options_)[0]
+def select_for_sharing(island, costs, members, selected, index, migration):
+    order = np.argsort(costs)
+    selected[migration][index] = offer_best(_islands(island), index, np.array(costs, dtype=float)[order], np.array(members)[order])
+    return selected
 
 
-def receive_shared(island_options_, selected, migration, island, population):
-    return ISL_modReplacement(island_options_, selected, migration, island, np.array(population, dtype=float))
+def receive_shared(island, selected, migration, index, population):
+    return receive_best(_islands(island), selected, migration, index, np.array(population, dtype=float))
 
 
 def prune_clusters(mission, dates):
     """Cluster pruning as the DE island runs it. Returns (lower, upper) pruned limits."""
-    opts = {**mission.opts, "cluster_Pruning": "y"}
-    index = ([0] + [mission.tof_index(i) for i in range(mission.legs - 1)] + [-1]
-             + [mission.departure_index(i) for i in range(1, mission.legs)])
-    var = clusterPruning(np.array(dates, dtype=float), opts, copy.deepcopy(mission.var), "DE", 1, index, 0)
-    columns = index[: mission.legs + 1]
-    return np.array(var["lowC"])[columns], np.array(var["highC"])[columns]
+    problem = copy.deepcopy(mission.problem)
+    prune_to_clusters(problem, np.array(dates, dtype=float))
+    columns = problem.space.layout.dates[: mission.legs + 1]
+    return problem.space.pruned_low[columns], problem.space.pruned_high[columns]
 
 
 # --------------------------------------------------------------------------- #
@@ -587,39 +546,52 @@ def prune_clusters(mission, dates):
 
 def check_inputs(mission):
     """Run the project's input validation. Returns the settings that it may change."""
-    opts = errorMain(mission.bod, mission.opts)[1]
-    return {"leg_tracking": opts["best_Leg_Tracking"] == "y", "islands": list(opts["island"]["isl_list"]),
-            "ephemeris": opts["ephemeris"]}
+    config = mission.config
+    config.validate()
+    return {"leg_tracking": config.best_leg_tracking, "islands": list(config.islands.algorithms),
+            "ephemeris": config.ephemeris}
 
 
 def all_inputs(mission):
     """Every option as text, to notice any change."""
-    return repr(mission.opts)
+    return repr(mission.config)
 
 
 def preset_names():
-    skip = ("run",)
-    return {
-        "main": [n for n in vars(PI_MGALT_STOpS.presets) if not n.startswith("_") and n not in skip],
-        "demo": [n for n in vars(PI_MGALT_STOpS_Demo.presets) if not n.startswith("_") and n not in skip],
-    }
+    demos = [name for name in MISSIONS if name.startswith("demo")]
+    return {"main": [name for name in MISSIONS if name not in demos], "demo": demos}
 
 
 def preset_mission(program, name):
     """Inputs of a shipped mission, before the ephemeris is loaded."""
-    module = {"main": PI_MGALT_STOpS, "demo": PI_MGALT_STOpS_Demo}[program]
-    bod, opts = getattr(module.presets, name)()
-    opts["ephemeris"] = "JPL_Horizons"
-    return Mission({}, bod, opts, {}, {})
+    return Mission({}, get_mission(name))
 
 
 def run_program(program, mission, monkeypatch):
-    """Run a whole optimization through the real entry point. Returns the best member."""
-    module = {"main": PI_MGALT_STOpS, "demo": PI_MGALT_STOpS_Demo}[program]
-    inputs = ("bodies", "window1", "window2")
+    """Run a whole optimization with the report and plots. Returns the best member."""
+    result = optimize(mission.config, new_rng(), lambda progress: None)
+    return cli.report(result).best.member
 
-    def preset():
-        return {k: mission.bod[k] for k in inputs}, copy.deepcopy(mission.opts)
 
-    monkeypatch.setattr(module.presets, "test_mission", staticmethod(preset), raising=False)
-    return np.ravel(module.run("test_mission")[4])
+def run_with_progress(mission):
+    """Run without a report. Returns the result and all progress events."""
+    events = []
+    return optimize(mission.config, new_rng(), events.append), events
+
+
+def run_logged(mission):
+    """Run without a report, with the default progress logging."""
+    return optimize(mission.config, new_rng())
+
+
+def command_line(arguments):
+    cli.main(arguments)
+
+
+def command_environment():
+    """Environment for a separate process that finds the package without installing it."""
+    return {**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")}
+
+
+def add_mission(monkeypatch, name, mission):
+    monkeypatch.setitem(MISSIONS, name, mission.config)

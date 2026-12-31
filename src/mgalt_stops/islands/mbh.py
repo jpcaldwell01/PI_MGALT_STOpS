@@ -1,215 +1,156 @@
-# FORM: [eval_info,selected] = ...
-#       MGALT_MBH(BOD,CONST,OPT,VAR,selected,num_mig,num_isl,count_MBH)
-#
-# |-----------------------------------------------------------------------
-# |
-# | NOTES:
-# |     -This function is the Multiple Gravity-Assist Low-Thrust (MGALT) 
-# |     adaptation of the Monotonic Basin Hopping (MBH) function. 
-# |
-# |     -This function is the main wrapper for the MBH island. Every 
-# |     instance of the MBH Island object is used as an input.
-# |
-# |-----------------------------------------------------------------------
-# |
-# | INPUTS:
-# |     -BOD                (1,1)       [struct]        [unitless]
-# |         A struct containing information pertaining to the planetary
-# |         bodies. Contains list of bodies, launch windows and ToF, and 
-# |         planetary R/V/JD vectors. This struct has dynamic fields and 
-# |         will adapt to contain only the necesary information
-# |     -CONST              (1,1)       [struct]        [unitless]
-# |         A struct containing constants used in the calcs. Contains
-# |         values for AU, TU, Sun (rad/mu/rp) and (rad/mu/rp/SOI/per) 
-# |         for any bodies used in the optimization scheme. This is a 
-# |         dynamic struct and will adapt to contain only the necesary 
-# |         information
-# |     -OPT                (1,1)       [struct]        [unitless]
-# |         A struct containing constants user options. Contains the save 
-# |         folder, ToF values, and more structs containing informaiton 
-# |         for the island model, cost parameters, weighting parameters, 
-# |         and all of the islands used in the optimization process
-# |     -VAR                (1,1)       [struct]        [unitless]
-# |         A struct containing the variable limits
-# |     -selected           (Nmig,Nisl) [struct]        [unitless]
-# |         Shared solutions from each island for each migration
-# |     -num_mig            (1,1)       [int]           [unitless]
-# |         The current migration number
-# |     -num_isl            (1,1)       [int]           [unitless]
-# |         The current island number
-# |     -count_MBH          (1,1)       [int]           [unitless]
-# |         The current MBH island number
-# |
-# |-----------------------------------------------------------------------
-# |
-# | OUTPUTS:
-# |     -eval_info          (1,1)       [struct]        [unitless]
-# |         Best solutions, best costs, number of iterations, etc...
-# |     -selected           (Nmig,Nisl) [struct]        [unitless]
-# |         Shared solutions from each island for each migration
-# |
-# |-----------------------------------------------------------------------
-# |
-# | MISC:
-# |
-# |-----------------------------------------------------------------------
+"""Monotonic basin hopping island.
 
+A global search evaluates many random members. If the arcs of a member meet closely enough
+it is feasible, and the basin around it is explored by small random changes. A local search
+then repeats this with new members around the best basins.
+"""
 import numpy as np
-from mgalt_stops.islands.population import genPopn
-from mgalt_stops.islands.replacement import ISL_modReplacement
-from mgalt_stops.islands.mbh_search import MGALT_MBH_function
-from mgalt_stops.islands.best import ISL_bestSoFarCheck
-from mgalt_stops.islands.mbh_cluster import MGALT_MBH_cluster
-from mgalt_stops.islands.selection import ISL_modSelection
-from IPython import get_ipython
-from mgalt_stops.islands.best_legs import MGALT_bestLegs
-from mgalt_stops.islands.random import randomNum
+from joblib import Parallel, delayed
+
+from mgalt_stops.islands.best_legs import departure_order, substitute_last_leg
+from mgalt_stops.islands.dates import repair_dates
+from mgalt_stops.islands.island import IslandResult, IslandRun
+from mgalt_stops.islands.population import random_members
+from mgalt_stops.islands.random import random_float
+from mgalt_stops.islands.sharing import BestSolutions
+from mgalt_stops.problem import costs_of, evaluate, evaluate_all
+from mgalt_stops.solvers.setup import DIRECT
+
+KEEP = 100          # best members of a search that are checked for feasibility
+CHUNK = 100         # members evaluated between two progress reports
 
 
-def MGALT_MBH(bod,const,opts,var,selected,num_mig,num_isl,count_MBH):
+def run_mbh(run: IslandRun) -> IslandResult:
+    problem, options = run.problem, run.problem.mission.mbh
+    members = starting_members(problem, run.rng)
+    if problem.mission.best_leg_tracking:
+        _substitute_legs(problem, run.rng, members)
+    members = run.add_shared(members)
 
-    ## Pre-Allocation - Loop 1
-    
+    costs, members, leg_costs, feasible = _search(run, members, "global", options.global_tries, 1)
+    problem.best_legs.remember(members, leg_costs)
+    run.record(costs, leg_costs)
+    if feasible.any():
+        around = members[feasible][np.argsort(costs[feasible])[: options.max_clusters]]
+        percent = options.perturbation_percent[run.migration] / 2
+        local = np.array([perturb(problem, run.rng, member, percent)
+                          for member in around for _ in range(options.local_members)])
+        local_costs, local, local_leg_costs, _ = _search(run, local, "local", options.local_tries, 2)
+        run.record(local_costs, local_leg_costs)
+        costs, members = np.concatenate((costs, local_costs)), np.vstack((members, local))
 
-    # Solution Stagnation
-    stagnation_first = 0
-    
-    Nkeep = 100 # Unless you have a buttload of RAM, keep this. (Even if you do, keep it anyways)
-    if Nkeep > opts['MBH']['N1_Outer']:
-        Nkeep = opts['MBH']['N1_Outer']
-    # Make array of 0's for the best solution and cost
-    optimal_soln_first = np.zeros((Nkeep,len(var['bin'])))
-    
-    dates = np.zeros((Nkeep,2*var['transfers']))
-    memberDates = np.zeros((1,2*var['transfers']))
+    run.best_costs, run.mean_costs = [min(costs)], [np.mean(costs)]
+    best = BestSolutions(*members.shape)
+    best.update(costs, members)
+    return run.finish(best)
 
 
-    f_best_first = np.full((Nkeep,1),999999999999999999999.)
-    
-    ## Generate Initial Population - Loop 1
-    
-    popn_first = genPopn('MBH',opts,opts['MBH'],var)[0]
-    
-    ## Substitution of best legs
-    ps = var['ps']
-    if opts['best_Leg_Tracking'] == 'y':
-    
-        I = np.argsort(popn_first[0,:])[::-1] # Shortcut to get indexes of JD regardless of method
-        
-             # Transfer 1 -> n-1
-        for i1 in reversed(range(1,var['transfers'])):
-            for i2 in range(np.shape(popn_first)[0]):
-                if np.random.rand(1) <= ps:
-                    try: # If MBH is the first algorithm run, this will break because there are no best legs.
-                        popn_first[i2,I[i1]:I[i1-1]] = var['bestLegMembers']['leg%i' %(i1+1-var['transfers'])][randomNum(0,np.shape(var['bestLegMembers']['leg%i' %(i1+1-var['transfers'])])[0]-1,'int'),I[i1]:I[i1-1]]
-                    except:
-                        continue
-        for i2 in range(np.shape(popn_first)[0]):            
-            if np.random.rand(1) <= ps:
-                popn_first[i2,I[0]:] = var['bestLegMembers']['leg%i' % (var['transfers']-1)][randomNum(0,np.shape(var['bestLegMembers']['leg%i' %(var['transfers']-1)])[0]-1,'int'),I[0]:]
-    # popn_first = MGALT_constraintPruning(bod,opts,const,var,popn_first)
-    
-    ## Add Shared Solutions if Migration Has Occurred
-    
-    if num_mig > 0:
-       popn_first = ISL_modReplacement(opts['island'],selected,num_mig-1,num_isl,popn_first)
-    
-    ## First Loop
-    
-    # Progress Display
-    get_ipython().magic('clear')
-    print('~~~~~~~~~~~ Migrations Completed ',num_mig,'/',opts['island']['Nmig'],'~~~~~~~~~~~')
-    print('    Island: ',num_isl+1,'/',opts['island']['Nisl'])
-    print('    Algorithm: ',opts['island']['isl_list'][num_isl])
-    print('    Loop #1: Searching Global')
-    
-    # Pass into function
-    [f_first,popn_first,is_viable_first,nfeval_first,I,all_fs_trans] = MGALT_MBH_function(bod,const,opts,opts['MBH'],var,popn_first,num_mig,count_MBH,1,Nkeep)
-    var = MGALT_bestLegs(var,popn_first,all_fs_trans)
+def starting_members(problem, rng):
+    members = random_members(problem, rng, problem.mission.mbh.global_members)
+    layout = problem.space.layout
+    if problem.mission.solver == DIRECT and layout.legs > 2 and layout.stride != 65:
+        raise NotImplementedError("MBH with the direct solver and more than two legs needs 30 segments")
+    return members
 
-    # Get dates to see clusters for cluster pruning          
-    for it in range(Nkeep):
-        memberDates[0,:] = popn_first[it,I]       
-        dates[it,:] = 1*memberDates
-        
-    ## Generate Statistics for Current Generation
-    avgcost_first = np.mean(f_first)
-    mincost_first = min(f_first)
-    maxcost_first = max(f_first)
-    
-    ## If Clusters Were Detected
-    
-    # Find which rows are viable
-    rows = np.nonzero(is_viable_first)[0]
 
-    #If no clusters were found
-    if len(rows) == 0:
-        
-        # Organize Best Solutions So Far
-        [f_best_first,optimal_soln_first,stagnation_first] = ISL_bestSoFarCheck(f_first,popn_first,f_best_first,optimal_soln_first,stagnation_first)
-        
-        # Selecting Solutions For Sharing
-        [selected,sorted_optimal_soln,sorted_f_best] = ISL_modSelection(f_best_first,optimal_soln_first,selected,num_isl,num_mig,opts['island'])
-        
-        # Eval Info
-        eval_info = {}
-        eval_info['optimal_soln'] = sorted_optimal_soln 
-        eval_info['f_best'] = sorted_f_best
-        eval_info['iterations'] = opts['MBH']['N1_Outer']
-        eval_info['maxcost'] = maxcost_first 
-        eval_info['mincost'] = mincost_first 
-        eval_info['avgcost'] = avgcost_first
-        eval_info['total_evals'] = nfeval_first
-        
-        return eval_info,selected,f_first,all_fs_trans
-    
-    ## Generate Initial Population - Loop 2
-    
-    popn_second = MGALT_MBH_cluster(bod,opts,opts['MBH'],var,np.hstack((f_first,popn_first)),rows,num_mig)
-    
-    ## Pre-Allocation - Loop 2
-    
-    # Solution Stagnation
-    stagnation_second = 0
-    
-    
-    Npop_second = np.shape(popn_second)[0]
-    Nkeep_second = min(Nkeep,Npop_second)
-    
-    # Make array of 0's for the best solution and cost
-    optimal_soln_second = np.zeros((Nkeep_second,np.shape(popn_second)[1]))
-    f_best_second = np.full((Nkeep_second,1),999999999999999999999.)
-    
-    ## Second Loop
-    
-    # Progress Display
-    print('    Loop #2: Searching Local Basins\n')
-    
-    # Pass into function
-    [f_second,popn_second,is_viable_second,nfeval_second,I,fs_trans_second] = MGALT_MBH_function(bod,const,opts,opts['MBH'],var,popn_second,num_mig,count_MBH,2,Nkeep_second)
-    all_fs_trans = np.vstack((all_fs_trans,fs_trans_second))
-      
-    # Generate Statistics for Current Generation
-    avgcost_second = np.mean(f_second)
-    mincost_second = min(f_second)
-    maxcost_second = max(f_second)
-    
-    ## Solutions
-    
-    # Organize Best So Far Solutions
-    [f_best_final,optimal_soln_final,stagnation_second] = ISL_bestSoFarCheck(np.vstack((f_first,f_second)),np.vstack((popn_first,popn_second)),np.vstack((f_best_first,f_best_second)),np.vstack((optimal_soln_first,optimal_soln_second)),stagnation_second)
-    
-    # Selecting Solutions For Sharing
-    [selected,sorted_optimal_soln,sorted_f_best] = ISL_modSelection(f_best_final,optimal_soln_final,selected,num_isl,num_mig,opts['island'])
-    
-    # Eval Info
-    eval_info = {}
-    eval_info['optimal_soln'] = sorted_optimal_soln
-    eval_info['f_best'] = sorted_f_best
-    eval_info['iterations'] = opts['MBH']['N1_Outer']+Npop_second
-    eval_info['maxcost'] = max([maxcost_first,maxcost_second]) 
-    eval_info['mincost'] = min([mincost_first,mincost_second]) 
-    eval_info['avgcost'] = np.mean([avgcost_first,avgcost_second])
-    eval_info['total_evals'] = nfeval_first+nfeval_second
-    
-    return eval_info,selected,np.vstack((f_first,f_second)),all_fs_trans
+def _substitute_legs(problem, rng, members):
+    """Reuse remembered legs. Known issues: the dates are not repaired afterwards, and of the
+    legs before the last one only the first is ever replaced."""
+    memory, order = problem.best_legs, departure_order(members[0], problem.setup.legs)
+    for i in range(len(order) - 1, 0, -1):
+        for member in members:
+            if rng.random() <= memory.probability and i == len(order) - 1 and memory.members[0]:
+                genes = slice(order[i], order[i - 1])
+                member[genes] = memory.pick(rng, 0)[genes]
+    for member in members:
+        substitute_last_leg(memory, rng, member, order)
+
+
+def _search(run, members, name, tries, loop):
+    """Evaluate all members, keep the best and explore the basins of the feasible ones.
+
+    Returns costs, members, leg costs, and which of them started out feasible.
+    """
+    problem, options = run.problem, run.problem.mission.mbh
+    results = []
+    steps = -(-len(members) // CHUNK)
+    for step in range(steps):
+        chunk = members[step * CHUNK: (step + 1) * CHUNK]
+        results += evaluate_all(problem, chunk)
+        run.evaluations += len(chunk)
+        run.report(f"{name} search", step + 1, steps, [r.cost for r in results[step * CHUNK:]])
+
+    costs, leg_costs = costs_of(results)
+    kept = np.sort(np.argsort(costs)[:KEEP])
+    costs, leg_costs, members = costs[kept], leg_costs[kept], members[kept]
+    tolerance = options.feasibility_tolerance * options.feasibility_percent[run.migration]
+    feasible = np.array([_is_feasible(problem, results[i], tolerance) for i in kept])
+
+    starts = np.flatnonzero(feasible)
+    spread = options.perturbation_percent[run.migration] / loop
+    if problem.mission.parallel:
+        basins = Parallel(n_jobs=problem.mission.workers)(
+            delayed(explore_basin)(problem, rng, costs[i], members[i], leg_costs[i], tries, tolerance, spread)
+            for i, rng in zip(starts, run.rng.spawn(len(starts)), strict=True))
+    else:
+        basins = (explore_basin(problem, run.rng, costs[i], members[i], leg_costs[i], tries, tolerance, spread)
+                  for i in starts)
+    for step, (i, basin) in enumerate(zip(starts, basins, strict=True)):
+        costs[i], members[i], leg_costs[i], evaluations = basin
+        run.evaluations += evaluations
+        run.report(f"{name} basins", step + 1, len(starts), costs[starts[: step + 1]])
+    return costs, members, leg_costs, feasible
+
+
+def explore_basin(problem, rng, cost, member, leg_costs, tries, tolerance, spread):
+    """Change a member at random and move on whenever the result is feasible and better.
+
+    Each success halves the tolerance and the size of the changes. Ends after ``tries``
+    failures in a row. Returns the cost, member, leg costs and number of evaluations.
+    """
+    failures = evaluations = 0
+    while failures < tries:
+        evaluations += 1
+        result = evaluate(problem, perturb(problem, rng, member, spread))
+        if _is_feasible(problem, result, tolerance) and result.cost < cost:
+            cost, member, leg_costs = result.cost, result.member, result.leg_costs
+            failures = 0
+            tolerance, spread = tolerance / 2, spread / 2
+        else:
+            failures += 1
+    return cost, member, leg_costs, evaluations
+
+
+def perturb(problem, rng, member, percent):
+    """Change every variable by up to ``percent`` of its value, and departure dates by up to
+    ``percent`` of their window."""
+    space, layout = problem.space, problem.space.layout
+    change = member * percent
+    for gene in (layout.departure(leg) for leg in range(layout.legs)):
+        change[gene] = (space.high[gene] - space.low[gene]) * percent
+    changed = random_float(rng, member - change, member + change, len(member))
+    return repair_dates(problem, np.clip(changed, space.low, space.high))
+
+
+def _is_feasible(problem, result, tolerance):
+    legs = feasible_legs(problem, result, tolerance)
+    return all(legs) if problem.mission.mbh.all_legs_feasible else any(legs)
+
+
+def feasible_legs(problem, result, tolerance):
+    """For each leg, whether both arcs meet within ``tolerance`` [DU, DU/TU] at the match point.
+
+    No leg is feasible if a date lies outside the limits or the integration failed.
+    """
+    layout, (low, high) = problem.space.layout, problem.space.limits
+    if result.dates is None:
+        return [False] * layout.legs
+    for leg, (departure, arrival) in enumerate(result.dates):
+        start, days = layout.departure(leg), layout.time_of_flight(leg)
+        in_window = low[start] <= departure <= high[start]
+        if not (in_window and low[start] + low[days] <= arrival <= high[start] + high[days]):
+            return [False] * layout.legs
+    # Radius, radial and tangential velocity have to agree, and the angle in its sign only
+    gaps = np.abs(result.forward_end - result.backward_end)[:, [0, 2, 3]]
+    same_side = np.all(np.sign(result.forward_end[:, :2]) == np.sign(result.backward_end[:, :2]), axis=1)
+    return list(np.all(gaps <= tolerance, axis=1) & same_side)

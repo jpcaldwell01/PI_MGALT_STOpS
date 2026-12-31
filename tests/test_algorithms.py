@@ -18,21 +18,17 @@ def chain(mission):
 
     def run(parallel):
         if parallel not in cache:
-            with pytest.MonkeyPatch.context() as patch:
-                patch.chdir(adapter.REPO_ROOT)
-                adapter.make_testable(patch)
-                np.random.seed(11)
-                m = adapter.set_algorithms(mission("indirect_2"), parallel=parallel, islands=ISLANDS,
-                                           migrations=MIGRATIONS - 1, MBH={"feas_tol": 1.0})
-                selected, results = adapter.empty_selection(m), {}
-                for migration in range(MIGRATIONS):
-                    for name in ISLANDS:
-                        adapter.set_leg_substitution(m, 0.0 if name == "MBH" else 0.3)
-                        counter = adapter.count_evaluations(m)
-                        with counter as calls:
-                            results[migration, name] = adapter.run_island(m, name, selected, migration)
-                        results[migration, name].counted = None if parallel else len(calls)
-                cache[parallel] = results
+            np.random.seed(11)
+            m = adapter.set_algorithms(mission("indirect_2"), parallel=parallel, islands=ISLANDS,
+                                       migrations=MIGRATIONS - 1, MBH={"feas_tol": 1.0})
+            selected, results = adapter.empty_selection(m), {}
+            for migration in range(MIGRATIONS):
+                for name in ISLANDS:
+                    adapter.set_leg_substitution(m, 0.0 if name == "MBH" else 0.3)
+                    with adapter.count_evaluations(m) as calls:
+                        results[migration, name] = adapter.run_island(m, name, selected, migration)
+                    results[migration, name].counted = None if parallel else len(calls)
+            cache[parallel] = results
         return cache[parallel]
     return run
 
@@ -283,7 +279,7 @@ def test_best_leg_memory_keeps_the_cheapest_of_each_leg(mission):
 @in_both_modes
 @each_island
 def test_same_seed_gives_the_same_run(mission, name, parallel):
-    """Seeding numpy's global generator is enough today, also with parallel evaluation."""
+    """The adapter derives the generator from numpy's global seed."""
     runs = []
     for _ in range(2):
         np.random.seed(5)

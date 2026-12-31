@@ -25,11 +25,10 @@ def time_limit(seconds):
         signal.signal(signal.SIGALRM, old)
 
 
-def test_valid_inputs_pass_unchanged(valid, naps):
+def test_valid_inputs_pass_unchanged(valid):
     before = adapter.all_inputs(valid)
     adapter.check_inputs(valid)
     assert adapter.all_inputs(valid) == before
-    assert naps == []
 
 
 @pytest.mark.parametrize("program, name", [(p, n) for p, names in adapter.preset_names().items() for n in names])
@@ -50,10 +49,10 @@ def test_mbh_needs_a_percentage_for_each_migration(valid, key):
         adapter.check_inputs(valid)
 
 
-def test_extra_mbh_percentages_only_warn(valid, naps):
+def test_extra_mbh_percentages_only_warn(valid, caplog):
     adapter.change_input(valid, "MBH.per_feas", [1.0] * 5)
     adapter.check_inputs(valid)
-    assert naps == [10]
+    assert "only uses the first 2" in caplog.text
 
 
 @pytest.mark.parametrize("key", ["duty_cycle", "n_available"])

@@ -1,0 +1,55 @@
+"""Tested option sets. Copy one and change it with ``dataclasses.replace``."""
+from dataclasses import replace
+
+from mgalt_stops.options import DEOptions, GAOptions, IslandOptions, MBHOptions, PSOOptions, ThrustOptions
+
+# Named after the publications they come from. STOUR and GALLOP are the tools used by Yam.
+_YAM = ThrustOptions(mass=20000, thrust=2.26, mass_flow=3.84e-5, isp=6000, engines=5, launch_dv_tangential=0.2)
+THRUST = {
+    "Custom-1": ThrustOptions(mass=24235, thrust=2.26, mass_flow=20e-6, isp=4500, segments=10, engines=5),
+    "Rauwolf": ThrustOptions(mass=4545.5, thrust=3.787, mass_flow=6.787e-5, isp=3000, segments=10, engines=1),
+    "Yam-STOUR": _YAM,
+    "Yam-GALLOP": replace(_YAM, method="variable", thrust=(0, 2.26), launch_dv_tangential=0),
+}
+
+# Migrations, all four algorithms
+ISLANDS = {
+    "2M-all": IslandOptions(2),
+    "3M-all": IslandOptions(3),
+    "4M-all": IslandOptions(4),
+    "5M-all": IslandOptions(5, share=10, receive=10),
+}
+
+# Population, generations
+GA = {
+    "75_30": GAOptions(75, 30, tournament_size=10),
+    "100_30": GAOptions(100, 30, tournament_size=3, mutation_probability=0.005, cross_points=20),
+    "300_115": GAOptions(300, 115, tournament_size=10),
+    "350_75": GAOptions(350, 75, tournament_size=25, mutation_probability=0.005, cross_points=20),
+    "450_180": GAOptions(450, 180, tournament_size=15, mutation_probability=0.005),
+}
+DE = {
+    "75_30": DEOptions(75, 30, tournament_size=3),
+    "100_30": DEOptions(100, 30, tournament_size=2),
+    "300_115": DEOptions(300, 115, tournament_size=3),
+    "350_75": DEOptions(350, 75, tournament_size=2),
+    "450_180": DEOptions(450, 180, tournament_size=3),
+}
+
+# Population, time steps
+PSO = {
+    "50_50": PSOOptions(50, 50, informants=5),
+    "50_75": PSOOptions(50, 75, informants=4),
+    "250_100": PSOOptions(250, 100, informants=5),
+    "350_100": PSOOptions(350, 100, informants=4),
+    "350_150": PSOOptions(350, 150, informants=5),
+}
+
+# Members and tries of the global search
+MBH = {
+    "15000_1500": MBHOptions(15000, 1500, 200, 125, (75.0, 10.0, 2.2, 1.3, 1.0), (0.13, 0.09, 0.06, 0.03, 0.01)),
+    "1450_75": MBHOptions(1450, 75, 175, 100, (75.0, 10.0, 2.2), (0.13, 0.09, 0.06)),
+    "2000_350": MBHOptions(2000, 350, 100, 25, (5.0, 2.5, 1.75, 1.25, 1.0), (0.10, 0.07, 0.05, 0.02, 0.01)),
+    "750_300": MBHOptions(750, 300, 175, 100, (75.0, 10.0, 2.2), (0.13, 0.09, 0.06)),
+    "10000_800": MBHOptions(10000, 800, 175, 100, (75.0, 10.0, 2.2, 1.3), (0.13, 0.09, 0.06, 0.03)),
+}

@@ -8,7 +8,7 @@ import pytest
     ("main", "indirect_2", False),
     pytest.param("demo", "indirect_2", True, marks=pytest.mark.slow),
     pytest.param("main", "direct_2", False, marks=pytest.mark.slow)])
-def test_complete_run(mission, monkeypatch, capsys, naps, program, name, parallel):
+def test_complete_run(mission, monkeypatch, capsys, program, name, parallel):
     m = adapter.set_algorithms(mission(name), parallel=parallel, islands=("DE", "GA", "PSO", "MBH"), migrations=1,
                                MBH={"feas_tol": 1.0, "N1_Outer": 4, "N2_Outer": 1})
     adapter.change_input(m, "cluster_Pruning", "y")
@@ -21,7 +21,6 @@ def test_complete_run(mission, monkeypatch, capsys, naps, program, name, paralle
     assert "Optimization Complete" in printed
     cost = float(printed.split("Best Total Cost:")[1].split()[0])
     assert adapter.evaluate(m, best).cost == pytest.approx(cost, rel=1e-6, abs=0.01)
-    assert naps == [15]                             # only the pause after cluster pruning
 
 
 @pytest.mark.slow
