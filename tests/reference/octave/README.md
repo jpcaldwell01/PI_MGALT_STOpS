@@ -1,7 +1,7 @@
 # Results of the original MATLAB files
 
-`results.json` holds what twelve files of the MATLAB version returned in Octave 9.4, for a few inputs. They have since
-been ported to Python and removed. `git show 846da24:matlab/<file>` shows them.
+`results.json` holds what files of the MATLAB version returned in Octave 9.4, for a few inputs. They have since been
+ported to Python and removed. `git show 846da24:matlab/<file>` shows them.
 
     mkdir originals; for f in $(git ls-tree --name-only 846da24 matlab/); do git show 846da24:$f > originals/$(basename $f); done
     python make_inputs.py > inputs.json

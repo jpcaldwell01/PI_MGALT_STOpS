@@ -10,13 +10,9 @@ from dataclasses import dataclass, field
 from mgalt_stops.solvers.engine import STANDARD_GRAVITY
 
 
-def check_choice(option, value, ported, unported=()):
-    """Accept a ported method. Known methods without a Python version get their own error."""
-    if value in unported:
-        choices = " or ".join(map(repr, ported))
-        raise NotImplementedError(f"{option} {value!r} is not ported to Python yet; use {choices}")
-    if value not in ported:
-        raise ValueError(f"{option} must be one of {', '.join(map(repr, (*ported, *unported)))}, not {value!r}")
+def check_choice(option, value, choices):
+    if value not in choices:
+        raise ValueError(f"{option} must be one of {', '.join(map(repr, choices))}, not {value!r}")
 
 
 def _check_count(option, value, method):

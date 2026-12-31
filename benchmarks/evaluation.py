@@ -1,4 +1,4 @@
-"""Time of one trajectory evaluation, for both solvers and 1, 2 and 5 legs.
+"""Time of one trajectory evaluation, for all solvers and 1, 2 and 5 legs.
 
     python benchmarks/evaluation.py                # all cases, serial and on all cores
     python benchmarks/evaluation.py --members 50   # fewer members, for slow versions of the code
@@ -28,7 +28,12 @@ def missions():
     indirect = {1: get_mission("custom"), 2: get_mission("demo_short"), 5: get_mission("EVMVEJ_IN")}
     direct = {legs: replace(m, solver=DIRECT, thrust=THRUST["Yam-GALLOP"]) for legs, m in indirect.items()}
     direct[2] = get_mission("MGALT_STOpS_T2_DIR_SHORT")
-    return {
+    forward = {
+        "lt_indirect": get_mission("LT_STOpS_IN_SHORT"),
+        "lt_direct": get_mission("LT_STOpS_DIR_SHORT"),
+        "lt_solar": get_mission("LT_STOpS_DIR_SOLAR"),
+    }
+    return forward | {
         f"{solver}_{legs}": m
         for solver, all_ in (("indirect", indirect), ("direct", direct))
         for legs, m in all_.items()

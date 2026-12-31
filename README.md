@@ -20,15 +20,28 @@ Needs Python 3.11 to 3.15.
 
 `examples/own_mission.py` shows how to define a mission of your own.
 
+| Solver | Legs | Steering |
+|---|---|---|
+| `MGALT_IN_FBSM_2D` | any number, with flybys | costates, the engine is always on |
+| `MGALT_DIR_FBSM_2D` | any number, with flybys | thrust and angle of each segment |
+| `LT_IN_FSM_2D` | one | costates, the engine is always on |
+| `LT_DIR_FSM_2D` | one | thrust and angle of each segment |
+
+The missions `LT_STOpS_IN_SHORT` and `LT_STOpS_DIR_SHORT` use the last two, and `LT_STOpS_DIR_SOLAR` an engine
+that runs on solar power. The comments in `src/mgalt_stops/options.py` explain all options.
+
+`Mission(..., ephemeris="jplEphem", ephemeris_file="PlanetData/de432s.bsp")` reads planet positions from an
+ephemeris file of JPL instead of the tables in the package. This needs `pip install ".[jplephem]"`.
+
 
 ## Framework
 
 All of the files were originally built and tested with MATLAB 2019b [MATLAB](https://www.mathworks.com/products/matlab.html).
-Version 1.3 has been mostly converted to Python 3. The MATLAB files that are not converted yet are in `matlab/`.
+Version 1.3 has been converted to Python 3.
 
 ## This Version
 
-This version ported over most of the MATLAB suite into Python 3. There reamins some code left to port, particularly the LT_DIR_FSM_2D and LT_IN_FSM_2D solvers and related functions.
+This version ported the MATLAB suite to Python 3.
 This version also included various pruning features, allowing users to reduce their search space reliably without risk of pruning away good solutions.
 
 ## More Information
