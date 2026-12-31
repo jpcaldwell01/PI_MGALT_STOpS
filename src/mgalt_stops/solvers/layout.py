@@ -2,10 +2,11 @@
 
 A member lists, for each leg: departure date, the leg's steering variables and time of
 flight. Before the time of flight of every leg that ends in a flyby come the periapsis
-coefficient and the two velocity controls of that flyby.
+coefficient and the two velocity controls of that flyby. If flybys may pass on both sides
+of a planet, the choice of the side comes before them.
 
-    indirect: [JD, 3 departure costates, 3 arrival costates, (rp, x, y,) days, JD, ...]
-    direct:   [JD, (thrust, angle) for each segment,         (rp, x, y,) days, JD, ...]
+    indirect: [JD, 3 departure costates, 3 arrival costates, ([side,] rp, x, y,) days, JD, ...]
+    direct:   [JD, (thrust, angle) for each segment,         ([side,] rp, x, y,) days, JD, ...]
 
 The indirect solver with forward shooting has a single leg and only the departure costates.
 """
@@ -20,23 +21,25 @@ class GeneTable(NamedTuple):
 
     departure: np.ndarray
     steering: np.ndarray
-    periapsis: np.ndarray  # not for the last leg, which has no flyby
-    controls: np.ndarray  # nor these
+    side: np.ndarray  # empty if the side is fixed
+    periapsis: np.ndarray  # this and the others of a flyby are not there for the last leg
+    controls: np.ndarray
     time_of_flight: np.ndarray
 
 
 class GeneLayout(NamedTuple):
     legs: int
     steering: int  # steering variables per leg
+    sides: bool = False  # whether each flyby has a variable for its side of the planet
 
     @property
     def stride(self):
         """Distance between two departure dates."""
-        return self.steering + 5
+        return self.steering + 5 + self.sides
 
     @property
     def size(self):
-        return self.legs * self.stride - 3
+        return self.legs * self.stride - 3 - self.sides
 
     def departure(self, leg):
         return leg * self.stride
@@ -52,6 +55,10 @@ class GeneLayout(NamedTuple):
         first = leg * self.stride + 1
         return slice(first, first + self.steering)
 
+    def side(self, leg):
+        """Side of the planet for the flyby at the end of a leg, see ``flyby.gravity_assist``. Only with ``sides``."""
+        return (leg + 1) * self.stride - 5
+
     def periapsis(self, leg):
         """Periapsis coefficient (0 to 1) of the flyby at the end of a leg."""
         return (leg + 1) * self.stride - 4
@@ -65,6 +72,7 @@ class GeneLayout(NamedTuple):
         return GeneTable(
             np.array([self.departure(leg) for leg in legs]),
             np.array([self.steering_genes(leg).start for leg in legs]),
+            np.array([self.side(leg) for leg in flybys if self.sides], dtype=int),
             np.array([self.periapsis(leg) for leg in flybys], dtype=int),
             np.array([self.controls(leg).start for leg in flybys], dtype=int),
             np.array([self.time_of_flight(leg) for leg in legs]),

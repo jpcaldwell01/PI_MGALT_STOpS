@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 MISSIONS = ("indirect_1", "indirect_2", "indirect_5", "direct_2", "direct_2_onoff", "lt_indirect", "lt_direct")
+MISSIONS += ("indirect_5_sides", "direct_2_sides")
 
 
 def surrogate_mission(mission, name="indirect_2", islands=("SURROGATE",), migrations=0, **changes):

@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 MISSIONS = ("indirect_1", "indirect_2", "indirect_5", "direct_2", "direct_2_onoff", "lt_indirect", "lt_direct")
+MISSIONS += ("indirect_5_sides", "direct_2_sides")
 
 
 def random_members(mission, name, count, seed=3):
@@ -111,15 +112,15 @@ def test_input_gradients_match_finite_differences(mission, name):
         every_input = np.broadcast_to(np.eye(size), (len(members), size, size))
         gradient = adapter.encoding_gradient(m, members, leg, every_input)
         for gene in range(len(m.low)):
-            step = 0.005 * (m.high[gene] - m.low[gene])
+            step = 0.001 * (m.high[gene] - m.low[gene])
             if gene in departures or step == 0 or gene in adapter.switches(m):
                 continue
             moved = [members.copy(), members.copy()]
             moved[0][:, gene] += step
             moved[1][:, gene] -= step
             above, below = (adapter.encode(m, adapter.chained(m, x))[leg] for x in moved)
-            numeric = (above - below) / 2 / 0.005  # for a change over the whole range
-            np.testing.assert_allclose(gradient[:, :, gene] * step / 0.005, numeric, atol=0.02, rtol=0.05)
+            numeric = (above - below) / 2 / 0.001  # for a change over the whole range
+            np.testing.assert_allclose(gradient[:, :, gene] * step / 0.001, numeric, atol=0.02, rtol=0.05)
 
 
 # ---- Archive ------------------------------------------------------------------------------ #

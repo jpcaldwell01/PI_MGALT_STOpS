@@ -11,6 +11,7 @@ def random_member(m):
     x = m.low + np.random.rand(len(m.low)) * (m.high - m.low)
     for leg in range(1, m.legs):
         x[m.departure_index(leg)] = x[m.departure_index(leg - 1)] + x[m.tof_index(leg - 1)]
+    x[adapter.switches(m)] = np.round(x[adapter.switches(m)])
     return x
 
 

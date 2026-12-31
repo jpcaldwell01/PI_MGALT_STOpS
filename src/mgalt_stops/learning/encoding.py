@@ -9,7 +9,7 @@ made of what its cost depends on:
 - where the planets are then: cosine and sine of both longitudes and of the angle between them
 - the steering. Costates, and the thrust direction at the start of the arc that the first two of them give.
   For direct solvers the parts of the thrust along and across the flight, and its size, for each segment
-- the controls of the flyby at the end of the leg
+- the controls of the flyby at the end of the leg. Its side of the planet only matters for the next leg
 - for later legs what the earlier ones leave behind: the time since launch, which stands for the burned
   propellant, and the flyby at the start with the length and the thrust of the leg before it
 """
@@ -103,6 +103,8 @@ class Encoding:
             elapsed = (members[:, [departure]] - members[:, [0]]) / self.longest
             rate = np.full_like(elapsed, 1 / self.longest)
             yield _single(elapsed), [(departure, rate), (0, -rate)]
+            if layout.sides:
+                yield self._scaled(members, slice(layout.side(leg - 1), layout.side(leg - 1) + 1))
             periapsis, flight = layout.periapsis(leg - 1), layout.time_of_flight(leg - 1)
             yield self._scaled(members, slice(periapsis, periapsis + 1))
             yield self._plain(members, layout.controls(leg - 1))

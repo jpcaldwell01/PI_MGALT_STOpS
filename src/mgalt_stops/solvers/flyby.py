@@ -47,17 +47,18 @@ def arrival_conditions(setup, jd, body, duration, mass, duty_cycle, x, y):
 
 
 @compiled
-def gravity_assist(setup, body, position, velocity, v_in, coefficient):
+def gravity_assist(setup, body, position, velocity, v_in, coefficient, clockwise):
     """Heliocentric velocity after a flyby [km/s] and its periapsis radius [km].
 
     ``coefficient`` from 0 to 1 places the periapsis between the lowest allowed radius and the sphere of
     influence. The planet's gravity turns the velocity relative to the planet, v_infinity, and keeps its
     length: Curtis, Orbital Mechanics for Engineering Students, section 8.9.
 
-    The spacecraft goes around the planet in the direction in which the planet goes around the Sun, so
-    v_infinity turns counterclockwise seen from the north of the planet's orbit. If the spacecraft moves away
-    from the Sun, it passes behind the planet and gains speed. If it moves towards the Sun, it passes in front
-    of the planet and loses speed.
+    ``clockwise`` is the side on which the spacecraft passes. Normally (False) it goes around the planet in the
+    direction in which the planet goes around the Sun, counterclockwise seen from the north, and v_infinity
+    turns the same way. If the spacecraft moves away from the Sun faster than the planet, it then passes behind
+    the planet and gains speed. If it moves towards the Sun, it passes in front of the planet and loses speed.
+    On the other side (True) all of this is the other way around.
 
     The turn lies in the plane through v_infinity that is closest to the plane of the planet's orbit. Of a part
     of v_infinity across that plane, the cosine of the turn is left.
@@ -70,6 +71,8 @@ def gravity_assist(setup, body, position, velocity, v_in, coefficient):
     left = cross(momentum, v_infinity)  # of v_infinity, in the plane of the orbit
     if norm(left) <= ROUNDING * norm(momentum) * speed:  # v_infinity is zero or straight across the orbit
         return v_in.copy(), periapsis  # no direction to turn to. The solvers only get here with zero
+    if clockwise:
+        left = -left
     turn = 2 * math.asin(1 / (1 + periapsis * speed**2 / mu))  # 8.54
     v_out = math.cos(turn) * v_infinity + math.sin(turn) * speed / norm(left) * left
     return velocity + v_out, periapsis

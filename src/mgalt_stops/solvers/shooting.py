@@ -74,7 +74,9 @@ def shoot(fly, masses, setup, member, states, leg_costs):
         arrival = member[genes.departure[leg]] + member[genes.time_of_flight[leg]]
 
         if leg > 0:
-            v_out, _ = gravity_assist(setup, leg, position, velocity, v_spacecraft, member[genes.periapsis[leg - 1]])
+            periapsis = member[genes.periapsis[leg - 1]]
+            clockwise = len(genes.side) > 0 and member[genes.side[leg - 1]] == 1
+            v_out, _ = gravity_assist(setup, leg, position, velocity, v_spacecraft, periapsis, clockwise)
             v_rad, v_tan, _ = lvlh_frame(position, v_out)[1]
         states[leg, FORWARD_START] = np.array([radius, angle, v_rad, v_tan, mass])
         flown, match = fly(setup, member, leg, True, states[leg, FORWARD_START], flight_time / 2)

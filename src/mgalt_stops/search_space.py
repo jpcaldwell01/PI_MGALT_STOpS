@@ -35,7 +35,7 @@ def search_space(mission: Mission, ephemeris: Ephemeris) -> SearchSpace:
         raise ValueError(f"the solver {DIRECT} needs an even number of segments")
 
     costates = 3 if mission.solver == LT_INDIRECT else 6
-    layout = GeneLayout(mission.legs, 2 * mission.thrust.segments if direct else costates)
+    layout = GeneLayout(mission.legs, 2 * mission.thrust.segments if direct else costates, mission.both_flyby_sides)
     low, high = np.zeros(layout.size), np.zeros(layout.size)
     switches = np.zeros(layout.size, dtype=bool)
     on_or_off = direct and mission.thrust.method != "variable"
@@ -54,6 +54,9 @@ def search_space(mission: Mission, ephemeris: Ephemeris) -> SearchSpace:
         else:
             low[steering], high[steering] = -1, 1
         if leg < mission.legs - 1:
+            if layout.sides:
+                low[layout.side(leg)], high[layout.side(leg)] = 0, 1
+                switches[layout.side(leg)] = True
             low[layout.periapsis(leg)], high[layout.periapsis(leg)] = 0, 1
             low[layout.controls(leg)], high[layout.controls(leg)] = -1, 1
     if on_or_off:

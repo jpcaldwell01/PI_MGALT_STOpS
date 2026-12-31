@@ -68,6 +68,7 @@ def _trajectory(result):
     lines = _title("Trajectory (dates as DD/MM/YYYY)")
     if not legs:
         return [*lines, "The best member could not be integrated."]
+    layout, member = result.problem.space.layout, result.best.member
     lines.append(f"Departure from {mission.bodies[0]}: {_date(legs[0].departure)}")
     for number, (leg, body) in enumerate(zip(legs, mission.bodies[1:], strict=True), 1):
         end_mass = leg.arrival_mass
@@ -77,6 +78,10 @@ def _trajectory(result):
             f"  Mass at Start:     {leg.forward.start[4]:.2f} kg",
             f"  Mass at End:       {end_mass:.2f} kg",
         ]
+        if layout.sides and number < len(legs):
+            lines.append(
+                f"  Around the Planet: {'clockwise' if member[layout.side(number - 1)] else 'counterclockwise'}"
+            )
         if end_mass <= LOW_MASS:
             lines.append(
                 f"  WARNING: almost no mass is left. The trajectory to {body} has most likely not converged. "

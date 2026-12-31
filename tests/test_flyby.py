@@ -4,6 +4,7 @@ import adapter
 import numpy as np
 import pytest
 from scipy.integrate import solve_ivp
+from test_physics import random_member
 
 MARS, JUPITER = 1, 2  # bodies of the mission used here
 AU = 1.496e8  # km
@@ -15,8 +16,8 @@ def flyby(mission):
     m = mission("indirect_2")
     r, v = np.array([1.2, 0.8, 0.03]) * AU, np.array([-13.0, 21.0, 0.6])  # km, km/s
 
-    def fly(v_infinity, coefficient=0.0, mu=None, r=r, v=v, body=MARS):
-        out = adapter.gravity_assist(m, body, r, v, v + v_infinity, coefficient, mu)
+    def fly(v_infinity, coefficient=0.0, mu=None, r=r, v=v, body=MARS, clockwise=False):
+        out = adapter.gravity_assist(m, body, r, v, v + v_infinity, coefficient, mu, clockwise)
         return out["v_out"] - v, out["periapsis"][0]
 
     fly.normal = np.cross(r, v) / np.linalg.norm(np.cross(r, v))
@@ -135,3 +136,73 @@ def test_pioneer_10_at_jupiter(flyby):
     assert periapsis == pytest.approx(202700)
     assert np.linalg.norm(after) == pytest.approx(22.4, rel=0.01)
     assert np.degrees(np.arctan2(after[1], after[0])) == pytest.approx(83, abs=5)
+
+
+# ---- Both sides of the planet, an option ------------------------------------------ #
+
+
+def test_the_other_side_turns_the_other_way(flyby):
+    """Both velocities after the flyby are mirror images, with v_infinity on the mirror."""
+    for direction in random_directions(50):
+        one, periapsis = flyby(3 * direction, 0.01)
+        other, same_periapsis = flyby(3 * direction, 0.01, clockwise=True)
+        np.testing.assert_allclose(one + other, 2 * (one @ direction) * direction, rtol=0, atol=1e-12)
+        assert np.linalg.norm(other) == pytest.approx(3, rel=1e-12)
+        assert np.cross(direction, other) @ flyby.normal < 0
+        assert periapsis == same_periapsis
+
+
+@pytest.mark.parametrize("name", ["indirect_1", "indirect_2", "indirect_5", "direct_2"])
+def test_the_option_adds_one_variable_for_each_flyby(mission, name):
+    fixed = mission(name)
+    free = adapter.build_mission({**fixed.spec, "both_flyby_sides": "y"})
+    assert len(adapter.switches(fixed)) == 0
+    sides = [free.side_index(flyby) for flyby in range(free.legs - 1)]
+    np.testing.assert_array_equal(adapter.switches(free), sides)
+    np.testing.assert_array_equal(np.delete(free.low, sides), fixed.low)
+    np.testing.assert_array_equal(np.delete(free.high, sides), fixed.high)
+
+
+@pytest.mark.parametrize("name", ["indirect_2", "indirect_5", "direct_2"])
+def test_solvers_fly_by_on_the_chosen_side(mission, name):
+    fixed, free = mission(name), mission(f"{name}_sides")
+    sides = [free.side_index(flyby) for flyby in range(free.legs - 1)]
+    for _ in range(5):
+        x = random_member(free)
+        x[sides] = 0
+        member = np.delete(x, sides)
+        expected, t = adapter.evaluate(fixed, member), adapter.evaluate(free, x)
+        assert t.cost == expected.cost
+        np.testing.assert_array_equal(np.delete(t.member, sides), expected.member)
+        for flyby, gene in enumerate(sides):
+            y = x.copy()
+            y[gene] = 1
+            other = adapter.evaluate(free, y)
+            changed = ~np.isclose(other.leg_costs, t.leg_costs, rtol=1e-6)  # the mass is rounded in another way
+            np.testing.assert_array_equal(np.flatnonzero(changed), [flyby + 1])  # only the leg after it
+            jd, days = t.dates[flyby, 1], x[free.tof_index(flyby)]
+            arrival = adapter.flyby_arrival_conditions(
+                free, jd, flyby + 1, days, burning_mass(t, flyby, name), t.member[free.control_indices(flyby)]
+            )
+            coefficient = x[free.control_indices(flyby)[0] - 1]
+            v_out = adapter.gravity_assist(
+                free, flyby + 1, arrival["r"], arrival["v"], arrival["v_spacecraft"], coefficient, clockwise=True
+            )["v_out"]
+            expected_start = adapter.helio_to_lvlh(free, arrival["r"], v_out)["v"][:2]
+            np.testing.assert_allclose(other.forward_start[flyby + 1, 2:4], expected_start, rtol=1e-9, atol=1e-12)
+
+
+def burning_mass(t, flyby, name):
+    """The mass for the velocity change before a flyby."""
+    return t.forward_end[flyby, 4] if name.startswith("indirect") else t.backward_start[flyby, 4]
+
+
+def test_report_names_the_side(mission):
+    m = mission("indirect_5_sides")
+    x = random_member(m)
+    x[[m.side_index(flyby) for flyby in range(4)]] = [0, 1, 1, 0]
+    report = adapter.report_of(m, x)
+    sides = [line.split()[-1] for line in report.splitlines() if "Around the Planet" in line]
+    assert sides == ["counterclockwise", "clockwise", "clockwise", "counterclockwise"]
+    x = random_member(mission("indirect_5"))
+    assert "Around the Planet" not in adapter.report_of(mission("indirect_5"), x)

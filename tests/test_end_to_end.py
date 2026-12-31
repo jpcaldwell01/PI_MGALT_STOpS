@@ -12,6 +12,7 @@ import pytest
         pytest.param("demo", "indirect_2", True, marks=pytest.mark.slow),
         pytest.param("main", "direct_2", False, marks=pytest.mark.slow),
         ("main", "direct_2_onoff", False),
+        ("main", "indirect_2_sides", True),
         ("main", "lt_indirect", True),
         ("main", "lt_direct_onoff", False),
     ],

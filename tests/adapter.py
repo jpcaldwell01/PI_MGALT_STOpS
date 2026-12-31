@@ -236,14 +236,20 @@ class Mission:
     def stride(self):
         """Number of genes from one departure date to the next."""
         if self.config.solver in SEGMENTED:
-            return 2 * self.config.thrust.segments + 5
-        return 8 if self.config.solver == LT_INDIRECT else 11
+            stride = 2 * self.config.thrust.segments + 5
+        else:
+            stride = 8 if self.config.solver == LT_INDIRECT else 11
+        return stride + self.config.both_flyby_sides
 
     def departure_index(self, leg):
         return leg * self.stride
 
     def tof_index(self, leg):
-        return self.legs * self.stride - 4 if leg == self.legs - 1 else (leg + 1) * self.stride - 1
+        return len(self.low) - 1 if leg == self.legs - 1 else (leg + 1) * self.stride - 1
+
+    def side_index(self, flyby):
+        """Gene of the side of the planet, only with 'both_flyby_sides'."""
+        return (flyby + 1) * self.stride - 5
 
     def control_indices(self, flyby):
         """Genes of the two velocity-change controls of flyby 0, 1, ..."""
@@ -357,6 +363,7 @@ def build_mission(spec):
         ga=GA["75_30"],
         solver=spec["solver"],
         cost=CostOptions(**_from_spec(spec["cost"], _COST), **_from_spec(spec["weighting"], _WEIGHTING)),
+        both_flyby_sides=_switch(spec.get("both_flyby_sides", "n")),
         constraint_pruning=_switch(spec.get("constraint_pruning", "n")),
         cluster_pruning=False,
         best_leg_tracking=len(spec["bodies"]) > 2,
@@ -759,12 +766,14 @@ def flyby_arrival_conditions(mission, jd, body, tof_days, mass, control):
     return {"r": r, "v": v, "polar": np.array(polar), "control": np.array(control), "v_spacecraft": v_spacecraft}
 
 
-def gravity_assist(mission, body, r, v, v_spacecraft, coefficient, mu=None):
+def gravity_assist(mission, body, r, v, v_spacecraft, coefficient, mu=None, clockwise=False):
     """Velocity after a flyby and its periapsis radius. ``mu`` replaces the gravity of the planet [km^3/s^2]."""
     setup = mission.problem.setup
     if mu is not None:
         setup = setup._replace(body_mu=np.full(len(setup.body_mu), float(mu)))
-    v_out, periapsis = flyby.gravity_assist(setup, body, np.array(r), np.array(v), np.array(v_spacecraft), coefficient)
+    v_out, periapsis = flyby.gravity_assist(
+        setup, body, np.array(r), np.array(v), np.array(v_spacecraft), coefficient, clockwise
+    )
     return {"v_out": v_out, "periapsis": np.array([periapsis])}
 
 

@@ -44,6 +44,9 @@ class Mission:
     cost: CostOptions | None = None  # default: ``presets.COST`` for the solver
     ephemeris: str = "JPL_Horizons"  # tables in this package, or 'jplEphem' to read ``ephemeris_file``
     ephemeris_file: str | Path | None = None  # of JPL, e.g. PlanetData/de432s.bsp of the repository
+    # Lets each flyby pass on either side of the planet. Otherwise the spacecraft goes around it in the
+    # direction in which planets go around the Sun, which gains speed only on the way out.
+    both_flyby_sides: bool = False
     constraint_pruning: bool = False  # limits thrust angles; for the direct solver
     cluster_pruning: bool = True  # limits dates to clusters found by DE; for longer runs
     best_leg_tracking: bool = True  # lets algorithms reuse the best legs found so far
@@ -88,7 +91,7 @@ class Mission:
             raise ValueError("ephemeris_file must be given for the ephemeris 'jplEphem', and only for that one")
         if self.ephemeris_file is not None and not Path(self.ephemeris_file).is_file():
             raise ValueError(f"there is no ephemeris file {self.ephemeris_file}")
-        for name in ("constraint_pruning", "cluster_pruning", "best_leg_tracking", "parallel"):
+        for name in ("both_flyby_sides", "constraint_pruning", "cluster_pruning", "best_leg_tracking", "parallel"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be True or False, not {getattr(self, name)!r}")
         for options in (self.thrust, self.islands, self.ga, self.de, self.pso, self.surrogate):

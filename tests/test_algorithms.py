@@ -6,6 +6,7 @@ import pytest
 
 ISLANDS = ("GA", "DE", "PSO", "MBH", "SURROGATE")
 LT = ("lt_indirect", "lt_direct", "lt_direct_onoff")  # forward shooting, without flybys
+SIDES = ("indirect_5_sides", "direct_2_sides")  # with flybys on either side of the planet
 MIGRATIONS = 2
 
 
@@ -133,7 +134,7 @@ def test_best_solutions_are_offered_to_the_other_islands(chain, name, parallel):
 
 @pytest.mark.parametrize(
     "name, solver_mission",
-    [(island, m) for m in ("indirect_1", "direct_1", "direct_2", "direct_2_onoff", *LT) for island in ISLANDS],
+    [(island, m) for m in ("indirect_1", "direct_1", "direct_2", "direct_2_onoff", *SIDES, *LT) for island in ISLANDS],
 )
 def test_islands_on_other_missions(mission, name, solver_mission):
     m = adapter.set_algorithms(
@@ -175,7 +176,17 @@ def dates_are_consistent(m, members):
     "name, solver_mission",
     [
         (a, s)
-        for s in ("indirect_1", "indirect_2", "indirect_5", "direct_1", "direct_2", "direct_5", "direct_2_onoff", *LT)
+        for s in (
+            "indirect_1",
+            "indirect_2",
+            "indirect_5",
+            "direct_1",
+            "direct_2",
+            "direct_5",
+            "direct_2_onoff",
+            *SIDES,
+            *LT,
+        )
         for a in ISLANDS
     ],
 )
@@ -211,7 +222,7 @@ def test_direct_solver_with_other_segment_counts(mission, name, segments):
 # ---- Operators ----------------------------------------------------------------------- #
 
 
-@pytest.mark.parametrize("solver_mission", ["indirect_1", "indirect_2", "indirect_5", "direct_2"])
+@pytest.mark.parametrize("solver_mission", ["indirect_1", "indirect_2", "indirect_5", "direct_2", *SIDES])
 def test_ga_children_are_valid_and_mix_their_parents(mission, solver_mission):
     m = adapter.set_algorithms(mission(solver_mission), leg_tracking=False, GA={"Npop": 2, "pm": 0.0})
     for _ in range(20):
@@ -274,7 +285,7 @@ def remember_one_member_per_leg(m):
     return adapter.fix_dates(m, combined)
 
 
-@pytest.mark.parametrize("solver_mission", ["indirect_1", "indirect_2", "indirect_5", "direct_5"])
+@pytest.mark.parametrize("solver_mission", ["indirect_1", "indirect_2", "indirect_5", "direct_5", *SIDES])
 @each_island
 def test_remembered_legs_replace_the_same_leg(mission, name, solver_mission):
     """Also when the dates of the new member are out of order, as crossover and mutation make them."""
@@ -548,3 +559,33 @@ def test_new_members_have_whole_switches(mission, name):
     assert np.isin(values, [0, 1]).all()
     assert (values[:, 0] == 1).all()
     assert 0.2 < values[:, 1:].mean() < 0.8
+
+
+@each_island
+@pytest.mark.parametrize("solver_mission", SIDES)
+def test_islands_try_both_sides_of_the_planets(mission, name, solver_mission):
+    m = adapter.set_algorithms(
+        mission(solver_mission),
+        leg_tracking=False,
+        PSO={"Npop": 40},
+        MBH={"N1_Outer": 1},
+        SURROGATE={"Npop": 40},
+    )
+    sides = [m.side_index(flyby) for flyby in range(m.legs - 1)]
+    np.testing.assert_array_equal(adapter.switches(m), sides)
+    members = np.array([adapter.generate_population(m, "MBH")[0] for _ in range(40)])
+    if name == "GA":
+        new = [
+            child for a, b in zip(members[::2], members[1::2], strict=True) for child in adapter.ga_children(m, a, b)
+        ]
+    elif name == "DE":
+        new = adapter.de_trials(m, members)
+    elif name == "PSO":
+        new = adapter.pso_moved(m)
+    elif name == "SURROGATE":
+        new = adapter.surrogate_candidates(m, members)
+    else:
+        new = [adapter.mbh_perturb(m, x, 0.5) for x in members]
+    values = np.array(new)[:, sides]
+    assert np.isin(values, [0, 1]).all()
+    assert (0.1 < values.mean(axis=0)).all() and (values.mean(axis=0) < 0.9).all()

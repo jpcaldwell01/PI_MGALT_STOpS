@@ -34,3 +34,7 @@ SPECS = {
     # Mass flow proportional to a variable thrust
     "direct_2_flow": make_spec(*_T2_DIRECT, DIRECT, "Yam-GALLOP", mdot_method="equation", mdot=None),
 }
+# Flybys on either side of the planet
+SPECS |= {
+    f"{name}_sides": {**SPECS[name], "both_flyby_sides": "y"} for name in ("indirect_2", "indirect_5", "direct_2")
+}
