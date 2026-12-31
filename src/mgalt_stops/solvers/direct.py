@@ -7,7 +7,7 @@ from scipy.integrate import odeint
 
 from mgalt_stops.solvers.eom import direct_rates
 from mgalt_stops.solvers.layout import gene_layout
-from mgalt_stops.solvers.result import Evaluation, IntegrationError, SegmentedArc
+from mgalt_stops.solvers.result import Evaluation, SegmentedArc
 from mgalt_stops.solvers.setup import MU, TU, SolverSetup, force
 from mgalt_stops.solvers.shooting import shoot
 
@@ -16,10 +16,7 @@ TOLERANCE = 1e-8  # relative
 
 
 def solve_direct(setup: SolverSetup, member: np.ndarray) -> Evaluation:
-    """Evaluate a member.
-
-    Known issue: raises IntegrationError when the mass is not a number, which ends the run.
-    """
+    """Evaluate a member."""
     member = np.array(member, dtype=float)
     layout = gene_layout(True, setup.legs, setup.segments)
     return shoot(setup, layout, member, _Segments(setup, layout, member))
@@ -89,8 +86,6 @@ class _Segments:
                 )
             )
             state = states[-1][-1]
-            if self.setup.legs > 1 and math.isnan(state[4]):
-                raise IntegrationError("the mass is not a number")
         return SegmentedArc(times.ravel(), np.vstack(states), times[:, [0, -1]], np.array(starts), thrust, angle)
 
 

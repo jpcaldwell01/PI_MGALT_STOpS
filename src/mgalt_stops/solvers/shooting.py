@@ -13,8 +13,10 @@ from mgalt_stops.solvers.conditions import lvlh_frame, planet_conditions
 from mgalt_stops.solvers.cost import match_costs
 from mgalt_stops.solvers.flyby import arrival_conditions, gravity_assist
 from mgalt_stops.solvers.layout import GeneLayout
-from mgalt_stops.solvers.result import Arc, Evaluation, Leg
+from mgalt_stops.solvers.result import Arc, Evaluation, IntegrationError, Leg
 from mgalt_stops.solvers.setup import TU, SolverSetup
+
+FAILURE_COST = 9999999999999999
 
 
 class Steering(Protocol):
@@ -35,7 +37,30 @@ class Steering(Protocol):
 
 
 def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: Steering) -> Evaluation:
-    """Evaluate a member. Limits its flyby controls in place."""
+    """Evaluate a member. Limits its flyby controls in place.
+
+    A failed integration gives ``FAILURE_COST``, divided over the legs.
+    """
+    try:
+        legs, times = _solve_legs(setup, layout, member, steering)
+    except IntegrationError:
+        return Evaluation(FAILURE_COST, np.full(setup.legs, FAILURE_COST / setup.legs), member)
+    forward_end = np.array([leg.forward.end for leg in legs])
+    backward_end = np.array([leg.backward.end for leg in legs])
+    costs = match_costs(setup, forward_end, backward_end, times)
+    return Evaluation(
+        np.sum(costs),
+        costs,
+        member,
+        np.array([(leg.departure, leg.arrival) for leg in legs]),
+        forward_end,
+        backward_end,
+        tuple(legs),
+    )
+
+
+def _solve_legs(setup, layout, member, steering):
+    """All legs, and the times of both arcs of each [TU]."""
     legs = []
     position, velocity, polar = planet_conditions(setup, member[0], 0)
     v_rad, v_tan = (v + dv * (TU / AU) for v, dv in zip(polar[2:], setup.launch_dv, strict=True))
@@ -51,6 +76,7 @@ def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: 
             v_rad, v_tan, _ = lvlh_frame(position, v_out)[1]
 
         forward = steering.forward(leg, arrival - departure, [polar[0], polar[1], v_rad, v_tan, mass])
+        _check_end(forward)
         mass = steering.arrival_mass(leg, forward)
 
         if leg < setup.legs - 1:
@@ -61,18 +87,12 @@ def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: 
         else:
             position, velocity, polar = planet_conditions(setup, arrival, leg + 1)
         backward = steering.backward(leg, [*polar, mass])
+        _check_end(backward)
         legs.append(Leg(departure, arrival, departure_planet, np.concatenate((position, velocity)), forward, backward))
 
-    forward_end = np.array([leg.forward.end for leg in legs])
-    backward_end = np.array([leg.backward.end for leg in legs])
-    times = np.array([steering.flight_times(leg) for leg in range(setup.legs)])
-    costs = match_costs(setup, forward_end, backward_end, times)
-    return Evaluation(
-        np.sum(costs),
-        costs,
-        member,
-        np.array([(leg.departure, leg.arrival) for leg in legs]),
-        forward_end,
-        backward_end,
-        tuple(legs),
-    )
+    return legs, np.array([steering.flight_times(leg) for leg in range(setup.legs)])
+
+
+def _check_end(arc):
+    if not np.isfinite(arc.end).all():
+        raise IntegrationError("the state at the match point is not a number")

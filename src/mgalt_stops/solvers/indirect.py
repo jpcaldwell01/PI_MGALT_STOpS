@@ -10,7 +10,6 @@ from mgalt_stops.solvers.setup import MU, TU, SolverSetup, force
 from mgalt_stops.solvers.shooting import shoot
 
 SAMPLES = 400  # per arc
-FAILURE_COST = 9999999999999999
 
 # Relative and absolute error tolerance of the integration. SciPy's default absolute
 # tolerance (1e-6) is too loose for states of order 1: costs were off by up to 3e-4
@@ -19,13 +18,10 @@ TOLERANCE = 1e-10
 
 
 def solve_indirect(setup: SolverSetup, member: np.ndarray) -> Evaluation:
-    """Evaluate a member. A failed integration gives ``FAILURE_COST``, divided over the legs."""
+    """Evaluate a member."""
     member = np.array(member, dtype=float)
     layout = gene_layout(False, setup.legs, setup.segments)
-    try:
-        return shoot(setup, layout, member, _Costates(setup, layout, member))
-    except IntegrationError:
-        return Evaluation(FAILURE_COST, np.full(setup.legs, FAILURE_COST / setup.legs), member)
+    return shoot(setup, layout, member, _Costates(setup, layout, member))
 
 
 class _Costates:

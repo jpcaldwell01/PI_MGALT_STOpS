@@ -124,24 +124,26 @@ def test_failed_indirect_integration_gives_the_failure_cost(mission):
     x[1] = np.nan
     result = adapter.raw_solver_result(m, x)
     assert len(result) == 3
-    assert result[0] == adapter.FAILED_INDIRECT_COST
-    assert np.sum(result[2]) == pytest.approx(adapter.FAILED_INDIRECT_COST)
+    assert result[0] == adapter.FAILED_COST
+    assert np.sum(result[2]) == pytest.approx(adapter.FAILED_COST)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="MGALT_DIR_FBSM_2D returns 2 values on its NaN early exits (roadmap); callers unpack 3"
-)
-def test_failed_direct_integration_returns_three_values(mission):
-    m = adapter.set_algorithms(mission("direct_2"))
-    adapter.change_input(m, "thrust.m0", np.nan)  # the solver only looks for NaN in the mass
-    assert len(adapter.raw_solver_result(m, random_member(m))) == 3
+@pytest.mark.parametrize("name", ["direct_1", "direct_2", "direct_5"])
+@pytest.mark.parametrize("broken", ["mass", "thrust of the first leg", "thrust of the last leg"])
+def test_failed_direct_integration_gives_the_failure_cost(mission, name, broken):
+    """A thrust that is not a number spoils the position and velocity, but not the mass."""
+    m = adapter.set_algorithms(mission(name))
+    x = random_member(m)
+    if broken == "mass":
+        adapter.change_input(m, "thrust.m0", np.nan)
+    else:
+        x[m.departure_index(0 if "first" in broken else m.legs - 1) + 1] = np.nan
+    result = adapter.raw_solver_result(m, x)
+    assert len(result) == 3
+    assert result[0] == adapter.FAILED_COST
+    assert np.sum(result[2]) == pytest.approx(adapter.FAILED_COST)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=ZeroDivisionError,
-    reason="MGALT_conditionsGravityAssist.py:74-78: with zero control the cosine rounds above 1 and the run aborts",
-)
 def test_flyby_without_velocity_change(mission):
     m = mission("indirect_5")
     for _ in range(20):

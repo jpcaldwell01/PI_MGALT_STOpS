@@ -45,8 +45,8 @@ from mgalt_stops.solvers.setup import DIRECT, INDIRECT, MU, TU, force  # noqa: F
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# Cost the indirect solver gives a member whose integration fails.
-FAILED_INDIRECT_COST = 9999999999999999
+# Cost of a member whose integration fails.
+FAILED_COST = 9999999999999999
 
 
 def new_rng():

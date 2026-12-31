@@ -48,10 +48,7 @@ def gravity_assist(setup: SolverSetup, body, position, velocity, v_in, coefficie
     along = velocity / speed_planet  # 8.75
     to_sun = -position / np.linalg.norm(position)
     cos_alpha = np.dot(v_in, velocity) / (speed_in * speed_planet)  # 8.76
-    if abs(cos_alpha) > 1:
-        # Known issue: rounding does this when the controls are zero, and it ends the run.
-        raise ZeroDivisionError(f"no flyby angle: the cosine is {cos_alpha!r}")
-    alpha = math.acos(cos_alpha)
+    alpha = math.acos(np.clip(cos_alpha, -1, 1))  # parallel velocities can round to a cosine above 1
 
     v_infinity = np.linalg.norm(v_in - velocity)  # 8.72
     circular_speed = math.sqrt(SUN_MU / np.linalg.norm(position))  # 8.79
