@@ -39,10 +39,12 @@ def test_planet_table(case):
     r, v, jd = adapter.planet_table(case["bodies"], case["tspan"])
     assert list(r.shape) == list(v.shape) == case["shape"]
     np.testing.assert_array_equal(jd[case["columns"]], case["jd"])
-    np.testing.assert_array_equal(r[:, case["columns"]], case["r"])
-    np.testing.assert_array_equal(v[:, case["columns"]], case["v"])
-    close(r.sum(axis=1), case["r_sum"], rtol=1e-9, atol=1e-3)
-    close(v.sum(axis=1), case["v_sum"], rtol=1e-9, atol=1e-6)
+    # test_planet_data.py compares the vectors of Horizons bit for bit. These here had the Sun subtracted.
+    expected = case["sun_centred"]
+    close(r[:, case["columns"]], expected["r"], rtol=0, atol=1e-6)
+    close(v[:, case["columns"]], expected["v"], rtol=0, atol=1e-12)
+    close(r.sum(axis=1), expected["r_sum"], rtol=1e-9, atol=1e-3)
+    close(v.sum(axis=1), expected["v_sum"], rtol=1e-9, atol=1e-6)
 
 
 @cases("variable_limits", lambda c: f"{c['spec']['solver'][6:8]}-{len(c['spec']['bodies']) - 1}")
@@ -63,7 +65,7 @@ def test_body_state(mission, case):
 
 @cases("initial_conditions")
 def test_initial_conditions(mission, case):
-    close_dict(adapter.initial_conditions(mission(case["spec"]), case["jd"], case["body"]), case["expected"])
+    close_dict(adapter.initial_conditions(mission(case["spec"]), case["jd"], case["body"]), current(case))
 
 
 @cases("flyby_arrival_conditions")
@@ -71,7 +73,7 @@ def test_flyby_arrival_conditions(mission, case):
     actual = adapter.flyby_arrival_conditions(
         mission(case["spec"]), case["jd"], case["body"], case["tof_days"], case["mass"], case["control"]
     )
-    close_dict(actual, case["expected"])
+    close_dict(actual, current(case))
     assert np.linalg.norm(actual["control"]) <= 1
 
 
@@ -81,7 +83,7 @@ def test_gravity_assist(mission, case):
         mission(case["spec"]), *(case[k] for k in ("body", "r", "v", "v_spacecraft", "coefficient"))
     )
     # acos of a number near 1 loses digits, hence 1e-9 km/s.
-    close_dict(actual, case.get("soi_radius_fixed", case["expected"]), atol=1e-9)
+    close_dict(actual, current(case), atol=1e-9)
 
 
 @cases("helio_to_lvlh")
@@ -94,7 +96,7 @@ def test_match_cost(mission, case):
     total, legs = adapter.match_cost(
         mission(case["spec"]), *(case[k] for k in ("radius", "angle", "v_rad", "v_tan", "time"))
     )
-    expected = case.get("angle_wrapped", case["expected"])
+    expected = current(case)
     close(total, expected["total"])
     close(legs, expected["legs"])
 

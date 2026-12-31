@@ -1,0 +1,34 @@
+--- a/Other_Functions/planetBodies.py
++++ b/Other_Functions/planetBodies.py
+@@ -33,9 +33,21 @@
+ from julian import to_jd, from_jd
+ from Other_Functions.planet_location import planetLocation
+ import numpy as np
++import math
+ import calendar
+ import scipy.io
+ 
++def sunFromBarycenter(JD):
++    # The Horizons vectors start at the solar system barycenter. Position [km] and velocity
++    # [km/s] of the Sun from there, in the same ecliptic J2000 axes, from JPL's DE432s
++    from jplephem.spk import SPK
++    kernel = SPK.open('PlanetData/de432s.bsp')
++    r,v = kernel[0,10].compute_and_differentiate(np.ravel(JD))
++    kernel.close()
++    eps = math.radians(84381.448/3600)
++    toEcliptic = np.array([[1,0,0],[0,math.cos(eps),math.sin(eps)],[0,-math.sin(eps),math.cos(eps)]])
++    return toEcliptic.dot(r),toEcliptic.dot(v/86400)
++
+ # %% Initial
+ def planetBodies(bod,opts):
+     bodies = bod['bodies']
+@@ -113,7 +125,8 @@
+                 
+                 string = 'PlanetData/'+bodies[i3]+'_'+str(year[i2])+'.mat'
+                 tempStuff = scipy.io.loadmat(string)
+-                Data[i2][i3] = {'JD' : tempStuff['JD'].T, 'Date' : tempStuff['DATE'],'R':tempStuff['R'],'V':tempStuff['V']}
++                sunR,sunV = sunFromBarycenter(tempStuff['JD'])
++                Data[i2][i3] = {'JD' : tempStuff['JD'].T, 'Date' : tempStuff['DATE'],'R':tempStuff['R']-sunR,'V':tempStuff['V']-sunV}
+             
+             # Add something for when data is not available (ode45)
+             

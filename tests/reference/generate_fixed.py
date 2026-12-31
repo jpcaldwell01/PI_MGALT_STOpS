@@ -33,22 +33,54 @@ def entry_for(mission, x):
             "tight_uncertainty": abs(tight.cost / tighter.cost - 1)}
 
 
+def plain(values):
+    return {k: np.asarray(v).tolist() for k, v in values.items()}
+
+
+def planet_table(case):
+    r, v, _ = adapter.planet_table(case["bodies"], case["tspan"])
+    return {"r": r[:, case["columns"]].tolist(), "v": v[:, case["columns"]].tolist(),
+            "r_sum": r.sum(axis=1).tolist(), "v_sum": v.sum(axis=1).tolist()}
+
+
+def body_state(mission, case):
+    out = {}
+    for name, tolerance in (("value", None), ("tight", original.TIGHTER)):
+        original.use(tolerance, FIX_ORBIT3D_IN_FILE)
+        out[name] = np.concatenate(adapter.body_state(mission, case["jd"], case["body"])).tolist()
+    original.use()
+    return out
+
+
+def match_cost(mission, case):
+    total, legs = adapter.match_cost(mission, *(case[k] for k in ("radius", "angle", "v_rad", "v_tan", "time")))
+    return {"total": float(total), "legs": np.ravel(legs).tolist()}
+
+
+HELPERS = {
+    "body_state": body_state,
+    "initial_conditions": lambda m, case: plain(adapter.initial_conditions(m, case["jd"], case["body"])),
+    "flyby_arrival_conditions": lambda m, case: plain(adapter.flyby_arrival_conditions(
+        m, *(case[k] for k in ("jd", "body", "tof_days", "mass", "control")))),
+    "gravity_assist": lambda m, case: plain(adapter.gravity_assist(
+        m, *(case[k] for k in ("body", "r", "v", "v_spacecraft", "coefficient")))),
+    "match_cost": match_cost,
+    "is_feasible": lambda m, case: [bool(x) for x in adapter.is_feasible(
+        m, *(case[k] for k in ("dates", "forward_end", "backward_end", "tolerance", "percent")))],
+}
+
+
 def main(output):
     here = Path("tests/reference")
-    out = {"trajectories": {}, "match_cost": [], "gravity_assist": []}
+    helpers = json.loads((here / "helpers.json").read_text())
+    out = {"trajectories": {}, "planet_table": [planet_table(case) for case in helpers["planet_table"]]}
+    for name, evaluate in HELPERS.items():
+        out[name] = [evaluate(adapter.build_mission(case["spec"]), case) for case in helpers[name]]
     for name, group in json.loads((here / "trajectories.json").read_text())["missions"].items():
         mission = adapter.build_mission(group["spec"])
         for member in group["members"]:
             out["trajectories"][member["id"]] = entry_for(mission, np.array(member["member"]))
             print(member["id"], out["trajectories"][member["id"]]["tight"]["cost"], flush=True)
-    for case in json.loads((here / "helpers.json").read_text())["match_cost"]:
-        total, legs = adapter.match_cost(adapter.build_mission(case["spec"]),
-                                         *(case[k] for k in ("radius", "angle", "v_rad", "v_tan", "time")))
-        out["match_cost"].append({"total": float(total), "legs": np.ravel(legs).tolist()})
-    for case in json.loads((here / "helpers.json").read_text())["gravity_assist"]:
-        after = adapter.gravity_assist(adapter.build_mission(case["spec"]),
-                                       *(case[k] for k in ("body", "r", "v", "v_spacecraft", "coefficient")))
-        out["gravity_assist"].append({k: np.ravel(v).tolist() for k, v in after.items()})
     Path(output).write_text(json.dumps(out))
 
 

@@ -44,8 +44,8 @@ def sample_spk(file: str | Path, bodies: Sequence[str], start: float, end: float
         covered = [(kernel[pair].start_jd, kernel[pair].end_jd) for body in bodies for pair in PIECES[body]]
         if jd[0] < max(first for first, _ in covered) or jd[-1] > min(last for _, last in covered):
             raise ValueError(f"{file} has no planet data for some of the years of the mission")
-        sun = _state(kernel, SUN, jd)
-        states = [_to_ecliptic(_state(kernel, PIECES[body], jd) - sun) for body in bodies]
+        sun = barycentric_state(kernel, SUN, jd)
+        states = [to_ecliptic(barycentric_state(kernel, PIECES[body], jd) - sun) for body in bodies]
     return Ephemeris(
         jd,
         np.asfortranarray(np.vstack([state[0] for state in states])),
@@ -53,13 +53,14 @@ def sample_spk(file: str | Path, bodies: Sequence[str], start: float, end: float
     )
 
 
-def _state(kernel, pieces, jd):
+def barycentric_state(kernel, pieces, jd):
     """Position [km] and velocity [km/s] from the barycentre of the solar system, (2, 3, dates)."""
     states = [kernel[pair].compute_and_differentiate(jd) for pair in pieces]
     position, per_day = (sum(parts) for parts in zip(*states, strict=True))
     return np.array([position, per_day / SECONDS_PER_DAY])
 
 
-def _to_ecliptic(state):
+def to_ecliptic(state):
+    """The same with ecliptic axes at J2000, instead of the equatorial ones of the file."""
     cosine, sine = np.cos(OBLIQUITY), np.sin(OBLIQUITY)
     return np.array([[1, 0, 0], [0, cosine, sine], [0, -sine, cosine]]) @ state

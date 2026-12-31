@@ -1,5 +1,6 @@
 """Planet states read from an ephemeris file of JPL."""
 
+import subprocess
 import sys
 
 import adapter
@@ -23,11 +24,11 @@ def tables():
     return out
 
 
-def test_planets_keep_the_same_distances_as_in_the_tables(tables):
-    """Seen from the Earth, which does not depend on where the vectors start: the axes and dates are right."""
+def test_tables_agree_with_the_file(tables):
+    """All planets on all dates, seen from the Sun."""
     (r, v, _), (table_r, table_v, _) = tables
-    gap = np.linalg.norm((r - r[2]) - (table_r - table_r[2]), axis=1).max(axis=1)
-    speed = np.linalg.norm((v - v[2]) - (table_v - table_v[2]), axis=1).max(axis=1) * 1000
+    gap = np.linalg.norm(r - table_r, axis=1).max(axis=1)
+    speed = np.linalg.norm(v - table_v, axis=1).max(axis=1) * 1000
     assert (gap[:4] < 1).all()  # km
     assert (speed[:4] < 0.001).all()  # m/s
     # The file has the centre of mass of these planets and their moons
@@ -35,16 +36,13 @@ def test_planets_keep_the_same_distances_as_in_the_tables(tables):
     assert (speed[4:8] < 2.5).all() and speed[8] < 25
 
 
-def test_tables_start_at_the_barycentre_and_the_file_at_the_sun(tables):
-    """The same offset for all planets: the way from the barycentre of the solar system to the Sun.
-
-    If this fails because the tables of the package have become heliocentric, that is good news.
-    """
-    (r, v, _), (table_r, table_v, _) = tables
-    offset = (table_r - r)[:4]
-    assert np.linalg.norm(offset - offset[2], axis=1).max() < 1
-    distance = np.linalg.norm(offset[2], axis=0)
-    assert 1.4e6 < distance.max() < 1.5e6  # km
+def test_table_of_the_sun_comes_from_the_file():
+    """And with it the heliocentric planets give the vectors of Horizons back."""
+    script = adapter.REPO_ROOT / "tools" / "make_sun_table.py"
+    done = subprocess.run(
+        [sys.executable, script, "--check"], env=adapter.command_environment(), capture_output=True, text=True
+    )
+    assert done.returncode == 0, done.stderr
 
 
 def semi_major_axis(r, v):
@@ -69,7 +67,7 @@ def test_missions_can_use_the_file(mission, name):
     np.testing.assert_array_equal(adapter.ephemeris_dates(m), adapter.ephemeris_dates(tables))
     x = random_member(m)
     start, other = adapter.evaluate(m, x).forward_start[0], adapter.evaluate(tables, x).forward_start[0]
-    assert 0 < abs(start[0] - other[0]) < 0.011  # DU
+    assert 0 < abs(start[0] - other[0]) < 1e-8  # DU, about 1 km
     assert adapter.run_island(m, "GA").costs[0] < 1e16
 
 

@@ -23,7 +23,7 @@ def test_reference_covers_both_solvers_and_all_transfer_counts():
     assert covered == {(s, n) for s in (adapter.INDIRECT, adapter.DIRECT) for n in (1, 2, 5)}
 
 
-def test_demo_best_solution_cost(mission):
-    """The best member a full demo_short run printed (rounded to 9 digits), cost about 91,500."""
+def test_stored_values_belong_to_the_original_program():
+    """The best member that a full demo_short run of it printed (rounded to 9 digits), cost about 91,500."""
     best = next(m for _, m in MEMBERS if m["id"] == "indirect_2-good_0")
-    assert adapter.evaluate(mission("indirect_2"), best["member"]).cost == pytest.approx(91_485, rel=1e-3)
+    assert best["baseline"]["value"]["cost"] == pytest.approx(91_485, rel=1e-3)

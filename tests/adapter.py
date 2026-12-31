@@ -27,7 +27,7 @@ from mgalt_stops.ephemeris.constants import AU, BODIES, SUN_MU, SUN_RADIUS, TU_D
 from mgalt_stops.ephemeris.dates import from_jd, to_jd  # noqa: F401  (from_jd is used by tests)
 from mgalt_stops.ephemeris.spk import sample_spk
 from mgalt_stops.ephemeris.state import body_state as project_body_state
-from mgalt_stops.ephemeris.tables import load_ephemeris
+from mgalt_stops.ephemeris.tables import Ephemeris, load_ephemeris
 from mgalt_stops.ephemeris.two_body import propagate
 from mgalt_stops.islands import best_legs, de, ga, mbh, pso, surrogate
 from mgalt_stops.islands.island import IslandRun
@@ -374,12 +374,12 @@ def build_mission(spec):
 
 
 def octave_mission(inputs):
-    """Mission with the inputs of a trajectory in reference/octave/results.json."""
+    """Mission with the inputs of a trajectory in reference/octave/results.json, which include the planet states."""
     options, member = inputs["OPT"], inputs["member"]
     thrust = options["thrust"]
     equations = {name: None for name in ("thrust", "mdot") if isinstance(thrust[name], str)}
     first, last = (from_jd(member[0] + days).date().isoformat() for days in (0, 1))
-    return build_mission(
+    mission = build_mission(
         {
             "bodies": inputs["BOD"]["bodies"],
             "window1": first,
@@ -392,6 +392,11 @@ def octave_mission(inputs):
             "weighting": options["weighting"],
         }
     )
+    # By [date][body][axis] there, and (3 * bodies, dates) here
+    positions, velocities = (np.asfortranarray(np.reshape(inputs["BOD"][name], (2, 6)).T) for name in ("R", "V"))
+    planets = Ephemeris(np.array(inputs["BOD"]["JD"]), positions, velocities)
+    mission.problem.setup = mission.problem.setup._replace(ephemeris=planets)
+    return mission
 
 
 def island_settings(islands, migrations, share, connections=None, **methods):

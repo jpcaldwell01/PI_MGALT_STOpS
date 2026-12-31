@@ -58,6 +58,7 @@ as described above, never from the new code. The tests use the last set that a m
 | `costates_fixed` | 1, 2, 3 | those tagged `indirect_single_costates` or `indirect_middle_legs`, and `indirect_5-clean_*` |
 | `angle_wrapped` | 1, 2, 3, 4 | the 21 members with a leg whose angles differ by more than 180 degrees |
 | `soi_radius_fixed` | 1 to 5 | the 37 members with a flyby above the lowest radius |
+| `sun_centred` | 1 to 6 | all 57 |
 
 The tag `direct_last_leg_mass` is missing on two members. The bug also acts with variable thrust: a segment of exactly 0 N
 burns nothing, and both have one after the last match point. So `direct_2-clean_good` was not free of bugs: its cost moves
@@ -79,3 +80,8 @@ halved them, and gave Neptune the value of Pluto and Pluto that of Mercury. With
 in both directions, because a member now flies by at another altitude. Members without a flyby, and two whose flyby is at
 the lowest radius (`indirect_2-good_0`, `indirect_2-clean_good`), are identical. `helpers.json` has second sets for
 `gravity_assist` and for the two constants, which were entered by hand.
+
+`sun_centred`: the vectors of Horizons start at the barycentre of the solar system, but the solvers have the Sun in the
+centre. Patch 6 subtracts the Sun, read from `PlanetData/de432s.bsp` with jplephem 2.17. All members move, by -37 to
++51 percent for most of them. Members with a low cost were optimized for the wrong positions and are now poor: the cost
+of `direct_1-good_0` grows from 400 to 18,000. In `helpers.json`, all planet positions have second values.
