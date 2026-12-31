@@ -30,19 +30,12 @@ class BestLegs:
         return self.members[leg][random_int(rng, 0, len(self.members[leg]) - 1)]
 
 
-def departure_order(member, legs):
-    """Indices of the departure dates, latest first. They are the largest numbers of a member."""
-    return np.argsort(member)[::-1][:legs]
+def substitute_legs(memory: BestLegs, rng, member, layout):
+    """Replace each leg by a remembered one, with the memory's probability. Changes ``member``.
 
-
-def substitute_first_legs(memory: BestLegs, rng, member, order):
-    """Replace each leg but the last by a remembered one, with the memory's probability."""
-    for i in range(len(order) - 1, 0, -1):
-        if rng.random() <= memory.probability:
-            genes = slice(order[i], order[i - 1])
-            member[genes] = memory.pick(rng, len(order) - 1 - i)[genes]
-
-
-def substitute_last_leg(memory: BestLegs, rng, member, order):
-    if rng.random() <= memory.probability:
-        member[order[0] :] = memory.pick(rng, len(order) - 1)[order[0] :]
+    A leg brings its own departure date, so the dates have to be repaired afterwards.
+    """
+    for leg in range(layout.legs):
+        if rng.random() <= memory.probability and memory.members[leg]:
+            genes = layout.leg_genes(leg)
+            member[genes] = memory.pick(rng, leg)[genes]

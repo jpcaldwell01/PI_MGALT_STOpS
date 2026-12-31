@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from mgalt_stops.islands.best_legs import departure_order, substitute_first_legs, substitute_last_leg
+from mgalt_stops.islands.best_legs import substitute_legs
 from mgalt_stops.islands.dates import chain_departures, repair_dates
 from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.random import random_int
@@ -52,7 +52,6 @@ def move(problem, rng, swarm):
     options, (low, high) = problem.mission.pso, problem.space.limits
     fastest = options.max_velocity * (high - low)
     pull = options.others_confidence
-    order = departure_order(swarm.positions[0], problem.setup.legs)
     for bee in range(len(swarm.positions)):
         informants = _informants(rng, bee, len(swarm.positions), options.informants)
         informant = informants[np.argmin(swarm.costs[informants])]
@@ -68,8 +67,7 @@ def move(problem, rng, swarm):
         )
         position = position + velocity
         if problem.mission.best_leg_tracking:
-            substitute_first_legs(problem.best_legs, rng, position, order)
-            substitute_last_leg(problem.best_legs, rng, position, order)
+            substitute_legs(problem.best_legs, rng, position, problem.space.layout)
 
         velocity = np.clip(velocity, -fastest, fastest)
         outside = (position < low) | (position > high)

@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from mgalt_stops.islands.best_legs import departure_order, substitute_first_legs, substitute_last_leg
+from mgalt_stops.islands.best_legs import substitute_legs
 from mgalt_stops.islands.dates import repair_dates
 from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.population import random_members
@@ -72,9 +72,7 @@ def _trial(problem, rng, members, target, base, base_vector):
     mutant = base_vector + scale * (members[first] - members[second])
     trial = np.where(rng.random(genes) <= options.crossover_probability, mutant, members[target])
     if problem.mission.best_leg_tracking:
-        order = departure_order(mutant, problem.setup.legs)
-        substitute_first_legs(problem.best_legs, rng, trial, order)
-        substitute_last_leg(problem.best_legs, rng, trial, order)
+        substitute_legs(problem.best_legs, rng, trial, problem.space.layout)
     return repair_dates(problem, np.clip(trial, low, high))
 
 

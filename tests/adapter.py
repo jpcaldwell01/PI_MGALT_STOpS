@@ -26,7 +26,7 @@ from mgalt_stops.ephemeris.constants import AU, BODIES, SUN_MU, SUN_RADIUS, TU_D
 from mgalt_stops.ephemeris.dates import from_jd, to_jd  # noqa: F401  (from_jd is used by tests)
 from mgalt_stops.ephemeris.state import body_state as project_body_state
 from mgalt_stops.ephemeris.tables import load_ephemeris
-from mgalt_stops.islands import best_legs, ga, mbh, pso
+from mgalt_stops.islands import best_legs, de, ga, mbh, pso
 from mgalt_stops.islands.dates import repair_dates
 from mgalt_stops.islands.island import IslandRun
 from mgalt_stops.islands.population import random_members
@@ -590,6 +590,13 @@ def best_leg_memory(mission):
     return [(np.array(m), np.array(c)) for m, c in zip(memory.members, memory.leg_costs, strict=True)]
 
 
+def set_best_leg_memory(mission, members):
+    """Remember one member for each leg."""
+    memory = mission.problem.best_legs
+    memory.members = [[member] for member in members]
+    memory.leg_costs = [[np.zeros(mission.legs)] for _ in members]
+
+
 def set_leg_substitution(mission, probability):
     """Chance that an algorithm swaps in a leg from the best-leg memory."""
     mission.problem.best_legs.probability = probability
@@ -610,6 +617,23 @@ def generate_population(mission, algorithm):
 
 def ga_children(mission, parent1, parent2):
     return ga.mate(mission.problem, new_rng(), np.array(parent1), np.array(parent2))
+
+
+def de_trials(mission, members):
+    """A trial member for every member."""
+    members = np.array(members)
+    return de.trial_members(mission.problem, new_rng(), members, np.arange(len(members), dtype=float))
+
+
+def pso_moved(mission):
+    """Positions of a new swarm after one move."""
+    swarm = pso.Swarm(mission.problem, new_rng())
+    pso.move(mission.problem, new_rng(), swarm)
+    return swarm.positions
+
+
+def mbh_starting_members(mission):
+    return mbh.starting_members(mission.problem, new_rng())
 
 
 def mbh_perturb(mission, member, percent):

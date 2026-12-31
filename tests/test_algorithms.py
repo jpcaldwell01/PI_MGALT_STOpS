@@ -13,7 +13,6 @@ def chain(mission):
     """Run all four islands for MIGRATIONS rounds, sharing solutions. Cached per setting.
 
     MBH treats every member as feasible here, so its basin search runs too.
-    Its swapping of remembered legs is off, see test_mbh_leg_swaps_keep_dates_consistent.
     """
     cache = {}
 
@@ -30,7 +29,7 @@ def chain(mission):
             selected, results = adapter.empty_selection(m), {}
             for migration in range(MIGRATIONS):
                 for name in ISLANDS:
-                    adapter.set_leg_substitution(m, 0.0 if name == "MBH" else 0.3)
+                    adapter.set_leg_substitution(m, 0.3)
                     with adapter.count_evaluations(m) as calls:
                         results[migration, name] = adapter.run_island(m, name, selected, migration)
                     results[migration, name].counted = None if parallel else len(calls)
@@ -250,11 +249,48 @@ def test_mbh_skips_the_basins_when_nothing_is_feasible(mission):
     assert_valid(m, result)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="MGALT_MBH.py:100-111 swaps in remembered legs without repairing the dates, so a "
-    "leg can depart before the previous one arrives",
-)
+def remember_one_member_per_leg(m):
+    """Fill the memory with one member for each leg, all different. Returns what a member of only
+    remembered legs looks like."""
+    remembered = adapter.generate_population(adapter.set_algorithms(m, GA={"Npop": m.legs}), "GA")
+    combined = remembered[0].copy()
+    for leg in range(m.legs):
+        genes = slice(m.departure_index(leg), m.departure_index(leg + 1))
+        combined[genes] = remembered[leg][genes]
+    adapter.set_best_leg_memory(m, remembered)
+    return adapter.fix_dates(m, combined)
+
+
+@pytest.mark.parametrize("solver_mission", ["indirect_1", "indirect_2", "indirect_5", "direct_5"])
+@each_island
+def test_remembered_legs_replace_the_same_leg(mission, name, solver_mission):
+    """Also when the dates of the new member are out of order, as crossover and mutation make them."""
+    m = adapter.set_algorithms(
+        mission(solver_mission),
+        leg_tracking=True,
+        GA={"Npop": 20},
+        DE={"Npop": 20},
+        PSO={"Npop": 20},
+        MBH={"N1_Outer": 20, "feas_tol": 0.0},
+    )
+    expected = remember_one_member_per_leg(m)
+    adapter.set_leg_substitution(m, 1.0)
+    members = adapter.generate_population(m, "GA")
+    if name == "GA":
+        new = [
+            child for a, b in zip(members[::2], members[1::2], strict=True) for child in adapter.ga_children(m, a, b)
+        ]
+    elif name == "DE":
+        new = adapter.de_trials(m, members)
+    elif name == "PSO":
+        new = adapter.pso_moved(m)
+    else:
+        new = adapter.mbh_starting_members(m)
+    controls = [i for flyby in range(m.legs - 1) for i in m.control_indices(flyby)]
+    for member in new:
+        np.testing.assert_allclose(np.delete(member, controls), np.delete(expected, controls), rtol=0, atol=1e-6)
+
+
 def test_mbh_leg_swaps_keep_dates_consistent(mission):
     m = adapter.set_algorithms(mission("indirect_2"), migrations=0, MBH={"feas_tol": 0.0})
     adapter.set_leg_substitution(m, 0.0)
@@ -262,6 +298,13 @@ def test_mbh_leg_swaps_keep_dates_consistent(mission):
     adapter.set_leg_substitution(m, 0.5)
     result = adapter.run_island(m, "MBH")
     assert dates_are_consistent(m, result.members)
+
+
+@each_island
+def test_islands_run_before_any_leg_is_remembered(mission, name):
+    m = adapter.set_algorithms(mission("indirect_2"), migrations=0, MBH={"feas_tol": 0.0})
+    adapter.set_leg_substitution(m, 1.0)
+    assert_valid(m, adapter.run_island(m, name))
 
 
 # ---- Best-leg memory ------------------------------------------------------------------ #

@@ -27,6 +27,10 @@ class GeneLayout(NamedTuple):
     def departure(self, leg):
         return leg * self.stride
 
+    def leg_genes(self, leg):
+        """Everything from the departure of a leg up to the next departure."""
+        return slice(self.departure(leg), min(self.departure(leg + 1), self.size))
+
     def time_of_flight(self, leg):
         return self.size - 1 if leg == self.legs - 1 else (leg + 1) * self.stride - 1
 

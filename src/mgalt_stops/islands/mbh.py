@@ -8,7 +8,7 @@ then repeats this with new members around the best basins.
 import numpy as np
 from joblib import Parallel, delayed
 
-from mgalt_stops.islands.best_legs import departure_order, substitute_last_leg
+from mgalt_stops.islands.best_legs import substitute_legs
 from mgalt_stops.islands.dates import repair_dates
 from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.population import random_members
@@ -22,10 +22,7 @@ CHUNK = 100  # members evaluated between two progress reports
 
 def run_mbh(run: IslandRun) -> IslandResult:
     problem, options = run.problem, run.problem.mission.mbh
-    members = random_members(problem, run.rng, options.global_members)
-    if problem.mission.best_leg_tracking:
-        _substitute_legs(problem, run.rng, members)
-    members = run.add_shared(members)
+    members = run.add_shared(starting_members(problem, run.rng))
 
     costs, members, leg_costs, feasible = _search(run, members, "global", options.global_tries, 1)
     problem.best_legs.remember(members, leg_costs)
@@ -46,17 +43,14 @@ def run_mbh(run: IslandRun) -> IslandResult:
     return run.finish(best)
 
 
-def _substitute_legs(problem, rng, members):
-    """Reuse remembered legs. Known issues: the dates are not repaired afterwards, and of the
-    legs before the last one only the first is ever replaced."""
-    memory, order = problem.best_legs, departure_order(members[0], problem.setup.legs)
-    for i in range(len(order) - 1, 0, -1):
+def starting_members(problem, rng):
+    """Random members, some with remembered legs."""
+    members = random_members(problem, rng, problem.mission.mbh.global_members)
+    if problem.mission.best_leg_tracking:
         for member in members:
-            if rng.random() <= memory.probability and i == len(order) - 1 and memory.members[0]:
-                genes = slice(order[i], order[i - 1])
-                member[genes] = memory.pick(rng, 0)[genes]
-    for member in members:
-        substitute_last_leg(memory, rng, member, order)
+            substitute_legs(problem.best_legs, rng, member, problem.space.layout)
+            member[:] = repair_dates(problem, np.clip(member, *problem.space.limits))
+    return members
 
 
 def _search(run, members, name, tries, loop):
