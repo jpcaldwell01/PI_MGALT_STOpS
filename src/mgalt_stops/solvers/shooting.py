@@ -16,7 +16,7 @@ A solver is a pair of compiled functions that turn the genes of a leg into arcs:
 import numpy as np
 
 from mgalt_stops.ephemeris.constants import AU
-from mgalt_stops.numerics.compiled import generic
+from mgalt_stops.numerics.compiled import compiled, generic
 from mgalt_stops.solvers.conditions import lvlh_frame, planet_conditions
 from mgalt_stops.solvers.cost import match_cost
 from mgalt_stops.solvers.flyby import arrival_conditions, gravity_assist
@@ -29,17 +29,28 @@ FORWARD_START, FORWARD_END, BACKWARD_START, BACKWARD_END = range(4)
 
 
 @generic
-def shoot_all(fly, masses, setup, members, states, leg_costs, solved):
+def evaluate_rows(shoot_member, setup, members, states, leg_costs, solved):
     """Evaluate every row of ``members``. Limits their flyby controls to the unit circle in place.
+
+    ``shoot_member`` is ``shoot``, or ``forward.shoot_forward``, with the functions of a solver.
 
     Fills in, for each member, ``states`` (legs, 4, 5) at both ends of both arcs, ``leg_costs`` (legs,)
     and ``solved``. A failed integration gives ``FAILURE_COST``, divided over the legs.
     """
     for i in range(len(members)):
-        solved[i] = shoot(fly, masses, setup, members[i], states[i], leg_costs[i])
+        solved[i] = shoot_member(setup, members[i], states[i], leg_costs[i])
         if not solved[i]:
             states[i] = np.nan
             leg_costs[i] = FAILURE_COST / setup.legs
+
+
+@compiled
+def launch_conditions(setup, jd):
+    """``planet_conditions`` of the departure planet, with the velocity added by the launch vehicle."""
+    position, velocity, (radius, angle, v_rad, v_tan) = planet_conditions(setup, jd, 0)
+    v_rad += setup.launch_dv[0] * (TU / AU)
+    v_tan += setup.launch_dv[1] * (TU / AU)
+    return position, velocity, (radius, angle, v_rad, v_tan)
 
 
 @generic
@@ -48,9 +59,7 @@ def shoot(fly, masses, setup, member, states, leg_costs):
     if not np.isfinite(member).all():
         return False
     genes = setup.genes
-    position, velocity, (radius, angle, v_rad, v_tan) = planet_conditions(setup, member[0], 0)
-    v_rad += setup.launch_dv[0] * (TU / AU)
-    v_tan += setup.launch_dv[1] * (TU / AU)
+    position, velocity, (radius, angle, v_rad, v_tan) = launch_conditions(setup, member[0])
     v_spacecraft = velocity  # replaced at each flyby
     mass = setup.mass
 

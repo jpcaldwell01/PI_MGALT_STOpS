@@ -13,7 +13,7 @@ from mgalt_stops.search_space import SearchSpace, search_space
 from mgalt_stops.solvers.evaluation import solve, with_trajectory
 from mgalt_stops.solvers.layout import GeneLayout
 from mgalt_stops.solvers.result import Evaluation
-from mgalt_stops.solvers.setup import SolverSetup
+from mgalt_stops.solvers.setup import FORWARD_ONLY, SolverSetup
 
 
 @dataclass
@@ -46,7 +46,7 @@ def solver_setup(mission: Mission, ephemeris: Ephemeris, layout: GeneLayout) -> 
         thrust=float(max(thrust.thrust) if thrust.method == "variable" else thrust.thrust),
         variable_thrust=thrust.method == "variable",
         mass_flow=float(thrust.mass_flow),
-        duty_cycle=float(thrust.duty_cycle) if thrust.duty_cycle_method == "constant" else np.nan,
+        duty_cycle=_duty_cycle(mission),
         launch_dv=_floats((thrust.launch_dv_radial, thrust.launch_dv_tangential)),
         tolerances=_floats(
             (
@@ -64,6 +64,13 @@ def solver_setup(mission: Mission, ephemeris: Ephemeris, layout: GeneLayout) -> 
         times_of_flight=_floats(mission.times_of_flight),
         control_step=float(cost.control_step),
     )
+
+
+def _duty_cycle(mission):
+    """Only used for flybys."""
+    if mission.solver in FORWARD_ONLY or mission.thrust.duty_cycle_method == "calculated":
+        return np.nan
+    return float(mission.thrust.duty_cycle)
 
 
 def _floats(values):

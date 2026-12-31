@@ -82,7 +82,6 @@ def test_command_line_rejects_unknown_missions(capsys):
         ("DE.surv_method", "weighted_random"),
         ("thrust.thrust_method", "equation"),
         ("thrust.mdot_method", "equation"),
-        ("solver", "LT_DIR_FSM_2D"),
     ],
 )
 def test_options_that_are_not_ported_say_so(mission, name, value):

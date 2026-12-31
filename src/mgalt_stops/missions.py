@@ -6,8 +6,8 @@ from datetime import datetime
 
 from mgalt_stops.config import Mission
 from mgalt_stops.options import DEOptions, GAOptions, IslandOptions, MBHOptions, PSOOptions
-from mgalt_stops.presets import DE, GA, ISLANDS, MBH, PSO, THRUST
-from mgalt_stops.solvers.setup import DIRECT, INDIRECT
+from mgalt_stops.presets import COST, DE, GA, ISLANDS, MBH, PSO, THRUST
+from mgalt_stops.solvers.setup import DIRECT, INDIRECT, LT_DIRECT, LT_INDIRECT
 
 _EARTH_MARS = Mission(
     bodies=("Earth", "Mars"),
@@ -58,6 +58,17 @@ _T2_DIRECT_SHORT = replace(
     mbh=MBH["750_300"],
     constraint_pruning=True,
 )
+# Earth to Mars with forward shooting. A cost below 1 is within the tolerances.
+_LT_INDIRECT = replace(_EARTH_MARS, times_of_flight=[600], solver=LT_INDIRECT, cost=COST["LT"], parallel=True)
+_LT_DIRECT = replace(
+    _LT_INDIRECT,
+    times_of_flight=[350],
+    solver=LT_DIRECT,
+    thrust=THRUST["Rauwolf"],
+    ga=GA["100_30"],
+    de=DE["100_30"],
+    pso=PSO["50_75"],
+)
 
 MISSIONS = {
     # Checks an installation. Its results are poor.
@@ -94,6 +105,8 @@ MISSIONS = {
         pso=PSO["250_100"],
         mbh=MBH["10000_800"],
     ),
+    "LT_STOpS_IN_SHORT": _LT_INDIRECT,
+    "LT_STOpS_DIR_SHORT": _LT_DIRECT,
 }
 
 

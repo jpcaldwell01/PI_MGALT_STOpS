@@ -7,7 +7,7 @@ import numpy as np
 
 @dataclass(frozen=True)
 class Arc:
-    """Trajectory from one planet to the match point.
+    """Trajectory from one planet to the match point, or to the end of a leg with forward shooting.
 
     States are [radius DU, angle deg, radial and tangential velocity DU/TU, mass kg],
     after three costates if the solver is indirect.
@@ -42,12 +42,24 @@ class Leg:
     departure_planet: np.ndarray  # position [km] and velocity [km/s]
     arrival_planet: np.ndarray
     forward: Arc  # from the departure to the match point
-    backward: Arc  # from the arrival back to the match point
+    backward: Arc | None  # from the arrival back to the match point, None with forward shooting
+
+    @property
+    def arcs(self) -> tuple[Arc, ...]:
+        return (self.forward,) if self.backward is None else (self.forward, self.backward)
+
+    @property
+    def arrival_mass(self) -> float:
+        """[kg]"""
+        return self.forward.end[4] if self.backward is None else self.backward.start[4]
 
 
 @dataclass(frozen=True)
 class Evaluation:
-    """Cost of a member. Without match points if the integration failed."""
+    """Cost of a member. Without match points if the integration failed.
+
+    With forward shooting, the match point is the arrival and the backward states are the target.
+    """
 
     cost: float
     leg_costs: np.ndarray  # (legs,)

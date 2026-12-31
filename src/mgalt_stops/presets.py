@@ -2,7 +2,15 @@
 
 from dataclasses import replace
 
-from mgalt_stops.options import DEOptions, GAOptions, IslandOptions, MBHOptions, PSOOptions, ThrustOptions
+from mgalt_stops.options import (
+    CostOptions,
+    DEOptions,
+    GAOptions,
+    IslandOptions,
+    MBHOptions,
+    PSOOptions,
+    ThrustOptions,
+)
 
 # Named after the publications they come from. STOUR and GALLOP are the tools used by Yam.
 _YAM = ThrustOptions(mass=20000, thrust=2.26, mass_flow=3.84e-5, isp=6000, engines=5, launch_dv_tangential=0.2)
@@ -11,6 +19,18 @@ THRUST = {
     "Rauwolf": ThrustOptions(mass=4545.5, thrust=3.787, mass_flow=6.787e-5, isp=3000, segments=10, engines=1),
     "Yam-STOUR": _YAM,
     "Yam-GALLOP": replace(_YAM, method="variable", thrust=(0, 2.26), launch_dv_tangential=0),
+}
+
+# For the solvers with that prefix
+COST = {
+    "MGALT": CostOptions(),
+    "LT": CostOptions(
+        radius_tolerance=0.01,
+        angle_tolerance=0.1,
+        radial_velocity_tolerance=0.01,
+        tangential_velocity_tolerance=0.01,
+        time_weight=1,
+    ),
 }
 
 # Migrations, all four algorithms

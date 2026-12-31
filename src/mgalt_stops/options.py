@@ -27,7 +27,7 @@ class ThrustOptions:
     isp: float  # specific impulse [s], only reported
     method: str = "constant"  # with the direct solver: on or off in each segment, or 'variable'
     mass_flow_method: str = "constant"
-    segments: int = 30  # per leg, direct solver only
+    segments: int = 30  # per leg, direct solvers only
     engines: int = 1  # how many share the thrust
     duty_cycle_method: str = "calculated"  # from the segments that thrust, or 'constant'
     duty_cycle: float = 1  # share of the time the engines are on, for 'constant'
@@ -45,12 +45,15 @@ class ThrustOptions:
         check_choice("duty cycle method", self.duty_cycle_method, ("calculated", "constant"))
         if (self.method == "variable") != isinstance(self.thrust, Sequence):
             raise ValueError("thrust must be a lowest and highest value for variable thrust, and one number otherwise")
+        if self.force_revolutions:
+            raise NotImplementedError("forced revolutions around the Sun are not supported")
+
+    def validate_for_flybys(self):
+        """The velocity change before a flyby depends on these."""
         if not self.duty_cycle:
             raise ValueError("the duty cycle of the engines must be given")
         if not self.engines:
             raise ValueError("the number of engines must be given")
-        if self.force_revolutions:
-            raise NotImplementedError("forced revolutions around the Sun are not supported")
 
 
 @dataclass

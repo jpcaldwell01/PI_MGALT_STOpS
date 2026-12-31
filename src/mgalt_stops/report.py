@@ -70,7 +70,7 @@ def _trajectory(result):
         return [*lines, "The best member could not be integrated."]
     lines.append(f"Departure from {mission.bodies[0]}: {_date(legs[0].departure)}")
     for number, (leg, body) in enumerate(zip(legs, mission.bodies[1:], strict=True), 1):
-        end_mass = leg.backward.start[4]
+        end_mass = leg.arrival_mass
         lines += [
             f"{'Arrival at' if number == len(legs) else 'Flyby of'} {body}: {_date(leg.arrival)}",
             f"  Time of Flight:    {leg.arrival - leg.departure:.2f} days",
@@ -83,7 +83,7 @@ def _trajectory(result):
                 "Try other engine options."
             )
     days = sum(leg.arrival - leg.departure for leg in legs)
-    burned = mission.thrust.mass - legs[-1].backward.start[4]
+    burned = mission.thrust.mass - legs[-1].arrival_mass
     return [
         *lines,
         f"Total Flight Time: {days:.2f} days ({days / 365.25:.2f} years)",

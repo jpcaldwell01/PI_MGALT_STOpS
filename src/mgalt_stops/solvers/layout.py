@@ -6,6 +6,8 @@ coefficient and the two velocity controls of that flyby.
 
     indirect: [JD, 3 departure costates, 3 arrival costates, (rp, x, y,) days, JD, ...]
     direct:   [JD, (thrust, angle) for each segment,         (rp, x, y,) days, JD, ...]
+
+The indirect solver with forward shooting has a single leg and only the departure costates.
 """
 
 from typing import NamedTuple
@@ -76,7 +78,3 @@ class GeneLayout(NamedTuple):
             + [self.time_of_flight(leg) for leg in range(self.legs)]
             + [self.departure(leg) for leg in range(1, self.legs)]
         )
-
-
-def gene_layout(direct: bool, legs: int, segments: int) -> GeneLayout:
-    return GeneLayout(legs, 2 * segments if direct else 6)

@@ -9,8 +9,15 @@ from mgalt_stops.ephemeris.tables import Ephemeris
 from mgalt_stops.numerics.compiled import compiled
 from mgalt_stops.solvers.layout import GeneTable
 
+# Forward-backward shooting over any number of legs
 INDIRECT = "MGALT_IN_FBSM_2D"  # costates steer a constant thrust
 DIRECT = "MGALT_DIR_FBSM_2D"  # thrust and angle are constant in each segment
+# Forward shooting of a single leg, without flybys
+LT_INDIRECT = "LT_IN_FSM_2D"
+LT_DIRECT = "LT_DIR_FSM_2D"
+
+SEGMENTED = (DIRECT, LT_DIRECT)
+FORWARD_ONLY = (LT_INDIRECT, LT_DIRECT)
 
 TU = TU_DAYS * SECONDS_PER_DAY  # time unit [s]
 MU = SUN_MU * (TU**2 / AU**3)  # Sun [DU^3/TU^2]
@@ -27,10 +34,10 @@ class SolverSetup(NamedTuple):
     min_flyby_radius: np.ndarray  # [km]
     soi_radius: np.ndarray  # [km]
     # Spacecraft
-    segments: int  # per leg, direct solver only
+    segments: int  # per leg, direct solvers only
     mass: float  # at launch [kg]
     thrust: float  # largest thrust [N]
-    variable_thrust: bool  # direct solver: genes hold a thrust [N] instead of an on/off switch
+    variable_thrust: bool  # direct solvers: genes hold a thrust [N] instead of an on/off switch
     mass_flow: float  # [kg/s]
     duty_cycle: float  # nan: calculated from the segments that thrust
     launch_dv: np.ndarray  # (2,) radial, tangential [km/s]

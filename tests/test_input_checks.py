@@ -208,14 +208,15 @@ def test_unsupported_ephemeris_is_refused(valid):
         adapter.check_inputs(valid)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=NotImplementedError,
-    reason="The low-thrust solvers without gravity assists are not ported yet. They have no duty cycle, "
-    "so the check for it (errorMain.py:105, always true) must not apply to them.",
-)
 def test_duty_cycle_is_only_required_for_mgalt_solvers(mission):
+    """The solvers without flybys have no use for it."""
     m = adapter.set_algorithms(mission("indirect_1"), migrations=1)
     adapter.change_input(m, "solver", "LT_IN_FSM_2D")
     adapter.change_input(m, "thrust.duty_cycle")
     adapter.check_inputs(m)
+
+
+def test_solvers_without_flybys_need_a_single_leg(valid):
+    adapter.change_input(valid, "solver", "LT_IN_FSM_2D")
+    with pytest.raises(ValueError, match="cannot fly by"):
+        adapter.check_inputs(valid)

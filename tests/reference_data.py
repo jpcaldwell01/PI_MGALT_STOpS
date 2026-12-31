@@ -4,6 +4,7 @@ from pathlib import Path
 HERE = Path(__file__).parent / "reference"
 TRAJECTORIES = json.loads((HERE / "trajectories.json").read_text())["missions"]
 HELPERS = json.loads((HERE / "helpers.json").read_text())
+OCTAVE = json.loads((HERE / "octave" / "results.json").read_text())  # from the original MATLAB files
 
 # The sets of values in the reference files. "baseline" is the original code. Each later one is
 # the original code with one more bug corrected, stored for the members that the bug affects

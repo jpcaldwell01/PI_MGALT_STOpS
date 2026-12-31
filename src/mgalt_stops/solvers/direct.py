@@ -7,8 +7,9 @@ import numpy as np
 from mgalt_stops.numerics.compiled import compiled
 from mgalt_stops.numerics.integrator import integrate, no_exit, sample
 from mgalt_stops.solvers.eom import direct_rates
+from mgalt_stops.solvers.forward import shoot_forward
 from mgalt_stops.solvers.setup import MU, TU, force
-from mgalt_stops.solvers.shooting import shoot_all
+from mgalt_stops.solvers.shooting import evaluate_rows, shoot
 
 TOLERANCE = 1e-11  # of the integration, relative and absolute
 FIRST_STEP = 0.1  # [TU]
@@ -41,24 +42,35 @@ def _advance(constants, state, duration, step):
 
 
 @compiled
-def fly_direct(setup, member, leg, is_forward, start, duration):
-    """See ``shooting``."""
-    state, half, step = start.copy(), setup.segments // 2, FIRST_STEP
-    for i in range(half):
+def _fly_segments(setup, member, leg, is_forward, start, duration, count):
+    state, step = start.copy(), FIRST_STEP
+    for i in range(count):
         constants = _segment(setup, member, leg, is_forward, i)
-        solved, step = _advance(constants, state, duration / half, step)
+        solved, step = _advance(constants, state, duration / count, step)
         if not solved:
             return False, state
     return True, state
 
 
 @compiled
+def fly_half(setup, member, leg, is_forward, start, duration):
+    """Half of the segments, see ``shooting``."""
+    return _fly_segments(setup, member, leg, is_forward, start, duration, setup.segments // 2)
+
+
+@compiled
+def fly_all(setup, member, start, duration):
+    """All segments, see ``forward``."""
+    return _fly_segments(setup, member, 0, True, start, duration, setup.segments)
+
+
+@compiled
 def sample_direct(setup, member, leg, is_forward, start, duration, samples):
     """The same arc for plots. ``samples`` (segments, count, 5) receives states at equal time steps."""
-    state, half = start.copy(), setup.segments // 2
-    for i in range(half):
+    state = start.copy()
+    for i in range(len(samples)):
         constants = _segment(setup, member, leg, is_forward, i)
-        sample(_advance, constants, state, duration / half, FIRST_STEP, samples[i])
+        sample(_advance, constants, state, duration / len(samples), FIRST_STEP, samples[i])
 
 
 @compiled
@@ -77,6 +89,22 @@ def direct_masses(setup, member, leg, start_mass, match_mass, half_time):
 
 
 @compiled
+def _shoot(setup, member, states, leg_costs):
+    return shoot(fly_half, direct_masses, setup, member, states, leg_costs)
+
+
+@compiled
 def solve_direct(setup, members, states, leg_costs, solved):
-    """See ``shooting.shoot_all``."""
-    shoot_all(fly_direct, direct_masses, setup, members, states, leg_costs, solved)
+    """See ``shooting.evaluate_rows``."""
+    evaluate_rows(_shoot, setup, members, states, leg_costs, solved)
+
+
+@compiled
+def _shoot_forward(setup, member, states, leg_costs):
+    return shoot_forward(fly_all, setup, member, states, leg_costs)
+
+
+@compiled
+def solve_lt_direct(setup, members, states, leg_costs, solved):
+    """A single leg from start to end. See ``shooting.evaluate_rows``."""
+    evaluate_rows(_shoot_forward, setup, members, states, leg_costs, solved)

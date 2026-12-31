@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 ISLANDS = ("GA", "DE", "PSO", "MBH")
+LT = ("lt_indirect", "lt_direct", "lt_direct_onoff")  # forward shooting, without flybys
 MIGRATIONS = 2
 
 
@@ -131,7 +132,7 @@ def test_best_solutions_are_offered_to_the_other_islands(chain, name, parallel):
 
 @pytest.mark.parametrize(
     "name, solver_mission",
-    [(island, m) for m in ("indirect_1", "direct_1", "direct_2", "direct_2_onoff") for island in ISLANDS],
+    [(island, m) for m in ("indirect_1", "direct_1", "direct_2", "direct_2_onoff", *LT) for island in ISLANDS],
 )
 def test_islands_on_other_missions(mission, name, solver_mission):
     m = adapter.set_algorithms(mission(solver_mission), migrations=0, MBH={"feas_tol": 1.0, "N1_Outer": 4})
@@ -169,7 +170,7 @@ def dates_are_consistent(m, members):
     "name, solver_mission",
     [
         (a, s)
-        for s in ("indirect_1", "indirect_2", "indirect_5", "direct_1", "direct_2", "direct_5", "direct_2_onoff")
+        for s in ("indirect_1", "indirect_2", "indirect_5", "direct_1", "direct_2", "direct_5", "direct_2_onoff", *LT)
         for a in ISLANDS
     ],
 )

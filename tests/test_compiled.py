@@ -12,6 +12,7 @@ from missions import SPECS
 from scipy.integrate import solve_ivp
 from test_physics import SOLVED, random_member
 
+ALL = SOLVED + ["lt_indirect", "lt_direct"]
 STATE_SCALE = np.array([1.0, 360.0, 1.0, 1.0, 20000.0])  # DU, deg, DU/TU, DU/TU, kg
 
 
@@ -29,7 +30,7 @@ def exact_states(arc, times):
     return solution.y[-5:].T
 
 
-@pytest.mark.parametrize("name", SOLVED)
+@pytest.mark.parametrize("name", ALL)
 def test_arcs_agree_with_scipy(mission, name):
     m = mission(name)
     for _ in range(2):
@@ -86,7 +87,7 @@ def test_points_for_plots(mission, name):
     assert matches == 2 * m.legs
 
 
-@pytest.mark.parametrize("name", SOLVED)
+@pytest.mark.parametrize("name", ALL)
 def test_threads_do_not_change_the_result(mission, name):
     m = mission(name)
     members = [random_member(m) for _ in range(30)]
@@ -110,7 +111,9 @@ print(json.dumps([[r.cost, r.forward_end.tolist(), r.backward_end.tolist(), r.me
 """
 
 
-@pytest.mark.parametrize("name", ["indirect_1", "indirect_2", "direct_1", "direct_2", "direct_2_onoff"])
+@pytest.mark.parametrize(
+    "name", ["indirect_1", "indirect_2", "direct_1", "direct_2", "direct_2_onoff", "lt_indirect", "lt_direct"]
+)
 def test_plain_python_gives_the_same_result(mission, name):
     """The compiled functions, run by the Python interpreter instead.
 
@@ -136,7 +139,7 @@ def test_plain_python_gives_the_same_result(mission, name):
 
 def test_every_mission_uses_the_same_compiled_solver(mission):
     """Other types in the solver input, such as an int for a float, would cost half a minute of compiling."""
-    for name in SOLVED + ["direct_2_onoff"]:
+    for name in ALL + ["direct_2_onoff", "lt_direct_onoff"]:
         m = adapter.set_algorithms(mission(name))
         adapter.change_input(m, "thrust.m0", 15000)
         adapter.raw_solver_result(m, random_member(m))

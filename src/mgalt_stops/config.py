@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from mgalt_stops.ephemeris.constants import BODIES
@@ -18,7 +18,8 @@ from mgalt_stops.options import (
     ThrustOptions,
     check_choice,
 )
-from mgalt_stops.solvers.setup import DIRECT, INDIRECT
+from mgalt_stops.presets import COST
+from mgalt_stops.solvers.setup import DIRECT, FORWARD_ONLY, INDIRECT, LT_DIRECT, LT_INDIRECT, SEGMENTED
 
 log = logging.getLogger(__name__)
 
@@ -36,8 +37,8 @@ class Mission:
     de: DEOptions | None = None
     pso: PSOOptions | None = None
     mbh: MBHOptions | None = None
-    solver: str = INDIRECT  # or DIRECT
-    cost: CostOptions = field(default_factory=CostOptions)
+    solver: str = INDIRECT  # or DIRECT; LT_INDIRECT or LT_DIRECT for a single leg
+    cost: CostOptions | None = None  # default: ``presets.COST`` for the solver
     ephemeris: str = "JPL_Horizons"
     constraint_pruning: bool = False  # limits thrust angles; for the direct solver
     cluster_pruning: bool = True  # limits dates to clusters found by DE; for longer runs
@@ -46,6 +47,8 @@ class Mission:
     workers: int = -1  # threads of a parallel run, -1 for one per core
 
     def __post_init__(self):
+        if self.cost is None:
+            self.cost = replace(COST["LT" if self.solver in FORWARD_ONLY else "MGALT"])
         self.validate()
 
     @property
@@ -73,7 +76,9 @@ class Mission:
             )
         if any(days <= less for days, (less, _) in zip(self.times_of_flight, self.time_margins, strict=True)):
             raise ValueError("every time of flight must be longer than its lower margin")
-        check_choice("solver", self.solver, (INDIRECT, DIRECT), ("LT_IN_FSM_2D", "LT_DIR_FSM_2D"))
+        check_choice("solver", self.solver, (INDIRECT, DIRECT, LT_INDIRECT, LT_DIRECT))
+        if self.solver in FORWARD_ONLY and self.legs != 1:
+            raise ValueError(f"{self.solver} cannot fly by planets: use two bodies, or {INDIRECT} or {DIRECT}")
         check_choice("ephemeris", self.ephemeris, ("JPL_Horizons",), ("jplEphem",))
         for name in ("constraint_pruning", "cluster_pruning", "best_leg_tracking", "parallel"):
             if not isinstance(getattr(self, name), bool):
@@ -84,8 +89,10 @@ class Mission:
         for name in self.islands.algorithms:
             if getattr(self, name.lower()) is None:
                 raise ValueError(f"there is a {name} island, but the mission has no options for {name}")
-        if self.solver == INDIRECT and self.thrust.method == "variable":
-            raise ValueError("the indirect solver does not support variable thrust")
+        if self.solver not in FORWARD_ONLY:
+            self.thrust.validate_for_flybys()
+        if self.solver not in SEGMENTED and self.thrust.method == "variable":
+            raise ValueError("the indirect solvers do not support variable thrust")
         if "MBH" in self.islands.algorithms:
             self._check_mbh_percentages()
         self._check_dates()

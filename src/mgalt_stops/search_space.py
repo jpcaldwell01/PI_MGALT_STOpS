@@ -7,8 +7,8 @@ import numpy as np
 from mgalt_stops.config import Mission
 from mgalt_stops.ephemeris.dates import to_jd
 from mgalt_stops.ephemeris.tables import Ephemeris
-from mgalt_stops.solvers.layout import GeneLayout, gene_layout
-from mgalt_stops.solvers.setup import DIRECT
+from mgalt_stops.solvers.layout import GeneLayout
+from mgalt_stops.solvers.setup import DIRECT, LT_INDIRECT, SEGMENTED
 
 PRUNED_ANGLES = (-45, 75)  # thrust angle from the local horizontal [deg]
 
@@ -30,11 +30,12 @@ class SearchSpace:
 
 def search_space(mission: Mission, ephemeris: Ephemeris) -> SearchSpace:
     """Limits from the launch window, the times of flight and the solver's steering variables."""
-    direct = mission.solver == DIRECT
-    if direct and mission.thrust.segments % 2:
-        raise ValueError("the direct solver needs an even number of segments")
+    direct = mission.solver in SEGMENTED
+    if mission.solver == DIRECT and mission.thrust.segments % 2:
+        raise ValueError(f"the solver {DIRECT} needs an even number of segments")
 
-    layout = gene_layout(direct, mission.legs, mission.thrust.segments)
+    costates = 3 if mission.solver == LT_INDIRECT else 6
+    layout = GeneLayout(mission.legs, 2 * mission.thrust.segments if direct else costates)
     low, high = np.zeros(layout.size), np.zeros(layout.size)
     switches = np.zeros(layout.size, dtype=bool)
     on_or_off = direct and mission.thrust.method == "constant"

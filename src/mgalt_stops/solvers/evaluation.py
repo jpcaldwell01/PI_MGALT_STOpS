@@ -6,14 +6,30 @@ import numpy as np
 
 from mgalt_stops.ephemeris.state import body_state
 from mgalt_stops.numerics.threads import map_threads
-from mgalt_stops.solvers.direct import sample_direct, solve_direct
-from mgalt_stops.solvers.indirect import sample_indirect, solve_indirect
+from mgalt_stops.solvers.direct import sample_direct, solve_direct, solve_lt_direct
+from mgalt_stops.solvers.indirect import sample_free, sample_indirect, solve_indirect, solve_lt_indirect
 from mgalt_stops.solvers.result import Arc, Evaluation, Leg, SegmentedArc
-from mgalt_stops.solvers.setup import DIRECT, TU, SolverSetup
+from mgalt_stops.solvers.setup import (
+    DIRECT,
+    FORWARD_ONLY,
+    INDIRECT,
+    LT_DIRECT,
+    LT_INDIRECT,
+    SEGMENTED,
+    TU,
+    SolverSetup,
+)
 from mgalt_stops.solvers.shooting import BACKWARD_END, BACKWARD_START, FAILURE_COST, FORWARD_END, FORWARD_START
 
 SAMPLES = 400  # points for plots: per arc of the indirect solver, per segment of the direct one
 BATCH = 5  # members that a thread takes at once
+
+SOLVERS = {
+    INDIRECT: solve_indirect,
+    DIRECT: solve_direct,
+    LT_INDIRECT: solve_lt_indirect,
+    LT_DIRECT: solve_lt_direct,
+}
 
 
 def solve(solver: str, setup: SolverSetup, members: np.ndarray, workers: int = 1) -> list[Evaluation]:
@@ -26,7 +42,7 @@ def solve(solver: str, setup: SolverSetup, members: np.ndarray, workers: int = 1
     states = np.empty((count, setup.legs, 4, 5))
     leg_costs = np.empty((count, setup.legs))
     solved = np.empty(count, dtype=bool)
-    solve_members = solve_direct if solver == DIRECT else solve_indirect
+    solve_members = SOLVERS[solver]
     size = max(count, 1) if workers == 1 else BATCH
 
     def solve_batch(first):
@@ -65,40 +81,50 @@ def with_trajectory(solver: str, setup: SolverSetup, evaluation: Evaluation) -> 
     """The evaluation with its trajectory. It repeats the integration, and keeps points for plots."""
     if evaluation.dates is None:
         return evaluation
-    trace = _trace_direct if solver == DIRECT else _trace_indirect
     legs = []
     for leg, (departure, arrival) in enumerate(evaluation.dates):
-        half_time = evaluation.member[setup.genes.time_of_flight[leg]] * 86400 / TU / 2
+        flight_time = evaluation.member[setup.genes.time_of_flight[leg]] * 86400 / TU
+        forward_start, backward_start = evaluation.forward_start[leg], evaluation.backward_start[leg]
+        if solver in FORWARD_ONLY:
+            forward, backward = _trace(solver, setup, evaluation.member, leg, forward_start, 0, flight_time), None
+        else:
+            match = flight_time / 2
+            forward = _trace(solver, setup, evaluation.member, leg, forward_start, 0, match)
+            backward = _trace(solver, setup, evaluation.member, leg, backward_start, match, 0)
         legs.append(
             Leg(
                 departure,
                 arrival,
                 np.concatenate(body_state(setup.ephemeris, departure, leg)),
                 np.concatenate(body_state(setup.ephemeris, arrival, leg + 1)),
-                trace(setup, evaluation.member, leg, True, evaluation.forward_start[leg], half_time),
-                trace(setup, evaluation.member, leg, False, evaluation.backward_start[leg], half_time),
+                forward,
+                backward,
             )
         )
     return replace(evaluation, legs=tuple(legs))
 
 
-def _trace_indirect(setup, member, leg, is_forward, start, half_time):
-    states = np.empty((SAMPLES, 8))
-    duration = half_time if is_forward else -half_time
-    sample_indirect(setup, member, leg, is_forward, start, duration, states)
-    return Arc(np.linspace(0 if is_forward else half_time, half_time if is_forward else 0, SAMPLES), states)
+def _trace(solver, setup, member, leg, start, first, last):
+    """The arc that starts with the state ``start`` at the time ``first`` and ends at ``last``.
 
+    It is a forward arc if ``first`` is 0. The times of a backward arc count down to 0 at the match point.
+    """
+    is_forward = first == 0
+    if solver not in SEGMENTED:
+        states = np.empty((SAMPLES, 8))
+        sample_arc = sample_free if solver == LT_INDIRECT else sample_indirect
+        sample_arc(setup, member, leg, is_forward, start, last - first, states)
+        return Arc(np.linspace(first, last, SAMPLES), states)
 
-def _trace_direct(setup, member, leg, is_forward, start, half_time):
-    half = setup.segments // 2
-    states = np.empty((half, SAMPLES, 5))
-    duration = half_time if is_forward else -half_time
-    sample_direct(setup, member, leg, is_forward, start, duration, states)
+    first_gene = setup.genes.steering[leg]
+    genes = member[first_gene : first_gene + 2 * setup.segments].reshape(-1, 2)
+    if solver not in FORWARD_ONLY:
+        half = setup.segments // 2
+        genes = genes[:half] if is_forward else genes[half:][::-1]
+    states = np.empty((len(genes), SAMPLES, 5))
+    sample_direct(setup, member, leg, is_forward, start, last - first, states)
 
-    first = setup.genes.steering[leg]
-    genes = member[first : first + 2 * setup.segments].reshape(-1, 2)
-    genes = genes[:half] if is_forward else genes[half:][::-1]
-    edges = np.linspace(0 if is_forward else half_time, half_time if is_forward else 0, half + 1)
+    edges = np.linspace(first, last, len(genes) + 1)
     segment_times = np.column_stack((edges[:-1], edges[1:]))
     times = np.linspace(edges[:-1], edges[1:], SAMPLES, axis=1).ravel()
     return SegmentedArc(times, states.reshape(-1, 5), segment_times, states[:, 0], genes[:, 0], genes[:, 1])

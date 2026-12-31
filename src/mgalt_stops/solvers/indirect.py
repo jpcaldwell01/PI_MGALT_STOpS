@@ -1,13 +1,14 @@
-"""Indirect solver: three costates per arc steer a constant thrust."""
+"""Indirect solvers: three costates per arc steer a constant thrust."""
 
 import numpy as np
 
 from mgalt_stops.numerics.compiled import compiled
-from mgalt_stops.numerics.integrator import integrate, sample
+from mgalt_stops.numerics.integrator import integrate, no_exit, sample
 from mgalt_stops.solvers.costate_limits import find_limit
-from mgalt_stops.solvers.eom import costate_side, indirect_rates
+from mgalt_stops.solvers.eom import costate_side, free_costate_rates, indirect_rates
+from mgalt_stops.solvers.forward import shoot_forward
 from mgalt_stops.solvers.setup import MU, TU, force
-from mgalt_stops.solvers.shooting import shoot_all
+from mgalt_stops.solvers.shooting import evaluate_rows, shoot
 
 TOLERANCE = 1e-11  # of the integration, relative and absolute
 FIRST_STEP = 0.1  # [TU]
@@ -49,6 +50,28 @@ def sample_indirect(setup, member, leg, is_forward, start, duration, samples):
 
 
 @compiled
+def _advance_free(constants, state, duration, step):
+    """Integrate with costates of any size."""
+    solved, _, step = integrate(free_costate_rates, no_exit, constants, state, duration, step, TOLERANCE)
+    return solved, step
+
+
+@compiled
+def fly_free(setup, member, start, duration):
+    """See ``forward``."""
+    state, constants = _start(setup, member, 0, True, start)
+    solved, _ = _advance_free(constants, state, duration, FIRST_STEP)
+    return solved, state[3:]
+
+
+@compiled
+def sample_free(setup, member, leg, is_forward, start, duration, samples):
+    """The same arc for plots, see ``sample_indirect``."""
+    state, constants = _start(setup, member, leg, is_forward, start)
+    sample(_advance_free, constants, state, duration, FIRST_STEP, samples)
+
+
+@compiled
 def indirect_masses(setup, member, leg, start_mass, match_mass, half_time):
     """The engine never stops, so both halves of a leg burn the same.
 
@@ -59,6 +82,22 @@ def indirect_masses(setup, member, leg, start_mass, match_mass, half_time):
 
 
 @compiled
+def _shoot(setup, member, states, leg_costs):
+    return shoot(fly_indirect, indirect_masses, setup, member, states, leg_costs)
+
+
+@compiled
 def solve_indirect(setup, members, states, leg_costs, solved):
-    """See ``shooting.shoot_all``."""
-    shoot_all(fly_indirect, indirect_masses, setup, members, states, leg_costs, solved)
+    """See ``shooting.evaluate_rows``."""
+    evaluate_rows(_shoot, setup, members, states, leg_costs, solved)
+
+
+@compiled
+def _shoot_forward(setup, member, states, leg_costs):
+    return shoot_forward(fly_free, setup, member, states, leg_costs)
+
+
+@compiled
+def solve_lt_indirect(setup, members, states, leg_costs, solved):
+    """A single leg from start to end. See ``shooting.evaluate_rows``."""
+    evaluate_rows(_shoot_forward, setup, members, states, leg_costs, solved)

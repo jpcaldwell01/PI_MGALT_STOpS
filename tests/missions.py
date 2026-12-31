@@ -1,6 +1,6 @@
 """Missions used by the tests, in plain types. Dates and times follow the shipped presets."""
 
-from adapter import DIRECT, INDIRECT, make_spec
+from adapter import DIRECT, INDIRECT, LT_DIRECT, LT_INDIRECT, make_spec
 
 _EARTH_MARS = (("Earth", "Mars"), "2021-10-01", "2022-12-01", [752], [(100, 100)])  # custom
 _DEMO = (("Earth", "Mars", "Jupiter"), "2020-11-01", "2022-12-01", [752, 1448], [(100, 100), (300, 300)])  # demo_short
@@ -22,4 +22,8 @@ SPECS = {
     "direct_5": make_spec(*_EVMVEJ, DIRECT, "Yam-GALLOP"),
     # On/off thrust. The original solver accepted it, but its MGALT_varLimits could not build limits for it.
     "direct_2_onoff": make_spec(*_T2_DIRECT, DIRECT, "Yam-STOUR"),
+    # Forward shooting
+    "lt_indirect": make_spec(*_EARTH_MARS, LT_INDIRECT, "Yam-STOUR"),
+    "lt_direct": make_spec(*_EARTH_MARS, LT_DIRECT, "Yam-GALLOP", Nseg=7),
+    "lt_direct_onoff": make_spec(*_EARTH_MARS[:3], [400], [(100, 100)], LT_DIRECT, "Rauwolf"),
 }

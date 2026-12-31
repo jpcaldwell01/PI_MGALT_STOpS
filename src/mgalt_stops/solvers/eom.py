@@ -37,10 +37,25 @@ def indirect_rates(state, constants, derivative):
     of each costate, which must not change within an integration step.
     """
     mu, thrust, mass_flow, (side1, side2, side3) = constants
-    l1, l2, l3 = _limited(state[0], side1), _limited(state[1], side2), _limited(state[2], side3)
-    radius, v_rad, v_tan, mass = state[3], state[5], state[6], state[7]
-    if radius <= SMALLEST_RADIUS:
-        radius = SMALLEST_RADIUS
+    costates = _limited(state[0], side1), _limited(state[1], side2), _limited(state[2], side3)
+    radius = SMALLEST_RADIUS if state[3] <= SMALLEST_RADIUS else state[3]
+    _steered_rates(costates, radius, state, mu, thrust, mass_flow, 3.14159, derivative)
+
+
+@compiled
+def free_costate_rates(state, constants, derivative):
+    """Like ``indirect_rates``, with costates of any size. ``constants`` are the first three of those.
+
+    From LT_IN_FSM_2D_EOM.m, after Conway, Spacecraft Trajectory Optimization (2010).
+    """
+    mu, thrust, mass_flow = constants
+    _steered_rates((state[0], state[1], state[2]), state[3], state, mu, thrust, mass_flow, math.pi, derivative)
+
+
+@compiled
+def _steered_rates(costates, radius, state, mu, thrust, mass_flow, pi, derivative):
+    l1, l2, l3 = costates
+    v_rad, v_tan, mass = state[5], state[6], state[7]
     norm = math.sqrt(l1**2 + l2**2)
     cos_phi, sin_phi = -l2 / norm, -l1 / norm
 
@@ -48,7 +63,7 @@ def indirect_rates(state, constants, derivative):
     derivative[1] = (-2 * v_tan * l1 + v_rad * l2) / radius
     derivative[2] = (v_tan**2 * l1 - v_rad * v_tan * l2) / radius**2 - 2 * mu * l1 / radius**3
     derivative[3] = v_rad
-    derivative[4] = v_tan / radius * 180 / 3.14159
+    derivative[4] = v_tan / radius * 180 / pi
     derivative[5] = v_tan**2 / radius - mu / radius**2 + thrust * sin_phi / mass
     derivative[6] = -v_rad * v_tan / radius + thrust * cos_phi / mass
     derivative[7] = -mass_flow

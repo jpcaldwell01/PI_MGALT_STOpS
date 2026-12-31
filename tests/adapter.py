@@ -27,6 +27,7 @@ from mgalt_stops.ephemeris.constants import AU, BODIES, SUN_MU, SUN_RADIUS, TU_D
 from mgalt_stops.ephemeris.dates import from_jd, to_jd  # noqa: F401  (from_jd is used by tests)
 from mgalt_stops.ephemeris.state import body_state as project_body_state
 from mgalt_stops.ephemeris.tables import load_ephemeris
+from mgalt_stops.ephemeris.two_body import propagate
 from mgalt_stops.islands import best_legs, de, ga, mbh, pso
 from mgalt_stops.islands.island import IslandRun
 from mgalt_stops.islands.population import random_members
@@ -36,16 +37,26 @@ from mgalt_stops.islands.sharing import BestSolutions, empty_offers, offer_best,
 from mgalt_stops.missions import MISSIONS, get_mission
 from mgalt_stops.optimizer import ALGORITHMS, RunResult, optimize
 from mgalt_stops.options import CostOptions, DEOptions, GAOptions, IslandOptions, MBHOptions, PSOOptions, ThrustOptions
-from mgalt_stops.presets import DE, GA, ISLANDS, MBH, PSO, THRUST
+from mgalt_stops.plotting.orbits import plot_thrust_angle, plot_trajectory
+from mgalt_stops.presets import COST, DE, GA, ISLANDS, MBH, PSO, THRUST
 from mgalt_stops.report import format_report
 from mgalt_stops.search_space import search_space
 from mgalt_stops.solvers import conditions, flyby
 from mgalt_stops.solvers.cost import match_cost as project_match_cost
-from mgalt_stops.solvers.direct import solve_direct
-from mgalt_stops.solvers.eom import costate_side, direct_rates, indirect_rates
-from mgalt_stops.solvers.indirect import solve_indirect
+from mgalt_stops.solvers.direct import fly_half
+from mgalt_stops.solvers.eom import costate_side, direct_rates, free_costate_rates, indirect_rates
+from mgalt_stops.solvers.evaluation import SOLVERS
 from mgalt_stops.solvers.result import Evaluation
-from mgalt_stops.solvers.setup import DIRECT, INDIRECT, MU, TU, force  # noqa: F401  (DIRECT is used by tests)
+from mgalt_stops.solvers.setup import (  # noqa: F401  (some are only used by tests)
+    DIRECT,
+    INDIRECT,
+    LT_DIRECT,
+    LT_INDIRECT,
+    MU,
+    SEGMENTED,
+    TU,
+    force,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -198,9 +209,9 @@ class Mission:
     @property
     def stride(self):
         """Number of genes from one departure date to the next."""
-        if self.config.solver == INDIRECT:
-            return 11
-        return 2 * self.config.thrust.segments + 5
+        if self.config.solver in SEGMENTED:
+            return 2 * self.config.thrust.segments + 5
+        return 8 if self.config.solver == LT_INDIRECT else 11
 
     def departure_index(self, leg):
         return leg * self.stride
@@ -223,7 +234,7 @@ def thrust_options(name, tof, margin):
 
 
 def cost_options(solver):
-    options = CostOptions()
+    options = COST[solver.split("_")[0]]
     return {**_to_spec(options, _COST), "dV": 1}, _to_spec(options, _WEIGHTING)  # dV was never used
 
 
@@ -315,6 +326,26 @@ def build_mission(spec):
         problem_module.Problem(
             config, problem_module.solver_setup(config, ephemeris, space.layout), space, best_legs.BestLegs(config.legs)
         ),
+    )
+
+
+def octave_mission(inputs):
+    """Mission with the inputs of a trajectory in reference/octave/results.json."""
+    options, member = inputs["OPT"], inputs["member"]
+    engine = options["thrust"]
+    window = from_jd(member[0]).date().isoformat()
+    return build_mission(
+        {
+            "bodies": inputs["BOD"]["bodies"],
+            "window1": window,
+            "window2": window,
+            "tof": [engine["tt_end"]],
+            "margin": [[200, 200]],
+            "solver": options["solver"],
+            "thrust": {**engine, "orbit_check": "off"},
+            "cost": options["cost"],
+            "weighting": options["weighting"],
+        }
     )
 
 
@@ -434,12 +465,40 @@ class Trajectory:
     member: np.ndarray = None  # member after the solver limited its controls
 
 
-def raw_solver_result(mission, member):
-    """What the solver returns, untouched: cost, trajectory and leg costs."""
+def _evaluate_changed(mission, member):
+    """Evaluation that takes note of inputs changed after the mission was built."""
     problem = mission.problem
     setup = problem_module.solver_setup(mission.config, problem.setup.ephemeris, problem.space.layout)
-    result = problem_module.evaluate_with_trajectory(replace(problem, mission=mission.config, setup=setup), member)
+    return problem_module.evaluate_with_trajectory(replace(problem, mission=mission.config, setup=setup), member)
+
+
+def raw_solver_result(mission, member):
+    """What the solver returns, untouched: cost, trajectory and leg costs."""
+    result = _evaluate_changed(mission, member)
     return result.cost, result.legs, result.leg_costs
+
+
+def trajectory_points(mission, member):
+    """States along the forward arc of the first leg, after three costates if the solver has them."""
+    return _evaluate_changed(mission, np.array(member, dtype=float)).legs[0].forward.states
+
+
+def fly_back(mission, member, end):
+    """State at the match point of a direct solver, flown backward from any state at the arrival."""
+    setup = mission.problem.setup
+    half_time = member[-1] * 86400 / TU / 2
+    return fly_half(setup, np.array(member, dtype=float), 0, False, np.array(end), -half_time)[1]
+
+
+def plotted_flight(mission, member):
+    """Points of the spacecraft in the plot of the trajectory [DU], and times in that of the thrust angle [TU]."""
+    result = RunResult(mission.problem, _evaluate_changed(mission, np.array(member, dtype=float)), [], 0.0)
+    label = f"Transfer {mission.config.bodies[0]} to {mission.config.bodies[1]}"
+    trajectory, angles = (
+        next(line for line in plot(result).axes[0].lines if line.get_label() == label).get_xydata()
+        for plot in (plot_trajectory, plot_thrust_angle)
+    )
+    return trajectory, angles[:, 0]
 
 
 def evaluate(mission, member):
@@ -471,11 +530,11 @@ def arcs(mission, member):
     result = problem_module.evaluate_with_trajectory(mission.problem, np.array(member, dtype=float))
     out = []
     for i, leg in enumerate(result.legs):
-        for arc, match in ((leg.forward, result.forward_end[i]), (leg.backward, result.backward_end[i])):
-            if mission.config.solver == INDIRECT:
-                controls = [()]
-            else:
+        for arc, match in zip(leg.arcs, (result.forward_end[i], result.backward_end[i]), strict=False):
+            if mission.config.solver in SEGMENTED:
                 controls = list(zip(arc.thrust, arc.angle, strict=True))
+            else:
+                controls = [()]
             for piece, control in enumerate(controls):
                 size = len(arc.states) // len(controls)
                 samples = slice(piece * size, (piece + 1) * size)
@@ -500,7 +559,7 @@ def evaluate_population(mission, members, workers):
 
 def solver_versions(mission):
     """Number of argument types that the solver of a mission has been compiled for."""
-    return len((solve_indirect if mission.config.solver == INDIRECT else solve_direct).signatures)
+    return len(SOLVERS[mission.config.solver].signatures)
 
 
 # For a separate process: one newton in the units of the solvers, from a small compiled function
@@ -546,6 +605,9 @@ def state_derivative(mission, state, thrust=None, angle=None):
     flow = options.mass_flow * TU
     state = np.array(state, dtype=float)
     derivative = np.empty(len(state))
+    if mission.config.solver == LT_INDIRECT:
+        free_costate_rates(state, (MU, force(options.thrust), flow), derivative)
+        return derivative
     if mission.config.solver == INDIRECT:
         sides = tuple(costate_side(costate) for costate in state[:3])
         indirect_rates(state, (MU, force(options.thrust), flow, sides), derivative)
@@ -597,6 +659,22 @@ def body_state(mission, jd, body):
 def initial_conditions(mission, jd, body):
     r, v, polar = conditions.planet_conditions(mission.problem.setup, np.float64(jd), body)
     return {"r": r, "v": v, "polar": np.array(polar)}
+
+
+def orbit_state(position, velocity, angle):
+    """Polar state where the two-body orbit through a state [km, km/s] reaches an angle [deg]."""
+    return np.array(conditions.orbit_state(np.array(position), np.array(velocity), float(angle)))
+
+
+def polar_state(position, velocity):
+    """Radius [DU], angle [deg], radial and tangential velocity [DU/TU]."""
+    return np.array(conditions.polar_state(np.array(position), np.array(velocity)))
+
+
+def two_body_motion(position, velocity, seconds):
+    """State after a time of two-body motion around the Sun."""
+    end = propagate(np.concatenate((position, velocity)), float(seconds))
+    return end[:3], end[3:]
 
 
 def flyby_arrival_conditions(mission, jd, body, tof_days, mass, control):

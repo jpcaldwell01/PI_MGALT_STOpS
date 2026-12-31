@@ -49,7 +49,7 @@ def _draw_planet(axes, name, state, color):
 
 
 def _draw_leg(axes, leg, color, label):
-    for arc in (leg.forward, leg.backward):
+    for arc in leg.arcs:
         x, y = _cartesian(arc.states[:, -5:])
         axes.plot(x, y, color=color, linewidth=2, label=label if arc is leg.forward else None)
         axes.plot(x[-1], y[-1], **TERMINAL)
@@ -80,14 +80,12 @@ def plot_thrust_angle(result):
     departure = 0
     for i, leg in enumerate(legs):
         label = f"Transfer {mission.bodies[i]} to {mission.bodies[i + 1]}"
-        # The backward arc runs from the arrival (time 2 * half) to the match point
-        half = leg.forward.times[-1]
-        for arc, start in ((leg.forward, departure), (leg.backward, departure + half)):
+        for arc in leg.arcs:
             times, angles = _thrust_angles(arc)
-            axes.plot(start + times, angles, color=colors[i + 1], linewidth=2, label=label)
+            axes.plot(departure + times, angles, color=colors[i + 1], linewidth=2, label=label)
             label = None  # once in the legend is enough
-            axes.plot(start + times[-1], angles[-1], **TERMINAL)
-        departure += 2 * half
+            axes.plot(departure + times[-1], angles[-1], **TERMINAL)
+            departure += max(times)  # the backward arc runs from the arrival, its latest time, to the match point
     axes.plot([], [], label="Terminal Points", **TERMINAL)
     lowest = -45 if isinstance(legs[0].forward, SegmentedArc) else 0
     axes.set(
