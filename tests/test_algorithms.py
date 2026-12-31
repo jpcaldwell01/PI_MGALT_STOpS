@@ -108,13 +108,9 @@ def test_evaluation_counts_follow_the_settings(chain, parallel):
 
 
 @in_both_modes
-@pytest.mark.parametrize("name", ["GA", "PSO", "MBH"])
+@each_island
 def test_leg_costs_sum_to_the_member_cost(chain, name, parallel):
-    """The per-leg costs an island reports belong to the costs it reports.
-
-    Not for DE, which reports costs of survivors but leg costs of trial members.
-    See test_remembered_legs_have_their_reported_cost.
-    """
+    """The per-leg costs an island reports belong to the costs it reports."""
     result = chain(parallel)[0, name]
     assert result.all_leg_costs.shape[1] == 2
     np.testing.assert_allclose(result.all_leg_costs.sum(axis=1), result.all_costs, rtol=1e-9)
@@ -310,22 +306,7 @@ def test_islands_run_before_any_leg_is_remembered(mission, name):
 # ---- Best-leg memory ------------------------------------------------------------------ #
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        "GA",
-        "PSO",
-        "MBH",
-        pytest.param(
-            "DE",
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="MGALT_DE.py:199-201 pairs the survivors with the leg costs "
-                "of the trial members, which are in another order",
-            ),
-        ),
-    ],
-)
+@each_island
 def test_remembered_legs_have_their_reported_cost(mission, name):
     m = adapter.set_algorithms(mission("indirect_2"), migrations=0, MBH={"feas_tol": 1.0})
     adapter.set_leg_substitution(m, 0.0)

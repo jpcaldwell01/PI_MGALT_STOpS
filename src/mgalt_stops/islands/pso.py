@@ -32,7 +32,7 @@ def run_pso(run: IslandRun) -> IslandResult:
     problem, options = run.problem, run.problem.mission.pso
     swarm = Swarm(problem, run.rng)
     swarm.positions = run.add_shared(swarm.positions)
-    best = BestSolutions(*swarm.positions.shape)
+    best = BestSolutions(*swarm.positions.shape, problem.setup.legs)
     for step in range(options.steps):
         costs, leg_costs = run.evaluate(swarm.positions)
         swarm.costs = costs
@@ -42,7 +42,7 @@ def run_pso(run: IslandRun) -> IslandResult:
             swarm.own_best[bee] = swarm.positions[bee]
             swarm.own_best_costs[bee] = int(costs[bee])  # known issue: loses the decimals
         run.report_generation(step + 1, options.steps, costs)
-        best.update(costs, swarm.positions)
+        best.update(costs, swarm.positions, leg_costs)
         move(problem, run.rng, swarm)
     return run.finish(best)
 

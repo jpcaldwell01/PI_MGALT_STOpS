@@ -16,24 +16,27 @@ PRUNING_MIGRATION = 1  # the round after which the limits are pruned
 def run_de(run: IslandRun) -> IslandResult:
     problem, options = run.problem, run.problem.mission.de
     members = run.add_shared(random_members(problem, run.rng, options.population))
-    best = BestSolutions(*members.shape)
+    best = BestSolutions(*members.shape, problem.setup.legs)
     costs, leg_costs = run.evaluate(members)
     problem.best_legs.remember(members, leg_costs)
     dates = []
     for generation in range(options.generations):
         run.report_generation(generation + 1, options.generations, costs)
-        best.update(costs, members)
+        best.update(costs, members, leg_costs)
         dates.append(members[:, problem.space.layout.dates])
 
         trials = trial_members(problem, run.rng, best.members, best.costs)
-        trial_costs, leg_costs = run.evaluate(trials)
-        members, costs = survivors(
-            options, run.rng, np.vstack((best.members, trials)), np.concatenate((best.costs, trial_costs))
+        trial_costs, trial_leg_costs = run.evaluate(trials)
+        members, costs, leg_costs = survivors(
+            options,
+            run.rng,
+            np.vstack((best.members, trials)),
+            np.concatenate((best.costs, trial_costs)),
+            np.vstack((best.leg_costs, trial_leg_costs)),
         )
-        # Known issue: these are the leg costs of the trial members, not of the survivors.
         problem.best_legs.remember(members, leg_costs)
         run.record(costs, leg_costs)
-    best.update(costs, members)
+    best.update(costs, members, leg_costs)
     if problem.mission.cluster_pruning and run.migration == PRUNING_MIGRATION:
         prune_to_clusters(problem, np.vstack(dates))
     return run.finish(best)
@@ -83,8 +86,8 @@ def _other_member(rng, count, taken):
     return choice
 
 
-def survivors(options, rng, members, costs):
-    """The half that loses the fewest fights against random opponents."""
+def survivors(options, rng, members, costs, leg_costs):
+    """The half that loses the fewest fights against random opponents: members, costs and leg costs."""
     losses = np.zeros(len(members))
     for i in range(len(members)):
         opponents = [j for j in range(len(members)) if j != i]
@@ -92,4 +95,4 @@ def survivors(options, rng, members, costs):
             opponent = opponents.pop(random_int(rng, 0, len(opponents) - 1))
             losses[i] += costs[opponent] <= costs[i]
     order = np.argsort(losses)[: len(members) // 2]
-    return members[order], costs[order]
+    return members[order], costs[order], leg_costs[order]

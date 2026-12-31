@@ -656,9 +656,9 @@ def mbh_basin(mission, member, loop=1):
 
 
 def update_best(costs, members, best_costs, best_members):
-    best = BestSolutions(len(best_costs), np.shape(best_members)[1])
+    best = BestSolutions(*np.shape(best_members), legs=1)
     best.costs, best.members = np.array(best_costs, dtype=float), np.array(best_members, dtype=float)
-    best.update(np.array(costs, dtype=float), np.array(members, dtype=float))
+    best.update(np.array(costs, dtype=float), np.array(members, dtype=float), np.zeros((len(costs), 1)))
     return best.costs, best.members
 
 

@@ -36,10 +36,11 @@ def run_mbh(run: IslandRun) -> IslandResult:
         local_costs, local, local_leg_costs, _ = _search(run, local, "local", options.local_tries, 2)
         run.record(local_costs, local_leg_costs)
         costs, members = np.concatenate((costs, local_costs)), np.vstack((members, local))
+        leg_costs = np.vstack((leg_costs, local_leg_costs))
 
     run.best_costs, run.mean_costs = [min(costs)], [np.mean(costs)]
-    best = BestSolutions(*members.shape)
-    best.update(costs, members)
+    best = BestSolutions(*members.shape, problem.setup.legs)
+    best.update(costs, members, leg_costs)
     return run.finish(best)
 
 

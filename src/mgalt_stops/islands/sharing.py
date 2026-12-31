@@ -20,32 +20,24 @@ def empty_offers(options):
 
 
 class BestSolutions:
-    """The best distinct costs an island has seen, with their members, in no order."""
+    """The best distinct costs an island has seen, with their members and leg costs, in no order."""
 
-    def __init__(self, size, genes):
+    def __init__(self, size, genes, legs):
         self.costs = np.full(size, NO_COST)
         self.members = np.zeros((size, genes))
+        self.leg_costs = np.zeros((size, legs))
 
-    def update(self, costs, members):
+    def update(self, costs, members, leg_costs):
         """Let better members replace the worst ones. Costs that are already there are skipped."""
-        for _ in range(len(costs)):
-            while len(costs) and np.any(min(costs) == self.costs):
-                costs, members = _drop(costs, members, np.argmin(costs))
-            if not len(costs):
-                break
-            if np.any(min(costs) < self.costs):
-                worst, best = np.argmax(self.costs), np.argmin(costs)
-                self.costs[worst], self.members[worst] = min(costs), members[best]
-                costs, members = _drop(costs, members, best)
+        for i in np.argsort(costs):
+            worst = np.argmax(self.costs)
+            if costs[i] < self.costs[worst] and costs[i] not in self.costs:
+                self.costs[worst], self.members[worst], self.leg_costs[worst] = costs[i], members[i], leg_costs[i]
 
     def ranked(self):
         """Costs and members, best first."""
         order = np.argsort(self.costs)
         return self.costs[order], self.members[order]
-
-
-def _drop(costs, members, index):
-    return np.delete(costs, index), np.delete(members, index, 0)
 
 
 def offer_best(options, island, costs, members) -> Offer:

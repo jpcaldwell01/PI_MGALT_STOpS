@@ -15,13 +15,13 @@ DIGITS = 1000  # variables are mated as binary numbers with 3 decimals
 def run_ga(run: IslandRun) -> IslandResult:
     problem, options = run.problem, run.problem.mission.ga
     members = run.add_shared(random_members(problem, run.rng, options.population))
-    best = BestSolutions(*members.shape)
+    best = BestSolutions(*members.shape, problem.setup.legs)
     for generation in range(options.generations):
         costs, leg_costs = run.evaluate(members)
         run.record(costs, leg_costs)
         problem.best_legs.remember(members, leg_costs)
         run.report_generation(generation + 1, options.generations, costs)
-        best.update(costs, members)
+        best.update(costs, members, leg_costs)
         members = next_generation(problem, run.rng, members, costs)
     return run.finish(best)
 
