@@ -78,10 +78,9 @@ def _search(run, members, name, tries, loop):
     costs, leg_costs = costs_of(results)
     kept = np.sort(np.argsort(costs)[:KEEP])
     costs, leg_costs, members = costs[kept], leg_costs[kept], members[kept]
-    tolerance = options.feasibility_percent[run.migration]
-    if problem.mission.solver not in FORWARD_ONLY:
-        tolerance = options.feasibility_tolerance * tolerance
-    feasible = np.array([_is_feasible(problem, results[i], tolerance) for i in kept])
+    results = [results[i] for i in kept]
+    tolerance = search_tolerance(run, results)
+    feasible = np.array([_is_feasible(problem, result, tolerance) for result in results])
 
     starts = np.flatnonzero(feasible)
     spread = options.perturbation_percent[run.migration] / loop
@@ -97,6 +96,13 @@ def _search(run, members, name, tries, loop):
         run.evaluations += evaluations
         run.report(f"{name} basins", step + 1, len(starts), costs[starts[: step + 1]])
     return costs, members, leg_costs, feasible
+
+
+def search_tolerance(run, results):
+    """How closely arcs have to meet in this migration, see ``feasible_legs``. The same for all ``results``."""
+    options = run.problem.mission.mbh
+    percent = options.feasibility_percent[run.migration]
+    return percent if run.problem.mission.solver in FORWARD_ONLY else options.feasibility_tolerance * percent
 
 
 def explore_basin(problem, rng, cost, member, leg_costs, tries, tolerance, spread):
