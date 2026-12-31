@@ -33,9 +33,10 @@ from mgalt_stops.islands.population import random_members
 from mgalt_stops.islands.pruning import prune_to_clusters
 from mgalt_stops.islands.sharing import BestSolutions, empty_offers, offer_best, receive_best
 from mgalt_stops.missions import MISSIONS, get_mission
-from mgalt_stops.optimizer import ALGORITHMS, optimize
+from mgalt_stops.optimizer import ALGORITHMS, RunResult, optimize
 from mgalt_stops.options import CostOptions, DEOptions, GAOptions, IslandOptions, MBHOptions, PSOOptions, ThrustOptions
 from mgalt_stops.presets import DE, GA, ISLANDS, MBH, PSO, THRUST
+from mgalt_stops.report import format_report
 from mgalt_stops.search_space import search_space
 from mgalt_stops.solvers import conditions, flyby
 from mgalt_stops.solvers.cost import match_costs
@@ -770,6 +771,12 @@ def preset_names():
 def preset_mission(program, name):
     """Inputs of a shipped mission, before the ephemeris is loaded."""
     return Mission({}, get_mission(name))
+
+
+def report_of(mission, member):
+    """The report as if ``member`` was the best one of a run."""
+    best = problem_module.evaluate(mission.problem, np.array(member, dtype=float))
+    return format_report(RunResult(mission.problem, best, [], 0.0))
 
 
 def run_program(program, mission, monkeypatch):

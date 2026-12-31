@@ -71,11 +71,9 @@ def _trajectory(result):
         return [*lines, "The best member could not be integrated."]
     lines.append(f"Departure from {mission.bodies[0]}: {_date(legs[0].departure)}")
     for number, (leg, body) in enumerate(zip(legs, mission.bodies[1:], strict=True), 1):
-        # Known issue: a mission with one leg shows its departure date here.
-        arrival = leg.departure if len(legs) == 1 else leg.arrival
         end_mass = leg.backward.start[4]
         lines += [
-            f"{'Arrival at' if number == len(legs) else 'Flyby of'} {body}: {_date(arrival)}",
+            f"{'Arrival at' if number == len(legs) else 'Flyby of'} {body}: {_date(leg.arrival)}",
             f"  Time of Flight:    {leg.arrival - leg.departure:.2f} days",
             f"  Mass at Start:     {leg.forward.start[4]:.2f} kg",
             f"  Mass at End:       {end_mass:.2f} kg",

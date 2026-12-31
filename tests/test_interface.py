@@ -97,3 +97,14 @@ def test_unknown_methods_are_rejected(mission):
     adapter.change_input(m, "GA.mate_method", "magic")
     with pytest.raises(ValueError, match="magic"):
         adapter.check_inputs(m)
+
+
+@pytest.mark.parametrize("name", ["indirect_1", "indirect_2", "direct_1"])
+def test_report_shows_departure_and_arrival_dates(mission, name):
+    m = mission(name)
+    x = (m.low + m.high) / 2
+    report = adapter.report_of(m, x)
+    departure = x[m.departure_index(m.legs - 1)]
+    assert f"Departure from Earth: {adapter.from_jd(x[0]):%d/%m/%Y}" in report
+    arrival = adapter.from_jd(departure + x[m.tof_index(m.legs - 1)])
+    assert f"Arrival at {m.spec['bodies'][-1]}: {arrival:%d/%m/%Y}" in report
