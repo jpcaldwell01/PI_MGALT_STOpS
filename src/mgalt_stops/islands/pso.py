@@ -18,7 +18,6 @@ class Swarm:
         numbers = rng.random((count, genes, 2))
         self.positions = low + (high - low) * numbers[:, :, 0]
         self.velocities = -fastest + (fastest - -fastest) * numbers[:, :, 1]
-        self.costs = np.zeros(count)
         self.own_best, self.own_best_costs = np.zeros((count, genes)), np.full(count, np.inf)
         self.known_best, self.known_best_costs = np.zeros((count, genes)), np.full(count, np.inf)
         for position in self.positions:
@@ -26,9 +25,8 @@ class Swarm:
             chain_departures(problem.space.layout, position)
 
     def remember(self, costs):
-        """Store the costs of the positions, and let each bee remember its best one."""
+        """Let each bee remember its best position."""
         better = costs < self.own_best_costs
-        self.costs = costs
         self.own_best[better], self.own_best_costs[better] = self.positions[better], costs[better]
 
 
@@ -49,16 +47,16 @@ def run_pso(run: IslandRun) -> IslandResult:
 
 
 def move(problem, rng, swarm):
-    """Pull every bee towards its own best position and the best its informants know."""
+    """Pull every bee towards its own best position and the best one of its informants."""
     options, (low, high) = problem.mission.pso, problem.space.limits
     fastest = options.max_velocity * (high - low)
     pull = options.others_confidence
     for bee in range(len(swarm.positions)):
         informants = _informants(rng, bee, len(swarm.positions), options.informants)
-        informant = informants[np.argmin(swarm.costs[informants])]
-        if swarm.costs[informant] < swarm.known_best_costs[bee]:
-            swarm.known_best[bee] = swarm.positions[informant]
-            swarm.known_best_costs[bee] = swarm.costs[informant]
+        informant = informants[np.argmin(swarm.own_best_costs[informants])]
+        if swarm.own_best_costs[informant] < swarm.known_best_costs[bee]:
+            swarm.known_best[bee] = swarm.own_best[informant]
+            swarm.known_best_costs[bee] = swarm.own_best_costs[informant]
 
         position = swarm.positions[bee]
         velocity = (

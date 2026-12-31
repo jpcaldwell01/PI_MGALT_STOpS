@@ -184,7 +184,7 @@ class PSOOptions:
 
     population: int
     steps: int
-    informants: int  # bees that share their position with each bee
+    informants: int  # bees that share their best position with each bee
     max_velocity: float = 0.7  # share of the range of each variable
     own_confidence: float = 0.9  # share of its velocity a bee keeps, 0 to 1
     others_confidence: float = 0.7  # pull towards the best known positions, 0 to 1

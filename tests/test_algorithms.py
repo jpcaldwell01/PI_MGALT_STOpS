@@ -467,6 +467,26 @@ def test_random_crossover_cuts_anywhere(mission):
     assert abs(cuts - expected).max() < 5 * np.sqrt(expected)
 
 
+def test_pso_informants_share_the_best_they_have_found(mission):
+    """Also when they have moved on to a worse place, and before they move themselves."""
+    m = adapter.set_algorithms(mission("indirect_1"), PSO={"Npop": 5, "K": 4})  # everyone informs everyone
+    costs = [[5, 3, 4, 9, 7], [6, 8, 9, 2, 9], [7, 9, 9, 9, 9]]
+    for steps, expected in ((1, [3, 4, 3, 3, 3]), (2, [2, 2, 2, 3, 2]), (3, [2, 2, 2, 3, 2])):
+        positions, known, known_costs = adapter.pso_shared(m, costs[:steps])
+        np.testing.assert_array_equal(known_costs, expected)
+        for position, cost in zip(known, known_costs, strict=True):
+            step, bee = np.argwhere(np.array(costs[:steps]) == cost)[0]
+            np.testing.assert_array_equal(position, positions[step, bee])
+
+
+def test_pso_informants_tell_later_what_they_found_first(mission):
+    """With one informant at a time, a bee often meets another one only after that has left its best place."""
+    m = adapter.set_algorithms(mission("indirect_1"), PSO={"Npop": 6, "K": 1})
+    costs = [[1, 11, 12, 13, 14, 15]] + [[20 + i] * 6 for i in range(40)]
+    _, _, known_costs = adapter.pso_shared(m, costs)
+    np.testing.assert_array_equal(known_costs[1:], 1)
+
+
 @pytest.mark.parametrize("bees, wanted", [(8, 3), (8, 1), (4, 3), (3, 5)])
 def test_pso_informants_are_different_and_equally_likely(mission, bees, wanted):
     m = adapter.set_algorithms(mission("indirect_1"), PSO={"Npop": bees, "K": wanted})

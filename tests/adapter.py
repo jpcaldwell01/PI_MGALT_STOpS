@@ -943,6 +943,20 @@ def pso_own_best_costs(mission, costs_by_step):
     return swarm.own_best_costs
 
 
+def pso_shared(mission, costs_by_step):
+    """What the bees know after moving once for each step with the given costs.
+
+    Returns the positions of every step, before the move, the positions the bees learned from their
+    informants, and the costs that belong to them.
+    """
+    swarm, positions = pso.Swarm(mission.problem, new_rng()), []
+    for costs in costs_by_step:
+        positions.append(swarm.positions.copy())
+        swarm.remember(np.array(costs, dtype=float))
+        pso.move(mission.problem, new_rng(), swarm)
+    return np.array(positions), swarm.known_best, swarm.known_best_costs
+
+
 def de_base_vectors(count):
     """For each member, the index of the member its base vector starts from."""
     return de._base_indices(new_rng(), count)
