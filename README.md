@@ -9,7 +9,7 @@ Each island runs either a direct or indirect optimization method to solve for th
 
 ## Installing and running
 
-Needs Python 3.11 or newer.
+Needs Python 3.11 to 3.15.
 
     pip install .
     mgalt-stops list

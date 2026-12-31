@@ -27,7 +27,7 @@ lint = ["ruff==0.17.8"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-mgalt_stops = ["ephemeris/data/*.mat"]
+mgalt_stops = ["ephemeris/data/*.npz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
