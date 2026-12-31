@@ -9,10 +9,10 @@ import numpy as np
 from joblib import Parallel, delayed
 
 from mgalt_stops.islands.best_legs import substitute_legs
-from mgalt_stops.islands.dates import repair_dates
 from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.population import random_members
 from mgalt_stops.islands.random import random_float
+from mgalt_stops.islands.repair import repair_dates, repair_member
 from mgalt_stops.islands.sharing import BestSolutions
 from mgalt_stops.problem import costs_of, evaluate, evaluate_all
 
@@ -50,7 +50,7 @@ def starting_members(problem, rng):
     if problem.mission.best_leg_tracking:
         for member in members:
             substitute_legs(problem.best_legs, rng, member, problem.space.layout)
-            member[:] = repair_dates(problem, np.clip(member, *problem.space.limits))
+            member[:] = repair_member(problem, member)
     return members
 
 
@@ -116,12 +116,16 @@ def explore_basin(problem, rng, cost, member, leg_costs, tries, tolerance, sprea
 
 def perturb(problem, rng, member, percent):
     """Change every variable by up to ``percent`` of its value, and departure dates by up to
-    ``percent`` of their window."""
+    ``percent`` of their window. Flip switches with a probability of ``percent``."""
     space, layout = problem.space, problem.space.layout
     change = member * percent
     for gene in (layout.departure(leg) for leg in range(layout.legs)):
         change[gene] = (space.high[gene] - space.low[gene]) * percent
     changed = random_float(rng, member - change, member + change, len(member))
+    switches = np.flatnonzero(space.switches)
+    flipped = switches[rng.random(len(switches)) < percent]
+    changed[switches] = member[switches]
+    changed[flipped] = 1 - member[flipped]
     return repair_dates(problem, np.clip(changed, space.low, space.high))
 
 

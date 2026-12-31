@@ -3,11 +3,11 @@
 import numpy as np
 
 from mgalt_stops.islands.best_legs import substitute_legs
-from mgalt_stops.islands.dates import repair_dates
 from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.population import random_members
 from mgalt_stops.islands.pruning import prune_to_clusters
 from mgalt_stops.islands.random import random_float, random_int
+from mgalt_stops.islands.repair import repair_member
 from mgalt_stops.islands.sharing import BestSolutions
 
 PRUNING_MIGRATION = 1  # the round after which the limits are pruned
@@ -67,8 +67,7 @@ def _base_indices(rng, count):
 
 
 def _trial(problem, rng, members, target, base, base_vector):
-    options, (low, high) = problem.mission.de, problem.space.limits
-    genes = len(low)
+    options, genes = problem.mission.de, members.shape[1]
     first = _other_member(rng, len(members), (target, base))
     second = _other_member(rng, len(members), (target, base, first))
     scale = random_float(rng, *options.scale, genes)
@@ -76,7 +75,7 @@ def _trial(problem, rng, members, target, base, base_vector):
     trial = np.where(rng.random(genes) <= options.crossover_probability, mutant, members[target])
     if problem.mission.best_leg_tracking:
         substitute_legs(problem.best_legs, rng, trial, problem.space.layout)
-    return repair_dates(problem, np.clip(trial, low, high))
+    return repair_member(problem, trial)
 
 
 def _other_member(rng, count, taken):

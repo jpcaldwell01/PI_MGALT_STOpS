@@ -20,6 +20,6 @@ SPECS = {
     "direct_1": make_spec(*_EARTH_MARS, DIRECT, "Yam-GALLOP"),
     "direct_2": make_spec(*_T2_DIRECT, DIRECT, "Yam-GALLOP", pruning="y"),
     "direct_5": make_spec(*_EVMVEJ, DIRECT, "Yam-GALLOP"),
-    # The direct solver also accepts on/off thrust, although MGALT_varLimits cannot build limits for it.
+    # On/off thrust. The original solver accepted it, but its MGALT_varLimits could not build limits for it.
     "direct_2_onoff": make_spec(*_T2_DIRECT, DIRECT, "Yam-STOUR"),
 }

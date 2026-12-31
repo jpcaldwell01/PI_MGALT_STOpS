@@ -3,8 +3,8 @@
 import numpy as np
 
 from mgalt_stops.islands.best_legs import substitute_legs
-from mgalt_stops.islands.dates import chain_departures, repair_dates
 from mgalt_stops.islands.island import IslandResult, IslandRun
+from mgalt_stops.islands.repair import chain_departures, repair_member, round_switches
 from mgalt_stops.islands.sharing import BestSolutions
 
 
@@ -22,6 +22,7 @@ class Swarm:
         self.own_best, self.own_best_costs = np.zeros((count, genes)), np.full(count, np.inf)
         self.known_best, self.known_best_costs = np.zeros((count, genes)), np.full(count, np.inf)
         for position in self.positions:
+            round_switches(problem.space, position)
             chain_departures(problem.space.layout, position)
 
     def remember(self, costs):
@@ -72,7 +73,7 @@ def move(problem, rng, swarm):
         velocity = np.clip(velocity, -fastest, fastest)
         outside = (position < low) | (position > high)
         swarm.velocities[bee] = np.where(outside, -velocity, velocity)
-        swarm.positions[bee] = repair_dates(problem, np.clip(position, low, high))
+        swarm.positions[bee] = repair_member(problem, position)
 
 
 def _informants(rng, bee, count, wanted):

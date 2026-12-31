@@ -1,4 +1,17 @@
-"""Repair of the dates of a member after its variables have been changed."""
+"""Repair of a member after its variables have been changed."""
+
+import numpy as np
+
+
+def repair_member(problem, member):
+    """A copy inside the limits, with switches of 0 or 1 and matching dates."""
+    member = np.clip(member, *problem.space.limits)
+    round_switches(problem.space, member)
+    return repair_dates(problem, member)
+
+
+def round_switches(space, member):
+    member[space.switches] = np.round(member[space.switches])
 
 
 def repair_dates(problem, member):

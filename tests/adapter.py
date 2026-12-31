@@ -27,10 +27,10 @@ from mgalt_stops.ephemeris.dates import from_jd, to_jd  # noqa: F401  (from_jd i
 from mgalt_stops.ephemeris.state import body_state as project_body_state
 from mgalt_stops.ephemeris.tables import load_ephemeris
 from mgalt_stops.islands import best_legs, de, ga, mbh, pso
-from mgalt_stops.islands.dates import repair_dates
 from mgalt_stops.islands.island import IslandRun
 from mgalt_stops.islands.population import random_members
 from mgalt_stops.islands.pruning import prune_to_clusters
+from mgalt_stops.islands.repair import repair_dates
 from mgalt_stops.islands.sharing import BestSolutions, empty_offers, offer_best, receive_best
 from mgalt_stops.missions import MISSIONS, get_mission
 from mgalt_stops.optimizer import ALGORITHMS, RunResult, optimize
@@ -305,10 +305,7 @@ def build_mission(spec):
         parallel=False,
     )
     ephemeris = load_ephemeris(config.bodies, *config.date_span)
-    try:
-        space = search_space(config, ephemeris)
-    except NotImplementedError:  # on/off thrust: the solver works, but there are no limits for the variables
-        space = None
+    space = search_space(config, ephemeris)
     return Mission(
         spec,
         config,
@@ -359,6 +356,11 @@ def change_input(mission, name, value=None):
         setattr(mission.config.thrust, _THRUST[last], value)
     else:
         setattr(getattr(mission.config, group.lower()), _ALGORITHMS[group][1][last], value)
+
+
+def switches(mission):
+    """Indices of the variables that are 0 or 1."""
+    return np.flatnonzero(mission.problem.space.switches)
 
 
 def ephemeris_dates(mission):
@@ -499,7 +501,7 @@ def count_evaluations(mission):
 
 
 def variable_limits(mission):
-    return {"low": mission.low, "high": mission.high, "bin": np.zeros(len(mission.low))}  # no variable is binary
+    return {"low": mission.low, "high": mission.high, "bin": mission.problem.space.switches}
 
 
 def constants_for(bodies):

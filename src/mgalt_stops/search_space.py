@@ -20,6 +20,7 @@ class SearchSpace:
     high: np.ndarray
     pruned_low: np.ndarray  # smaller limits, after cluster pruning
     pruned_high: np.ndarray
+    switches: np.ndarray  # (genes,) True for variables that are 0 or 1
 
     @property
     def limits(self) -> tuple[np.ndarray, np.ndarray]:
@@ -30,15 +31,13 @@ class SearchSpace:
 def search_space(mission: Mission, ephemeris: Ephemeris) -> SearchSpace:
     """Limits from the launch window, the times of flight and the solver's steering variables."""
     direct = mission.solver == DIRECT
-    if direct and mission.thrust.method != "variable":
-        raise NotImplementedError(
-            "the direct solver with thrust method 'constant' (on or off) is not ported to Python yet; use 'variable'"
-        )
     if direct and mission.thrust.segments % 2:
         raise ValueError("the direct solver needs an even number of segments")
 
     layout = gene_layout(direct, mission.legs, mission.thrust.segments)
     low, high = np.zeros(layout.size), np.zeros(layout.size)
+    switches = np.zeros(layout.size, dtype=bool)
+    on_or_off = direct and mission.thrust.method == "constant"
     earliest, latest = to_jd(mission.window_start), to_jd(mission.window_end)
     shortest = [days - margin[0] for days, margin in zip(mission.times_of_flight, mission.time_margins, strict=True)]
     longest = [days + margin[1] for days, margin in zip(mission.times_of_flight, mission.time_margins, strict=True)]
@@ -48,14 +47,17 @@ def search_space(mission: Mission, ephemeris: Ephemeris) -> SearchSpace:
         low[departure], high[departure] = earliest + sum(shortest[:leg]), latest + sum(longest[:leg])
         low[flight], high[flight] = shortest[leg], longest[leg]
         if direct:
-            low[steering][0::2], high[steering][0::2] = mission.thrust.thrust
+            low[steering][0::2], high[steering][0::2] = (0, 1) if on_or_off else mission.thrust.thrust
+            switches[steering][0::2] = on_or_off
             low[steering][1::2], high[steering][1::2] = _angles(mission, ephemeris, leg)
         else:
             low[steering], high[steering] = -1, 1
         if leg < mission.legs - 1:
             low[layout.periapsis(leg)], high[layout.periapsis(leg)] = 0, 1
             low[layout.controls(leg)], high[layout.controls(leg)] = -1, 1
-    return SearchSpace(layout, low, high, low.copy(), high.copy())
+    if on_or_off:
+        low[layout.steering_genes(0).start] = 1  # the engine is always on when the spacecraft leaves
+    return SearchSpace(layout, low, high, low.copy(), high.copy(), switches)
 
 
 def _angles(mission, ephemeris, leg):

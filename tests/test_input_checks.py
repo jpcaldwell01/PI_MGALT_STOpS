@@ -74,8 +74,18 @@ def test_indirect_solver_rejects_variable_thrust(valid):
         adapter.check_inputs(valid)
 
 
-def test_direct_solver_accepts_variable_thrust(mission):
-    adapter.check_inputs(adapter.set_algorithms(mission("direct_2"), migrations=1))
+@pytest.mark.parametrize("name", ["direct_2", "direct_2_onoff"])
+def test_direct_solver_accepts_variable_and_on_off_thrust(mission, name):
+    adapter.check_inputs(adapter.set_algorithms(mission(name), migrations=1))
+
+
+@pytest.mark.parametrize("method, thrust", [("variable", 2.26), ("constant", (0, 2.26))])
+def test_thrust_must_fit_the_method(mission, method, thrust):
+    m = adapter.set_algorithms(mission("direct_2"), migrations=1)
+    adapter.change_input(m, "thrust.thrust_method", method)
+    adapter.change_input(m, "thrust.thrust", thrust)
+    with pytest.raises(ValueError, match="variable thrust"):
+        adapter.check_inputs(m)
 
 
 @pytest.mark.parametrize(

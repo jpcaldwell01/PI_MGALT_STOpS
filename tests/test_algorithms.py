@@ -51,6 +51,7 @@ def assert_valid(m, result):
         for leg in range(1, m.legs):
             arrival = member[m.departure_index(leg - 1)] + member[m.tof_index(leg - 1)]
             assert member[m.departure_index(leg)] == pytest.approx(arrival, abs=1e-6)
+        assert set(member[adapter.switches(m)]) <= {0, 1}
         assert adapter.evaluate(m, member).cost == pytest.approx(cost, rel=1e-9)
 
 
@@ -130,7 +131,7 @@ def test_best_solutions_are_offered_to_the_other_islands(chain, name, parallel):
 
 @pytest.mark.parametrize(
     "name, solver_mission",
-    [(island, m) for m in ("indirect_1", "direct_1", "direct_2") for island in ISLANDS],
+    [(island, m) for m in ("indirect_1", "direct_1", "direct_2", "direct_2_onoff") for island in ISLANDS],
 )
 def test_islands_on_other_missions(mission, name, solver_mission):
     m = adapter.set_algorithms(mission(solver_mission), migrations=0, MBH={"feas_tol": 1.0, "N1_Outer": 4})
@@ -166,7 +167,11 @@ def dates_are_consistent(m, members):
 
 @pytest.mark.parametrize(
     "name, solver_mission",
-    [(a, s) for s in ("indirect_1", "indirect_2", "indirect_5", "direct_1", "direct_2", "direct_5") for a in ISLANDS],
+    [
+        (a, s)
+        for s in ("indirect_1", "indirect_2", "indirect_5", "direct_1", "direct_2", "direct_5", "direct_2_onoff")
+        for a in ISLANDS
+    ],
 )
 def test_starting_population(mission, name, solver_mission):
     m = adapter.set_algorithms(
@@ -176,6 +181,7 @@ def test_starting_population(mission, name, solver_mission):
     assert population.shape == (40, len(m.low))
     assert (population >= m.low - 1e-6).all() and (population <= m.high + 1e-6).all()
     assert dates_are_consistent(m, population)
+    assert np.isin(population[:, adapter.switches(m)], [0, 1]).all()
     spread = (population.max(axis=0) - population.min(axis=0)) / np.where(m.high > m.low, m.high - m.low, 1)
     assert spread[m.high > m.low].min() > 0.4  # the whole range is used
 
@@ -456,3 +462,52 @@ def test_crossover_does_not_shift_the_variables(mission):
         genes, _ = adapter.ga_crossover(m, genes, genes)
     assert abs(genes - start).max() < 0.0021
     assert abs(np.mean(genes - start)) < 1e-4
+
+
+# ---- On/off thrust ---------------------------------------------------------------------- #
+
+
+def test_on_off_thrust_has_a_switch_for_each_segment(mission):
+    m = mission("direct_2_onoff")
+    segments = m.spec["thrust"]["Nseg"]
+    first = [m.departure_index(leg) + 1 for leg in range(m.legs)]
+    expected = [start + 2 * segment for start in first for segment in range(segments)]
+    np.testing.assert_array_equal(adapter.switches(m), expected)
+    assert (m.high[expected] == 1).all()
+    np.testing.assert_array_equal(m.low[expected], [1] + [0] * (len(expected) - 1))  # on at the departure
+    assert len(adapter.switches(mission("direct_2"))) == len(adapter.switches(mission("indirect_2"))) == 0
+
+
+def test_mbh_flips_switches_both_ways(mission):
+    """With the probability that is the size of the other changes."""
+    m = mission("direct_2_onoff")
+    free = adapter.switches(m)[1:]  # the first one is always on
+    x = (m.low + m.high) / 2
+    x[adapter.switches(m)] = 1
+    x[free[::2]] = 0
+    changed = np.zeros(len(free))
+    for _ in range(400):
+        y = adapter.mbh_perturb(m, x, 0.1)
+        assert y[adapter.switches(m)[0]] == 1
+        assert np.isin(y[free], [0, 1]).all()
+        changed += y[free] != x[free]
+    assert changed[::2].mean() / 400 == pytest.approx(0.1, abs=0.015)
+    assert changed[1::2].mean() / 400 == pytest.approx(0.1, abs=0.015)
+
+
+@pytest.mark.parametrize("name", ["GA", "DE", "PSO"])
+def test_new_members_have_whole_switches(mission, name):
+    m = adapter.set_algorithms(mission("direct_2_onoff"), leg_tracking=False, PSO={"Npop": 20}, GA={"Npop": 20})
+    members = adapter.generate_population(m, "GA")
+    if name == "GA":
+        new = [
+            child for a, b in zip(members[::2], members[1::2], strict=True) for child in adapter.ga_children(m, a, b)
+        ]
+    elif name == "DE":
+        new = adapter.de_trials(m, members)
+    else:
+        new = adapter.pso_moved(m)
+    values = np.array(new)[:, adapter.switches(m)]
+    assert np.isin(values, [0, 1]).all()
+    assert (values[:, 0] == 1).all()
+    assert 0.2 < values[:, 1:].mean() < 0.8

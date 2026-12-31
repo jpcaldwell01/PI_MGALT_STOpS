@@ -2,7 +2,6 @@
 
 from mgalt_stops.ephemeris.dates import from_jd
 from mgalt_stops.optimizer import RunResult
-from mgalt_stops.solvers.setup import DIRECT
 
 LOW_MASS = 1  # [kg], a trajectory that burns almost everything has not converged
 
@@ -94,7 +93,7 @@ def _trajectory(result):
 
 def _inputs(mission):
     thrust = mission.thrust
-    newton = "{:.4f} to {:.4f}".format(*thrust.thrust) if mission.solver == DIRECT else f"{thrust.thrust:.4f}"
+    newton = "{:.4f} to {:.4f}".format(*thrust.thrust) if thrust.method == "variable" else f"{thrust.thrust:.4f}"
     lines = [*_title("Inputs"), f"Launch Window: {mission.window_start:%d/%m/%Y} to {mission.window_end:%d/%m/%Y}"]
     for leg, (days, (less, more)) in enumerate(zip(mission.times_of_flight, mission.time_margins, strict=True)):
         lines.append(

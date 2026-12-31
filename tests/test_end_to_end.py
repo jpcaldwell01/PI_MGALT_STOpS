@@ -11,6 +11,7 @@ import pytest
         ("main", "indirect_2", False),
         pytest.param("demo", "indirect_2", True, marks=pytest.mark.slow),
         pytest.param("main", "direct_2", False, marks=pytest.mark.slow),
+        ("main", "direct_2_onoff", False),
     ],
 )
 def test_complete_run(mission, monkeypatch, capsys, program, name, parallel):

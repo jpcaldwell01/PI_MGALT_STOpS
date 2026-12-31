@@ -25,7 +25,7 @@ class ThrustOptions:
     thrust: float | tuple[float, float]  # all engines [N]; lowest and highest if the method is 'variable'
     mass_flow: float  # [kg/s]
     isp: float  # specific impulse [s], only reported
-    method: str = "constant"  # 'constant', or 'variable' for the direct solver
+    method: str = "constant"  # with the direct solver: on or off in each segment, or 'variable'
     mass_flow_method: str = "constant"
     segments: int = 30  # per leg, direct solver only
     engines: int = 1  # how many share the thrust
@@ -43,6 +43,8 @@ class ThrustOptions:
         check_choice("thrust method", self.method, ("constant", "variable"), ("equation",))
         check_choice("mass flow method", self.mass_flow_method, ("constant",), ("equation",))
         check_choice("duty cycle method", self.duty_cycle_method, ("calculated", "constant"))
+        if (self.method == "variable") != isinstance(self.thrust, Sequence):
+            raise ValueError("thrust must be a lowest and highest value for variable thrust, and one number otherwise")
         if not self.duty_cycle:
             raise ValueError("the duty cycle of the engines must be given")
         if not self.engines:

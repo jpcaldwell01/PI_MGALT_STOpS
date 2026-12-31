@@ -3,10 +3,10 @@
 import numpy as np
 
 from mgalt_stops.islands.best_legs import substitute_legs
-from mgalt_stops.islands.dates import repair_dates
 from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.population import random_members
 from mgalt_stops.islands.random import random_int
+from mgalt_stops.islands.repair import repair_member
 from mgalt_stops.islands.sharing import BestSolutions
 
 DIGITS = 1000  # variables are mated as binary numbers with 3 decimals
@@ -68,7 +68,7 @@ def mate(problem, rng, parent1, parent2):
     if problem.mission.best_leg_tracking:
         for child in children:
             substitute_legs(problem.best_legs, rng, child, problem.space.layout)
-    return [repair_dates(problem, np.clip(child, low, high)) for child in children]
+    return [repair_member(problem, child) for child in children]
 
 
 def crossover(options, rng, parent1, parent2):
