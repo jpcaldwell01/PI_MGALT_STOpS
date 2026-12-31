@@ -23,12 +23,8 @@ class Ephemeris(NamedTuple):
 
 
 def load_ephemeris(bodies: Sequence[str], start: float, end: float) -> Ephemeris:
-    """Samples of all bodies for the calendar years from ``start`` to ``end`` (Julian dates).
-
-    Known issue: a span that ends in the year after ``start`` only loads the first year.
-    """
-    first, last = from_jd(start).year, from_jd(end).year
-    years = range(first, last + 1) if last - first > 1 else [first]
+    """Samples of all bodies for the calendar years from ``start`` to ``end`` (Julian dates)."""
+    years = range(from_jd(start).year, from_jd(end).year + 1)
     tables = [[_load(body, year) for body in bodies] for year in years]
     return Ephemeris(
         np.concatenate([of_year[0]["JD"].ravel() for of_year in tables]),

@@ -17,11 +17,9 @@ def test_fixed_dates_are_consistent_and_leave_other_genes_alone(mission, name):
     np.testing.assert_array_equal(y[others], x[others])
 
 
-@pytest.mark.xfail(
-    strict=True, reason="MGALT_fixToF.py:88 sets the time of flight to the (negative) overshoot instead of adding it"
-)
-def test_single_transfer_past_the_ephemeris_is_shortened(mission):
-    m = mission("indirect_1")
+@pytest.mark.parametrize("name", ["indirect_1", "direct_1"])
+def test_single_transfer_past_the_ephemeris_is_shortened(mission, name):
+    m = mission(name)
     last = adapter.ephemeris_dates(m)[1]
     x = (m.low + m.high) / 2
     x[0] = last - 700
@@ -29,23 +27,26 @@ def test_single_transfer_past_the_ephemeris_is_shortened(mission):
     assert y[0] + y[m.tof_index(0)] == pytest.approx(last, abs=1e-6)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="MGALT_fixToF.py:121 subtracts the upper margin, so every time of flight becomes total - margin"
-)
 def test_direct_single_transfer_keeps_a_time_of_flight_inside_its_limits(mission):
     m = mission("direct_1")
     x = (m.low + m.high) / 2
-    x[m.tof_index(0)] = m.high[m.tof_index(0)] - 1
-    np.testing.assert_array_equal(adapter.fix_dates(m, x), x)
+    for days in (m.low[m.tof_index(0)], m.high[m.tof_index(0)] - 1, m.high[m.tof_index(0)]):
+        x[m.tof_index(0)] = days
+        np.testing.assert_array_equal(adapter.fix_dates(m, x), x)
 
 
-@pytest.mark.xfail(
-    strict=True, reason="planetBodies.py:76-84 loads only the first year when a mission ends in the next one"
-)
 def test_ephemeris_covers_a_mission_over_one_new_year():
     span = [2459200.0, 2459400.0]  # Dec 2020 to Jul 2021
     _, _, jd = adapter.planet_table(["Earth", "Mars"], span)
     assert jd[0] <= span[0] and jd[-1] >= span[1]
+
+
+def test_stored_ephemeris_has_no_gaps():
+    """Every body has a sample every 6 hours from 1970 to 2030, also from one yearly file to the next."""
+    for body in ("Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"):
+        _, _, jd = adapter.planet_table([body], [2440588.0, 2462867.0])
+        assert (jd[0], jd[-1]) == (2440587.5, 2462867.25)
+        np.testing.assert_allclose(np.diff(jd), 0.25, rtol=0, atol=1e-6)
 
 
 def test_cluster_pruning_shrinks_the_limits_to_the_dense_region(mission):
