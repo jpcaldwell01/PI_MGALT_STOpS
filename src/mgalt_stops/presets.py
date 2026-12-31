@@ -14,6 +14,9 @@ from mgalt_stops.options import (
 
 # Named after the publications they come from. STOUR and GALLOP are the tools used by Yam.
 _YAM = ThrustOptions(mass=20000, thrust=2.26, mass_flow=3.84e-5, isp=6000, engines=5, launch_dv_tangential=0.2)
+# The source of these values is unknown, and they do not agree with each other. The solar formula of
+# 'Rauwolf-solar' gives 3.3787 N at 1 AU, not 3.787 N: maybe a digit was lost. For 3.3787 N the mass flow
+# thrust / (g0 * isp) is 1.148e-4 kg/s, not 6.787e-5 kg/s, which belongs to 2 N.
 _RAUWOLF = ThrustOptions(mass=4545.5, thrust=3.787, mass_flow=6.787e-5, isp=3000, segments=10, engines=1)
 THRUST = {
     "Custom-1": ThrustOptions(mass=24235, thrust=2.26, mass_flow=20e-6, isp=4500, segments=10, engines=5),
