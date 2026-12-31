@@ -62,6 +62,11 @@ from Solvers.Transfer_Conditions.MGALT_conditionsGravityAssist import MGALT_cond
 from Solvers.Transfer_Conditions.MGALT_convertHelioLVLH import MGALT_convertHelioLVLH
 from Solvers.Cost_Functions.MGALT_FBSM_costFun import MGALT_FBSM_costFun
 
+# Relative and absolute error tolerance of the integration. SciPy's default absolute
+# tolerance (1e-6) is too loose for states of order 1: costs were off by up to 3e-4
+# relative, and differed between machines.
+ODE_TOL = 1e-10
+
 def MGALT_IN_FBSM_2D(member,bod,const,opts,var):
 
     ## Setup
@@ -162,7 +167,7 @@ def MGALT_IN_FBSM_2D(member,bod,const,opts,var):
         #     tspan_fs,Y0_fs,OPT.ode,CONST,OPT,mew_sc)
         
         try:
-            solution_fs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_fs[0],tspan_fs[-1]],Y0_fs,t_eval=tspan_fs,args=(const,opts,mew_sc),rtol=1e-8)
+            solution_fs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_fs[0],tspan_fs[-1]],Y0_fs,t_eval=tspan_fs,args=(const,opts,mew_sc),rtol=ODE_TOL,atol=ODE_TOL)
             Ytot_fs = solution_fs.y.T
             ttot_fs = solution_fs.t.T
         except:
@@ -197,7 +202,7 @@ def MGALT_IN_FBSM_2D(member,bod,const,opts,var):
             # tspan_bs,Y0_bs,OPT.ode,CONST,OPT,mew_sc)
         
         try:
-            solution_bs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_bs[0],tspan_bs[-1]],Y0_bs,t_eval=tspan_bs,args=(const,opts,mew_sc),rtol=1e-8)
+            solution_bs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_bs[0],tspan_bs[-1]],Y0_bs,t_eval=tspan_bs,args=(const,opts,mew_sc),rtol=ODE_TOL,atol=ODE_TOL)
             Ytot_bs = solution_bs.y.T
             ttot_bs = solution_bs.t.T
         except:
@@ -290,7 +295,7 @@ def MGALT_IN_FBSM_2D(member,bod,const,opts,var):
         # [ttot_fs,Ytot_fs] = ode45(@MGALT_IN_FBSM_2D_EOM,...
             # tspan_fs,Y0_fs,OPT.ode,CONST,OPT,mew_sc)
         try:
-            solution_fs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_fs[0],tspan_fs[-1]],Y0_fs,t_eval=tspan_fs,args=(const,opts,mew_sc),rtol=1e-8)
+            solution_fs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_fs[0],tspan_fs[-1]],Y0_fs,t_eval=tspan_fs,args=(const,opts,mew_sc),rtol=ODE_TOL,atol=ODE_TOL)
             Ytot_fs = solution_fs.y.T
             ttot_fs = solution_fs.t.T
         except:
@@ -325,7 +330,7 @@ def MGALT_IN_FBSM_2D(member,bod,const,opts,var):
         
         # ODE45 to solve for backwards segment
         try:
-            solution_bs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_bs[0],tspan_bs[-1]],Y0_bs,t_eval=tspan_bs,args=(const,opts,mew_sc),rtol=1e-8)
+            solution_bs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_bs[0],tspan_bs[-1]],Y0_bs,t_eval=tspan_bs,args=(const,opts,mew_sc),rtol=ODE_TOL,atol=ODE_TOL)
             Ytot_bs = solution_bs.y.T
             ttot_bs = solution_bs.t.T
         except:
@@ -387,7 +392,7 @@ def MGALT_IN_FBSM_2D(member,bod,const,opts,var):
 
             # ODE45 to solve for forward segment
             try:
-                solution_fs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_fs[0],tspan_fs[-1]],Y0_fs,t_eval=tspan_fs,args=(const,opts,mew_sc),rtol=1e-8)
+                solution_fs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_fs[0],tspan_fs[-1]],Y0_fs,t_eval=tspan_fs,args=(const,opts,mew_sc),rtol=ODE_TOL,atol=ODE_TOL)
                 Ytot_fs = solution_fs.y.T
                 ttot_fs = solution_fs.t.T
             except:
@@ -422,7 +427,7 @@ def MGALT_IN_FBSM_2D(member,bod,const,opts,var):
             
             # ODE45 to solve for backwards segment
             try:
-                solution_bs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_bs[0],tspan_bs[-1]],Y0_bs,t_eval=tspan_bs,args=(const,opts,mew_sc),rtol=1e-8)
+                solution_bs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_bs[0],tspan_bs[-1]],Y0_bs,t_eval=tspan_bs,args=(const,opts,mew_sc),rtol=ODE_TOL,atol=ODE_TOL)
                 Ytot_bs = solution_bs.y.T
                 ttot_bs = solution_bs.t.T
             except:
@@ -478,7 +483,7 @@ def MGALT_IN_FBSM_2D(member,bod,const,opts,var):
 
         # ODE45 to solve for forward segment
         try:
-            solution_fs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_fs[0],tspan_fs[-1]],Y0_fs,t_eval=tspan_fs,args=(const,opts,mew_sc),rtol=1e-8)
+            solution_fs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_fs[0],tspan_fs[-1]],Y0_fs,t_eval=tspan_fs,args=(const,opts,mew_sc),rtol=ODE_TOL,atol=ODE_TOL)
             Ytot_fs = solution_fs.y.T
             ttot_fs = solution_fs.t.T
         except:
@@ -511,7 +516,7 @@ def MGALT_IN_FBSM_2D(member,bod,const,opts,var):
 
         # ODE45 to solve for backwards segment
         try:
-            solution_bs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_bs[0],tspan_bs[-1]],Y0_bs,t_eval=tspan_bs,args=(const,opts,mew_sc),rtol=1e-8)
+            solution_bs = solve_ivp(MGALT_IN_FBSM_2D_EOM,[tspan_bs[0],tspan_bs[-1]],Y0_bs,t_eval=tspan_bs,args=(const,opts,mew_sc),rtol=ODE_TOL,atol=ODE_TOL)
             Ytot_bs = solution_bs.y.T
             ttot_bs = solution_bs.t.T
         except:
