@@ -135,12 +135,7 @@ def test_best_solutions_are_offered_to_the_other_islands(chain, name, parallel):
 
 @pytest.mark.parametrize(
     "name, solver_mission",
-    [
-        (island, m)
-        for m in ("indirect_1", "direct_1", "direct_2")
-        for island in ISLANDS
-        if (island, m) != ("PSO", "direct_1")
-    ],
+    [(island, m) for m in ("indirect_1", "direct_1", "direct_2") for island in ISLANDS],
 )
 def test_islands_on_other_missions(mission, name, solver_mission):
     m = adapter.set_algorithms(mission(solver_mission), migrations=0, MBH={"feas_tol": 1.0, "N1_Outer": 4})
@@ -158,11 +153,6 @@ def test_islands_with_five_transfers(mission, name):
     assert_valid(m, adapter.run_island(m, name))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="genPopn.py:239-259 leaves the PSO population at the lower limits for one direct "
-    "transfer, so the first time step reports costs of other members",
-)
 def test_pso_reports_the_right_member_for_one_direct_transfer(mission):
     m = adapter.set_algorithms(mission("direct_1"), migrations=0, PSO={"tspan": 1})
     assert_valid(m, adapter.run_island(m, "PSO"))
@@ -181,30 +171,13 @@ def dates_are_consistent(m, members):
 
 @pytest.mark.parametrize(
     "name, solver_mission",
-    [
-        pytest.param(
-            a,
-            s,
-            marks=[
-                pytest.mark.xfail(
-                    strict=True,
-                    reason="genPopn.py:257 writes the flyby date over the leg's own "
-                    "departure date instead of the next one",
-                )
-            ]
-            if (a, s) == ("PSO", "direct_5")
-            else [],
-        )
-        for s in ("indirect_1", "indirect_2", "indirect_5", "direct_2", "direct_5")
-        for a in ISLANDS
-    ],
+    [(a, s) for s in ("indirect_1", "indirect_2", "indirect_5", "direct_1", "direct_2", "direct_5") for a in ISLANDS],
 )
 def test_starting_population(mission, name, solver_mission):
     m = adapter.set_algorithms(
         mission(solver_mission), GA={"Npop": 40}, DE={"Npop": 40}, PSO={"Npop": 40}, MBH={"N1_Outer": 40}
     )
-    population, evaluated = adapter.generate_population(m, name)
-    np.testing.assert_array_equal(population, evaluated)
+    population = adapter.generate_population(m, name)
     assert population.shape == (40, len(m.low))
     assert (population >= m.low - 1e-6).all() and (population <= m.high + 1e-6).all()
     assert dates_are_consistent(m, population)
@@ -212,12 +185,15 @@ def test_starting_population(mission, name, solver_mission):
     assert spread[m.high > m.low].min() > 0.4  # the whole range is used
 
 
-@pytest.mark.xfail(strict=True, reason="genPopn.py:297 assumes 30 segments")
-def test_mbh_starting_population_with_other_segment_counts(mission):
+@pytest.mark.parametrize("segments", [4, 20])
+@pytest.mark.parametrize("name", ISLANDS)
+def test_direct_solver_with_other_segment_counts(mission, name, segments):
     spec = {**mission("direct_5").spec}
-    spec["thrust"] = {**spec["thrust"], "Nseg": 20}
-    m = adapter.set_algorithms(adapter.build_mission(spec), MBH={"N1_Outer": 5})
-    assert dates_are_consistent(m, adapter.generate_population(m, "MBH")[0])
+    spec["thrust"] = {**spec["thrust"], "Nseg": segments}
+    m = adapter.set_algorithms(adapter.build_mission(spec), migrations=0, MBH={"feas_tol": 1.0})
+    assert dates_are_consistent(m, adapter.generate_population(m, name))
+    adapter.set_leg_substitution(m, 0.0)
+    assert_valid(m, adapter.run_island(m, name))
 
 
 # ---- Operators ----------------------------------------------------------------------- #
@@ -227,7 +203,7 @@ def test_mbh_starting_population_with_other_segment_counts(mission):
 def test_ga_children_are_valid_and_mix_their_parents(mission, solver_mission):
     m = adapter.set_algorithms(mission(solver_mission), leg_tracking=False, GA={"Npop": 2, "pm": 0.0})
     for _ in range(20):
-        p1, p2 = adapter.generate_population(m, "GA")[0]
+        p1, p2 = adapter.generate_population(m, "GA")
         children = adapter.ga_children(m, p1, p2)
         for child in children:
             assert (child >= m.low).all() and (child <= m.high + 1e-6).all()
@@ -242,7 +218,7 @@ def test_mbh_perturbation_is_small_and_valid(mission, solver_mission):
     m = adapter.set_algorithms(mission(solver_mission), MBH={"N1_Outer": 1})
     percent = 0.05
     for _ in range(20):
-        x = adapter.generate_population(m, "MBH")[0][0]
+        x = adapter.generate_population(m, "MBH")[0]
         y = adapter.mbh_perturb(m, x, percent)
         assert (y >= m.low - 1e-6).all() and (y <= m.high + 1e-6).all()
         assert dates_are_consistent(m, [y])
@@ -255,7 +231,7 @@ def test_mbh_perturbation_is_small_and_valid(mission, solver_mission):
 @pytest.mark.parametrize("loop", [1, 2])
 def test_mbh_basin_returns_its_best_member(mission, loop):
     m = adapter.set_algorithms(mission("indirect_2"), MBH={"feas_tol": 1.0, "N1_Inner": 12, "N2_Inner": 12})
-    start = adapter.generate_population(m, "MBH")[0][0]
+    start = adapter.generate_population(m, "MBH")[0]
     before = adapter.evaluate(m, start).cost
     with adapter.count_evaluations(m) as calls:
         cost, best, legs, evaluations = adapter.mbh_basin(m, start, loop)

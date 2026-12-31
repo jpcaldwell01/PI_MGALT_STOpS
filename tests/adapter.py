@@ -600,15 +600,12 @@ def remember_best_legs(mission, members, leg_costs):
 
 
 def generate_population(mission, algorithm):
-    """(population, starting points the algorithm evaluates)."""
+    """Starting members, as the island makes them."""
     if algorithm == "PSO":
-        swarm = pso.Swarm(mission.problem, new_rng())
-        return pso.starting_members(mission.problem, swarm), swarm.positions
-    if algorithm == "MBH":
-        members = mbh.starting_members(mission.problem, new_rng())
-    else:
-        members = random_members(mission.problem, new_rng(), getattr(mission.config, algorithm.lower()).population)
-    return members, members
+        return pso.Swarm(mission.problem, new_rng()).positions
+    options = getattr(mission.config, algorithm.lower())
+    count = options.global_members if algorithm == "MBH" else options.population
+    return random_members(mission.problem, new_rng(), count)
 
 
 def ga_children(mission, parent1, parent2):

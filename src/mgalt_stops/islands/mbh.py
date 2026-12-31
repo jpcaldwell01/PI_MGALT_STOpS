@@ -15,7 +15,6 @@ from mgalt_stops.islands.population import random_members
 from mgalt_stops.islands.random import random_float
 from mgalt_stops.islands.sharing import BestSolutions
 from mgalt_stops.problem import costs_of, evaluate, evaluate_all
-from mgalt_stops.solvers.setup import DIRECT
 
 KEEP = 100  # best members of a search that are checked for feasibility
 CHUNK = 100  # members evaluated between two progress reports
@@ -23,7 +22,7 @@ CHUNK = 100  # members evaluated between two progress reports
 
 def run_mbh(run: IslandRun) -> IslandResult:
     problem, options = run.problem, run.problem.mission.mbh
-    members = starting_members(problem, run.rng)
+    members = random_members(problem, run.rng, options.global_members)
     if problem.mission.best_leg_tracking:
         _substitute_legs(problem, run.rng, members)
     members = run.add_shared(members)
@@ -45,14 +44,6 @@ def run_mbh(run: IslandRun) -> IslandResult:
     best = BestSolutions(*members.shape)
     best.update(costs, members)
     return run.finish(best)
-
-
-def starting_members(problem, rng):
-    members = random_members(problem, rng, problem.mission.mbh.global_members)
-    layout = problem.space.layout
-    if problem.mission.solver == DIRECT and layout.legs > 2 and layout.stride != 65:
-        raise NotImplementedError("MBH with the direct solver and more than two legs needs 30 segments")
-    return members
 
 
 def _substitute_legs(problem, rng, members):

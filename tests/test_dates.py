@@ -73,5 +73,5 @@ def test_new_members_respect_pruned_limits(mission):
     m = adapter.set_algorithms(mission("indirect_2"), GA={"Npop": 30}, MBH={"N1_Outer": 30})
     adapter.set_pruned_limits(m, 0, m.low[0] + 100, m.low[0] + 110)
     for name in ("GA", "MBH"):
-        start = adapter.generate_population(m, name)[0][:, 0]
+        start = adapter.generate_population(m, name)[:, 0]
         assert start.min() >= m.low[0] + 100 and start.max() <= m.low[0] + 110
