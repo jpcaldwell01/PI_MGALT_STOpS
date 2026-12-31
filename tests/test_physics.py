@@ -259,3 +259,15 @@ def test_time_term_of_the_cost(mission, name):
     np.testing.assert_allclose(
         adapter.cost_of_flight_time(m, x, 3.5), (missed * 86400 / adapter.TU / 3.5) ** 2, rtol=1e-6
     )
+
+
+@pytest.mark.parametrize(
+    "body", ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"]
+)
+def test_orbital_periods_follow_from_the_planet_table(body):
+    """Kepler's third law, with the semi-major axis from the vis-viva equation."""
+    constants = adapter.constants_for([body])
+    r, v, _ = adapter.planet_table([body], [2459216.0, 2459300.0])
+    axis = np.mean(1 / (2 / np.linalg.norm(r, axis=0) - (v**2).sum(axis=0) / constants["Sun_mu"]))
+    period = 2 * np.pi * np.sqrt(axis**3 / constants["Sun_mu"]) / 86400
+    assert constants[f"{body}_per"] == pytest.approx(period, rel=0.02)

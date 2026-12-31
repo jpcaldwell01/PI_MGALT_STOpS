@@ -69,3 +69,6 @@ states and small leg costs by more than the tests allow, hence their second set.
 `angle_wrapped` is a decision of the author, not a bug found in the code: 359 and 1 degrees are 2 degrees apart. It changes
 `cost` and `leg_costs` only, by up to 75 percent, also for `clean_*` members. One case of `match_cost` in `helpers.json` has
 a second set too, made with patch 4.
+
+`helpers.json` holds the corrected orbital period of Pluto as `pluto_period_fixed`. The original had the radius of the Sun
+there.

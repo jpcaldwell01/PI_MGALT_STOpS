@@ -69,7 +69,8 @@
     "Pluto_rp": 1500.0,
     "Pluto_SOI": 112000.0,
     "Pluto_per": 695800.0
-   }
+   },
+   "pluto_period_fixed": {"Pluto_per": 90560.0}
   }
  ],
  "planet_table": [

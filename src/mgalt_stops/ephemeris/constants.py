@@ -27,6 +27,5 @@ BODIES = {
     "Saturn": Body(58232, 37931187, 70000, 54800000, 10755.70),
     "Uranus": Body(25362, 5793939, 40000, 51800000, 30687.15),
     "Neptune": Body(24622, 6836529, 40000, 3080000, 60190.03),
-    # The period is not Pluto's (about 90560 days). It is only used to draw the orbit.
-    "Pluto": Body(1184, 871, 1500, 112000, 695800),
+    "Pluto": Body(1184, 871, 1500, 112000, 90560),
 }

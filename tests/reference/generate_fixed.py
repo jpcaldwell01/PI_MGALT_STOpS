@@ -3,10 +3,10 @@
 It ran once per patch, in a copy of commit 537bdaf with the tests of commit f52d0c3 and the
 patches in ``patches/`` applied up to and including that of the variant:
 
-    PYTHONPATH=.:tests python generate_fixed.py VARIANT OUTPUT.json
+    PYTHONPATH=.:tests python generate_fixed.py OUTPUT.json
 
-It evaluates every stored member and writes the ones whose numbers differ from the values the
-tests compared with before (see VARIANTS in tests/reference_data.py). See README.md.
+It evaluates every stored member. Those that moved out of the range of the values the tests
+compared with before (see VARIANTS in tests/reference_data.py) were stored. See README.md.
 """
 import json
 import sys

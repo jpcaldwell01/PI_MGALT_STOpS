@@ -28,7 +28,7 @@ def close_dict(actual, expected, **kw):
 
 @cases("constants")
 def test_constants(case):
-    assert adapter.constants_for(case["bodies"]) == case["expected"]
+    assert adapter.constants_for(case["bodies"]) == case["expected"] | case["pluto_period_fixed"]
 
 
 @cases("planet_table", lambda c: "-".join(c["bodies"][:2]))
