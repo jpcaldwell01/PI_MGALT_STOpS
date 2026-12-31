@@ -1,4 +1,5 @@
 """The missions that come with the package. Use them as examples for your own."""
+
 import copy
 from dataclasses import replace
 from datetime import datetime

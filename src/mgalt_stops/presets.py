@@ -1,4 +1,5 @@
 """Tested option sets. Copy one and change it with ``dataclasses.replace``."""
+
 from dataclasses import replace
 
 from mgalt_stops.options import DEOptions, GAOptions, IslandOptions, MBHOptions, PSOOptions, ThrustOptions

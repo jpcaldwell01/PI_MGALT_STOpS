@@ -1,4 +1,5 @@
 """Direct solver: thrust and thrust angle are constant in each segment of a leg."""
+
 import math
 
 import numpy as np
@@ -10,8 +11,8 @@ from mgalt_stops.solvers.result import Evaluation, IntegrationError, SegmentedAr
 from mgalt_stops.solvers.setup import MU, TU, SolverSetup, force
 from mgalt_stops.solvers.shooting import shoot
 
-SAMPLES = 400           # per segment
-TOLERANCE = 1e-8        # relative
+SAMPLES = 400  # per segment
+TOLERANCE = 1e-8  # relative
 
 
 def solve_direct(setup: SolverSetup, member: np.ndarray) -> Evaluation:
@@ -37,7 +38,7 @@ class _Segments:
         times = _segment_times(0, step, self.half)
         self.forward_times.append(times)
         self.backward_times.append(_segment_times(times[-1, -1] * TU, -step, self.half))
-        return self._integrate(times, self.thrust[leg, :self.half], self.angle[leg, :self.half], state)
+        return self._integrate(times, self.thrust[leg, : self.half], self.angle[leg, : self.half], state)
 
     def arrival_mass(self, leg, forward):
         """Mass after the second half of the leg."""
@@ -52,7 +53,9 @@ class _Segments:
         return mass
 
     def backward(self, leg, state):
-        return self._integrate(self.backward_times[leg], self._backward_thrust(leg), self.angle[leg, self.half:][::-1], state)
+        return self._integrate(
+            self.backward_times[leg], self._backward_thrust(leg), self.angle[leg, self.half :][::-1], state
+        )
 
     def flyby_engine(self, leg, arrival_mass):
         if self.setup.duty_cycle is not None:
@@ -67,7 +70,7 @@ class _Segments:
         return self.forward_times[0 if between_flybys else leg][-1, -1], self.backward_times[leg][-1, -1]
 
     def _backward_thrust(self, leg):
-        return self.thrust[leg, self.half:][::-1]
+        return self.thrust[leg, self.half :][::-1]
 
     def _engine(self, gene):
         """Thrust [kg DU/TU^2] and mass flow [kg/TU] of a segment."""
@@ -80,8 +83,15 @@ class _Segments:
             starts.append(state)
             engine, mass_flow = self._engine(gene)
             phi = math.radians(phi)
-            states.append(odeint(direct_rates, state, segment, rtol=TOLERANCE,
-                                 args=(MU, engine, math.sin(phi), math.cos(phi), mass_flow)))
+            states.append(
+                odeint(
+                    direct_rates,
+                    state,
+                    segment,
+                    rtol=TOLERANCE,
+                    args=(MU, engine, math.sin(phi), math.cos(phi), mass_flow),
+                )
+            )
             state = states[-1][-1]
             if self.setup.legs > 1 and math.isnan(state[4]):
                 raise IntegrationError("the mass is not a number")

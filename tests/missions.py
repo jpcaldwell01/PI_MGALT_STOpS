@@ -1,11 +1,17 @@
 """Missions used by the tests, in plain types. Dates and times follow the shipped presets."""
+
 from adapter import DIRECT, INDIRECT, make_spec
 
-_EARTH_MARS = (("Earth", "Mars"), "2021-10-01", "2022-12-01", [752], [(100, 100)])                    # custom
+_EARTH_MARS = (("Earth", "Mars"), "2021-10-01", "2022-12-01", [752], [(100, 100)])  # custom
 _DEMO = (("Earth", "Mars", "Jupiter"), "2020-11-01", "2022-12-01", [752, 1448], [(100, 100), (300, 300)])  # demo_short
 _T2_DIRECT = (("Earth", "Mars", "Jupiter"), "2021-09-16", "2022-01-16", [855, 1346], [(50, 50), (50, 50)])
-_EVMVEJ = (("Earth", "Venus", "Mars", "Venus", "Earth", "Jupiter"), "2021-09-24", "2021-11-24",
-           [150, 128, 330, 58, 770], [(50, 50), (50, 50), (50, 50), (15, 50), (50, 50)])
+_EVMVEJ = (
+    ("Earth", "Venus", "Mars", "Venus", "Earth", "Jupiter"),
+    "2021-09-24",
+    "2021-11-24",
+    [150, 128, 330, 58, 770],
+    [(50, 50), (50, 50), (50, 50), (15, 50), (50, 50)],
+)
 
 SPECS = {
     "indirect_1": make_spec(*_EARTH_MARS, INDIRECT, "Yam-STOUR"),

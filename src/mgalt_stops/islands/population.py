@@ -1,4 +1,5 @@
 """Random starting members."""
+
 from mgalt_stops.islands.dates import chain_departures
 from mgalt_stops.islands.random import random_float
 

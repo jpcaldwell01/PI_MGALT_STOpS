@@ -1,4 +1,5 @@
 """Input validation before a run (errorMain)."""
+
 import contextlib
 import signal
 from datetime import datetime
@@ -16,6 +17,7 @@ def valid(mission):
 def time_limit(seconds):
     def stop(*_):
         raise TimeoutError(f"still running after {seconds} s")
+
     old = signal.signal(signal.SIGALRM, stop)
     signal.alarm(seconds)
     try:
@@ -76,11 +78,14 @@ def test_direct_solver_accepts_variable_thrust(mission):
     adapter.check_inputs(adapter.set_algorithms(mission("direct_2"), migrations=1))
 
 
-@pytest.mark.parametrize("window", [(datetime(1969, 12, 31), datetime(1970, 6, 1)), (datetime(2025, 1, 1), datetime(2025, 3, 1))],
-                         ids=["before_1970", "after_2030"])
+@pytest.mark.parametrize(
+    "window",
+    [(datetime(1969, 12, 31), datetime(1970, 6, 1)), (datetime(2025, 1, 1), datetime(2025, 3, 1))],
+    ids=["before_1970", "after_2030"],
+)
 def test_dates_outside_the_ephemeris_are_rejected(valid, window):
     adapter.change_input(valid, "window1", window[0])
-    adapter.change_input(valid, "window2", window[1])           # 2025 + 2600 days of flight ends in 2032
+    adapter.change_input(valid, "window2", window[1])  # 2025 + 2600 days of flight ends in 2032
     with pytest.raises(Exception):
         adapter.check_inputs(valid)
 
@@ -100,6 +105,7 @@ def test_mbh_is_moved_behind_the_other_islands(mission):
 
 # ---- Known bugs: these describe the correct behavior ------------------------------- #
 
+
 @pytest.mark.xfail(strict=True, reason="errorMain.py:261 compares (==) instead of assigning (roadmap)")
 def test_leg_tracking_is_switched_off_for_one_transfer(mission):
     m = adapter.set_algorithms(mission("indirect_1"), leg_tracking=True, migrations=1)
@@ -114,7 +120,9 @@ def test_duty_cycle_is_only_required_for_mgalt_solvers(mission):
     adapter.check_inputs(m)
 
 
-@pytest.mark.xfail(strict=True, reason="errorMain.py:192-243: hasattr(GR[i1], 'GA') asks a string, so the checks never run (roadmap)")
+@pytest.mark.xfail(
+    strict=True, reason="errorMain.py:192-243: hasattr(GR[i1], 'GA') asks a string, so the checks never run (roadmap)"
+)
 @pytest.mark.parametrize("name", ["GA", "DE", "PSO"])
 def test_island_without_parameters_is_rejected(valid, name):
     adapter.change_input(valid, name)
@@ -122,14 +130,18 @@ def test_island_without_parameters_is_rejected(valid, name):
         adapter.check_inputs(valid)
 
 
-@pytest.mark.xfail(strict=True, reason="errorMain.py:88-101 raises inside its own try block, so forced revolutions only warn")
+@pytest.mark.xfail(
+    strict=True, reason="errorMain.py:88-101 raises inside its own try block, so forced revolutions only warn"
+)
 def test_forced_revolutions_are_rejected(valid):
     adapter.change_input(valid, "thrust.orbit_check", "on")
     with pytest.raises(Exception):
         adapter.check_inputs(valid)
 
 
-@pytest.mark.xfail(strict=True, reason="errorMain.py:155 compares the window start with the latest arrival, not the window end")
+@pytest.mark.xfail(
+    strict=True, reason="errorMain.py:155 compares the window start with the latest arrival, not the window end"
+)
 def test_launch_window_must_not_end_before_it_starts(valid):
     adapter.change_input(valid, "window1", datetime(2022, 12, 1))
     adapter.change_input(valid, "window2", datetime(2020, 11, 1))

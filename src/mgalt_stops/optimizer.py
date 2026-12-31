@@ -1,4 +1,5 @@
 """The island model: runs all algorithms in turn and lets them share their best solutions."""
+
 import copy
 import logging
 import time
@@ -25,8 +26,8 @@ ALGORITHMS = {"GA": run_ga, "DE": run_de, "PSO": run_pso, "MBH": run_mbh}
 @dataclass(frozen=True)
 class RunResult:
     problem: Problem
-    best: Evaluation                    # the cheapest trajectory of the last migration
-    islands: list[list[IslandResult]]   # by [migration][island]
+    best: Evaluation  # the cheapest trajectory of the last migration
+    islands: list[list[IslandResult]]  # by [migration][island]
     seconds: float
 
     @property
@@ -34,23 +35,33 @@ class RunResult:
         return sum(island.evaluations for migration in self.islands for island in migration)
 
 
-def optimize(mission: Mission, seed: int | np.random.Generator | None = None,
-             on_progress: ProgressCallback = log_progress) -> RunResult:
+def optimize(
+    mission: Mission, seed: int | np.random.Generator | None = None, on_progress: ProgressCallback = log_progress
+) -> RunResult:
     """Search for the cheapest trajectory of a mission. The same seed gives the same result."""
     start = time.perf_counter()
     mission = copy.deepcopy(mission)
     mission.validate()
+    if mission.legs == 1 and mission.best_leg_tracking:
+        log.warning("Best leg tracking has no use for a single leg.")
     problem = build_problem(mission)
     rng = np.random.default_rng(seed)
 
     offers = empty_offers(mission.islands)
     results = []
     for migration in range(mission.islands.migrations + 1):
-        results.append([
-            ALGORITHMS[name](IslandRun(problem, rng, offers, migration, island, on_progress))
-            for island, name in enumerate(mission.islands.algorithms)])
-        log.info("Migration %d of %d done, best cost %.2f", migration, mission.islands.migrations,
-                 min(island.costs[0] for island in results[-1]))
+        results.append(
+            [
+                ALGORITHMS[name](IslandRun(problem, rng, offers, migration, island, on_progress))
+                for island, name in enumerate(mission.islands.algorithms)
+            ]
+        )
+        log.info(
+            "Migration %d of %d done, best cost %.2f",
+            migration,
+            mission.islands.migrations,
+            min(island.costs[0] for island in results[-1]),
+        )
 
     last = results[-1]
     winner = last[np.argmin([island.costs[0] for island in last])]

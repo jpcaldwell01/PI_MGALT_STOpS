@@ -7,18 +7,24 @@ The island model utilizes four different global search algorithms: a Genetic Alg
 Each island runs either a direct or indirect optimization method to solve for the most optimal trajectory between multiple planets.
 
 
-## Examples
+## Installing and running
 
-Included in this download is a demo program, titled "PI_MGALT_STOpS_DEMO", which provides a step by step walkthrough of MGALT-STOpS and explains everything along the way.
-It is recommended to become familiar with the demo script before venturing into customization with the main script.
+Needs Python 3.11 or newer.
+
+    pip install .
+    mgalt-stops list
+    mgalt-stops run demo_short --seed 1
+
+`mgalt-stops run --help` shows the options, such as `--serial`, `--workers 4` and `--save-plots FOLDER`.
+`python -m mgalt_stops` does the same. The short demo does not always find a good trajectory.
+
+`examples/own_mission.py` shows how to define a mission of your own.
 
 
 ## Framework
 
 All of the files were originally built and tested with MATLAB 2019b [MATLAB](https://www.mathworks.com/products/matlab.html).
-New to Version 1.3, MGALT-STOpS has been mostly converted to Python 3, specifically for use with the Spider IDE through Anaconda (https://www.anaconda.com/download)
-
-There are two modules that need to be downloaded: julian (https://anaconda.org/conda-forge/julian), and 
+Version 1.3 has been mostly converted to Python 3. The MATLAB files that are not converted yet are in `matlab/`.
 
 ## This Version
 

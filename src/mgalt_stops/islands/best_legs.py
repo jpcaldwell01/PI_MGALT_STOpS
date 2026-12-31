@@ -1,4 +1,5 @@
 """Memory of the best legs found so far, and reuse of them in new members."""
+
 import numpy as np
 
 from mgalt_stops.islands.random import random_int
@@ -9,7 +10,7 @@ class BestLegs:
 
     def __init__(self, legs: int, size: int = 100, probability: float = 0.05):
         self.size = size
-        self.probability = probability      # of replacing a leg of a new member
+        self.probability = probability  # of replacing a leg of a new member
         self.members: list[list[np.ndarray]] = [[] for _ in range(legs)]
         self.leg_costs: list[list[np.ndarray]] = [[] for _ in range(legs)]
 
@@ -44,4 +45,4 @@ def substitute_first_legs(memory: BestLegs, rng, member, order):
 
 def substitute_last_leg(memory: BestLegs, rng, member, order):
     if rng.random() <= memory.probability:
-        member[order[0]:] = memory.pick(rng, len(order) - 1)[order[0]:]
+        member[order[0] :] = memory.pick(rng, len(order) - 1)[order[0] :]

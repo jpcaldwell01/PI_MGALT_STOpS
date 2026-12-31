@@ -1,20 +1,21 @@
 """Units and physical constants of the Sun and the planets."""
+
 from typing import NamedTuple
 
 SECONDS_PER_DAY = 86400
-AU = 1.496e8        # distance unit DU [km]
-TU_DAYS = 58.13     # time unit TU [days]
+AU = 1.496e8  # distance unit DU [km]
+TU_DAYS = 58.13  # time unit TU [days]
 
-SUN_MU = 132712440018       # [km^3/s^2]
-SUN_RADIUS = 695800         # [km]
+SUN_MU = 132712440018  # [km^3/s^2]
+SUN_RADIUS = 695800  # [km]
 
 
 class Body(NamedTuple):
-    radius: float               # [km]
-    mu: float                   # gravitational parameter [km^3/s^2]
-    min_flyby_radius: float     # smallest allowed periapsis of a flyby, from the centre [km]
-    soi_diameter: float         # sphere of influence [km]
-    period: float               # orbital period [days]
+    radius: float  # [km]
+    mu: float  # gravitational parameter [km^3/s^2]
+    min_flyby_radius: float  # smallest allowed periapsis of a flyby, from the centre [km]
+    soi_diameter: float  # sphere of influence [km]
+    period: float  # orbital period [days]
 
 
 BODIES = {

@@ -1,4 +1,5 @@
 """What a solver returns."""
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -15,8 +16,9 @@ class Arc:
     States are [radius DU, angle deg, radial and tangential velocity DU/TU, mass kg],
     after three costates if the solver is indirect.
     """
-    times: np.ndarray           # (samples,) [TU] since departure
-    states: np.ndarray          # (samples, 5 or 8)
+
+    times: np.ndarray  # (samples,) [TU] since departure
+    states: np.ndarray  # (samples, 5 or 8)
 
     @property
     def start(self):
@@ -30,29 +32,31 @@ class Arc:
 @dataclass(frozen=True)
 class SegmentedArc(Arc):
     """Arc of the direct solver, with the thrust of each segment in order of integration."""
-    segment_times: np.ndarray   # (segments, 2) start and end [TU]
+
+    segment_times: np.ndarray  # (segments, 2) start and end [TU]
     segment_starts: np.ndarray  # (segments, 5) states
-    thrust: np.ndarray          # (segments,) genes: thrust [N] or switch
-    angle: np.ndarray           # (segments,) from the direction of flight [deg]
+    thrust: np.ndarray  # (segments,) genes: thrust [N] or switch
+    angle: np.ndarray  # (segments,) from the local horizontal, outwards is positive [deg]
 
 
 @dataclass(frozen=True)
 class Leg:
-    departure: float            # Julian date
-    arrival: float              # Julian date
-    departure_planet: np.ndarray    # position [km] and velocity [km/s]
+    departure: float  # Julian date
+    arrival: float  # Julian date
+    departure_planet: np.ndarray  # position [km] and velocity [km/s]
     arrival_planet: np.ndarray
-    forward: Arc                # from the departure to the match point
-    backward: Arc               # from the arrival back to the match point
+    forward: Arc  # from the departure to the match point
+    backward: Arc  # from the arrival back to the match point
 
 
 @dataclass(frozen=True)
 class Evaluation:
     """Cost of a member. Without match points if the integration failed."""
+
     cost: float
-    leg_costs: np.ndarray               # (legs,)
-    member: np.ndarray                  # with its flyby controls limited to the unit circle
-    dates: np.ndarray | None = None     # (legs, 2) departure and arrival, Julian dates
-    forward_end: np.ndarray | None = None       # (legs, 5) states at the match point
-    backward_end: np.ndarray | None = None      # (legs, 5)
-    legs: tuple[Leg, ...] = ()          # the trajectory itself
+    leg_costs: np.ndarray  # (legs,)
+    member: np.ndarray  # with its flyby controls limited to the unit circle
+    dates: np.ndarray | None = None  # (legs, 2) departure and arrival, Julian dates
+    forward_end: np.ndarray | None = None  # (legs, 5) states at the match point
+    backward_end: np.ndarray | None = None  # (legs, 5)
+    legs: tuple[Leg, ...] = ()  # the trajectory itself

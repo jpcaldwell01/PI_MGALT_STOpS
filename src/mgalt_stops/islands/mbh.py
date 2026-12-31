@@ -4,6 +4,7 @@ A global search evaluates many random members. If the arcs of a member meet clos
 it is feasible, and the basin around it is explored by small random changes. A local search
 then repeats this with new members around the best basins.
 """
+
 import numpy as np
 from joblib import Parallel, delayed
 
@@ -16,8 +17,8 @@ from mgalt_stops.islands.sharing import BestSolutions
 from mgalt_stops.problem import costs_of, evaluate, evaluate_all
 from mgalt_stops.solvers.setup import DIRECT
 
-KEEP = 100          # best members of a search that are checked for feasibility
-CHUNK = 100         # members evaluated between two progress reports
+KEEP = 100  # best members of a search that are checked for feasibility
+CHUNK = 100  # members evaluated between two progress reports
 
 
 def run_mbh(run: IslandRun) -> IslandResult:
@@ -33,8 +34,9 @@ def run_mbh(run: IslandRun) -> IslandResult:
     if feasible.any():
         around = members[feasible][np.argsort(costs[feasible])[: options.max_clusters]]
         percent = options.perturbation_percent[run.migration] / 2
-        local = np.array([perturb(problem, run.rng, member, percent)
-                          for member in around for _ in range(options.local_members)])
+        local = np.array(
+            [perturb(problem, run.rng, member, percent) for member in around for _ in range(options.local_members)]
+        )
         local_costs, local, local_leg_costs, _ = _search(run, local, "local", options.local_tries, 2)
         run.record(local_costs, local_leg_costs)
         costs, members = np.concatenate((costs, local_costs)), np.vstack((members, local))
@@ -75,10 +77,10 @@ def _search(run, members, name, tries, loop):
     results = []
     steps = -(-len(members) // CHUNK)
     for step in range(steps):
-        chunk = members[step * CHUNK: (step + 1) * CHUNK]
+        chunk = members[step * CHUNK : (step + 1) * CHUNK]
         results += evaluate_all(problem, chunk)
         run.evaluations += len(chunk)
-        run.report(f"{name} search", step + 1, steps, [r.cost for r in results[step * CHUNK:]])
+        run.report(f"{name} search", step + 1, steps, [r.cost for r in results[step * CHUNK :]])
 
     costs, leg_costs = costs_of(results)
     kept = np.sort(np.argsort(costs)[:KEEP])
@@ -91,10 +93,13 @@ def _search(run, members, name, tries, loop):
     if problem.mission.parallel:
         basins = Parallel(n_jobs=problem.mission.workers)(
             delayed(explore_basin)(problem, rng, costs[i], members[i], leg_costs[i], tries, tolerance, spread)
-            for i, rng in zip(starts, run.rng.spawn(len(starts)), strict=True))
+            for i, rng in zip(starts, run.rng.spawn(len(starts)), strict=True)
+        )
     else:
-        basins = (explore_basin(problem, run.rng, costs[i], members[i], leg_costs[i], tries, tolerance, spread)
-                  for i in starts)
+        basins = (
+            explore_basin(problem, run.rng, costs[i], members[i], leg_costs[i], tries, tolerance, spread)
+            for i in starts
+        )
     for step, (i, basin) in enumerate(zip(starts, basins, strict=True)):
         costs[i], members[i], leg_costs[i], evaluations = basin
         run.evaluations += evaluations

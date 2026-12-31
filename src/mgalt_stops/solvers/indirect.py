@@ -1,4 +1,5 @@
 """Indirect solver: three costates per arc steer a constant thrust."""
+
 import numpy as np
 from scipy.integrate import solve_ivp
 
@@ -8,7 +9,7 @@ from mgalt_stops.solvers.result import Arc, Evaluation, IntegrationError
 from mgalt_stops.solvers.setup import MU, TU, SolverSetup, force
 from mgalt_stops.solvers.shooting import shoot
 
-SAMPLES = 400           # per arc
+SAMPLES = 400  # per arc
 FAILURE_COST = 9999999999999999
 
 # Relative and absolute error tolerance of the integration. SciPy's default absolute
@@ -61,9 +62,15 @@ class _Costates:
         setup = self.setup
         try:
             solution = solve_ivp(
-                indirect_rates, (times[0], times[-1]), [*self.member[costates], *state], t_eval=times,
-                args=(MU, force(setup.thrust), setup.mass_flow * TU), rtol=TOLERANCE, atol=TOLERANCE)
-        except (ArithmeticError, ValueError) as error:      # ValueError: solve_ivp got a start state that is not finite
+                indirect_rates,
+                (times[0], times[-1]),
+                [*self.member[costates], *state],
+                t_eval=times,
+                args=(MU, force(setup.thrust), setup.mass_flow * TU),
+                rtol=TOLERANCE,
+                atol=TOLERANCE,
+            )
+        except (ArithmeticError, ValueError) as error:  # ValueError: solve_ivp got a start state that is not finite
             raise IntegrationError(str(error)) from error
         if not solution.success:
             raise IntegrationError(solution.message)

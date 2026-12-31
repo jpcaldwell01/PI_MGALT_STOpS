@@ -1,9 +1,10 @@
 """Text summary of a run."""
+
 from mgalt_stops.ephemeris.dates import from_jd
 from mgalt_stops.optimizer import RunResult
 from mgalt_stops.solvers.setup import DIRECT
 
-LOW_MASS = 1        # [kg], a trajectory that burns almost everything has not converged
+LOW_MASS = 1  # [kg], a trajectory that burns almost everything has not converged
 
 
 def format_report(result: RunResult) -> str:
@@ -37,8 +38,10 @@ def _optimization(result):
         f"Best Total Cost: {best.cost:.2f}",
     ]
     if mission.legs > 1:
-        lines += [f"  Cost from {start} to {end}: {cost:.6f}"
-                  for start, end, cost in zip(mission.bodies, mission.bodies[1:], best.leg_costs, strict=False)]
+        lines += [
+            f"  Cost from {start} to {end}: {cost:.6f}"
+            for start, end, cost in zip(mission.bodies, mission.bodies[1:], best.leg_costs, strict=False)
+        ]
     return lines
 
 
@@ -54,8 +57,10 @@ def _clusters(problem):
     lines = [f"  Departure from {mission.bodies[0]}: {_date(low[0])} to {_date(high[0])}"]
     for leg in range(mission.legs):
         gene = space.layout.time_of_flight(leg)
-        lines.append(f"  Time of flight from {mission.bodies[leg]} to {mission.bodies[leg + 1]}: "
-                     f"{low[gene]:.2f} to {high[gene]:.2f} days")
+        lines.append(
+            f"  Time of flight from {mission.bodies[leg]} to {mission.bodies[leg + 1]}: "
+            f"{low[gene]:.2f} to {high[gene]:.2f} days"
+        )
     return lines
 
 
@@ -76,20 +81,26 @@ def _trajectory(result):
             f"  Mass at End:       {end_mass:.2f} kg",
         ]
         if end_mass <= LOW_MASS:
-            lines.append(f"  WARNING: almost no mass is left. The trajectory to {body} has most likely not converged. "
-                         "Try other engine options.")
+            lines.append(
+                f"  WARNING: almost no mass is left. The trajectory to {body} has most likely not converged. "
+                "Try other engine options."
+            )
     days = sum(leg.arrival - leg.departure for leg in legs)
     burned = mission.thrust.mass - legs[-1].backward.start[4]
-    return [*lines, f"Total Flight Time: {days:.2f} days ({days / 365.25:.2f} years)",
-            f"Propellant Mass Fraction: {burned / mission.thrust.mass * 100:.2f} percent"]
+    return [
+        *lines,
+        f"Total Flight Time: {days:.2f} days ({days / 365.25:.2f} years)",
+        f"Propellant Mass Fraction: {burned / mission.thrust.mass * 100:.2f} percent",
+    ]
 
 
 def _inputs(mission):
     thrust = mission.thrust
     newton = "{:.4f} to {:.4f}".format(*thrust.thrust) if mission.solver == DIRECT else f"{thrust.thrust:.4f}"
-    lines = [*_title("Inputs"),
-             f"Launch Window: {mission.window_start:%d/%m/%Y} to {mission.window_end:%d/%m/%Y}"]
+    lines = [*_title("Inputs"), f"Launch Window: {mission.window_start:%d/%m/%Y} to {mission.window_end:%d/%m/%Y}"]
     for leg, (days, (less, more)) in enumerate(zip(mission.times_of_flight, mission.time_margins, strict=True)):
-        lines.append(f"Time of Flight from {mission.bodies[leg]} to {mission.bodies[leg + 1]}: "
-                     f"{days:.0f} days (-{less:.0f} +{more:.0f})")
+        lines.append(
+            f"Time of Flight from {mission.bodies[leg]} to {mission.bodies[leg + 1]}: "
+            f"{days:.0f} days (-{less:.0f} +{more:.0f})"
+        )
     return [*lines, f"Engines: {thrust.method} thrust, {newton} N, Isp {thrust.isp:.0f} s, {thrust.mass_flow:.4e} kg/s"]

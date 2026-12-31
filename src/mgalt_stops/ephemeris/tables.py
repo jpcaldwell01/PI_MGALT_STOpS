@@ -1,4 +1,5 @@
 """Planet positions and velocities from JPL Horizons, stored for 1970 to 2030."""
+
 from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
@@ -9,15 +10,16 @@ import scipy.io
 from mgalt_stops.ephemeris.dates import from_jd
 
 DATA = Path(__file__).with_name("data")
-FIRST_JD = 2440587.5        # 1 Jan 1970
-LAST_JD = 2462867.25        # last sample, 31 Dec 2030
+FIRST_JD = 2440587.5  # 1 Jan 1970
+LAST_JD = 2462867.25  # last sample, 31 Dec 2030
 
 
 class Ephemeris(NamedTuple):
     """Samples every 6 hours. Rows 3*i to 3*i+2 of the vectors belong to body i of the mission."""
-    jd: np.ndarray              # (samples,) Julian dates
-    positions: np.ndarray       # (3 * bodies, samples) heliocentric [km]
-    velocities: np.ndarray      # (3 * bodies, samples) heliocentric [km/s]
+
+    jd: np.ndarray  # (samples,) Julian dates
+    positions: np.ndarray  # (3 * bodies, samples) heliocentric [km]
+    velocities: np.ndarray  # (3 * bodies, samples) heliocentric [km/s]
 
 
 def load_ephemeris(bodies: Sequence[str], start: float, end: float) -> Ephemeris:
@@ -31,7 +33,8 @@ def load_ephemeris(bodies: Sequence[str], start: float, end: float) -> Ephemeris
     return Ephemeris(
         np.concatenate([of_year[0]["JD"].ravel() for of_year in tables]),
         np.hstack([np.vstack([t["R"] for t in of_year]) for of_year in tables]),
-        np.hstack([np.vstack([t["V"] for t in of_year]) for of_year in tables]))
+        np.hstack([np.vstack([t["V"] for t in of_year]) for of_year in tables]),
+    )
 
 
 def _load(body, year):

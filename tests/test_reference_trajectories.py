@@ -1,4 +1,5 @@
 """The solvers must reproduce the trajectories stored before the refactoring."""
+
 import adapter
 import numpy as np
 import pytest
@@ -13,7 +14,7 @@ def test_trajectory_matches_reference(mission, name, member):
     result = adapter.evaluate(mission(TRAJECTORIES[name]["spec"]), member["member"])
 
     assert_trajectory_matches(result, member[adapter.REFERENCE_VARIANT])
-    np.testing.assert_allclose(result.dates, member["dates"], rtol=0, atol=1e-8)          # days
+    np.testing.assert_allclose(result.dates, member["dates"], rtol=0, atol=1e-8)  # days
     np.testing.assert_allclose(result.member, member["member_after"], rtol=1e-12, atol=1e-12)
 
 

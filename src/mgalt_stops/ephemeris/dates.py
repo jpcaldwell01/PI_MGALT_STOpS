@@ -1,8 +1,9 @@
 """Conversion between calendar dates and Julian dates."""
+
 import math
 from datetime import datetime, timedelta
 
-_JULIAN_DAY_OF_ORDINAL_0 = 1721425      # at noon
+_JULIAN_DAY_OF_ORDINAL_0 = 1721425  # at noon
 
 
 def to_jd(date: datetime) -> float:

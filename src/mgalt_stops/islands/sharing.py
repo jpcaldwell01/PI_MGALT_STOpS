@@ -1,4 +1,5 @@
 """Island model: keeping the best solutions of an island and sharing them between islands."""
+
 from typing import NamedTuple
 
 import numpy as np
@@ -8,6 +9,7 @@ NO_COST = 999999999999999999999.0
 
 class Offer(NamedTuple):
     """Solutions an island shares after a migration round, best first."""
+
     costs: np.ndarray
     members: np.ndarray
 

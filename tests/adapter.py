@@ -7,6 +7,7 @@ Tests describe missions with a neutral "mission spec" (plain JSON types, see
 ``build_mission``) that uses the option names of the original code. The tables
 below translate them, so a change to the project's options also stays here.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -64,36 +65,99 @@ def new_rng():
 # --------------------------------------------------------------------------- #
 
 _THRUST = {
-    "Nseg": "segments", "orbits": "revolutions", "m0": "mass", "thrust_method": "method", "thrust": "thrust",
-    "mdot_method": "mass_flow_method", "mdot": "mass_flow", "Isp": "isp", "n_available": "engines",
-    "duty_cycle_type": "duty_cycle_method", "duty_cycle": "duty_cycle",
-    "launch_dV_rad": "launch_dv_radial", "launch_dV_tan": "launch_dv_tangential",
+    "Nseg": "segments",
+    "orbits": "revolutions",
+    "m0": "mass",
+    "thrust_method": "method",
+    "thrust": "thrust",
+    "mdot_method": "mass_flow_method",
+    "mdot": "mass_flow",
+    "Isp": "isp",
+    "n_available": "engines",
+    "duty_cycle_type": "duty_cycle_method",
+    "duty_cycle": "duty_cycle",
+    "launch_dV_rad": "launch_dv_radial",
+    "launch_dV_tan": "launch_dv_tangential",
 }
 _COST = {
-    "tolR": "radius_tolerance", "tolTheta": "angle_tolerance", "tolU": "radial_velocity_tolerance",
-    "tolV": "tangential_velocity_tolerance", "R": "radius_weight", "Theta": "angle_weight",
-    "U": "radial_velocity_weight", "V": "tangential_velocity_weight", "tt": "time_weight",
+    "tolR": "radius_tolerance",
+    "tolTheta": "angle_tolerance",
+    "tolU": "radial_velocity_tolerance",
+    "tolV": "tangential_velocity_tolerance",
+    "R": "radius_weight",
+    "Theta": "angle_weight",
+    "U": "radial_velocity_weight",
+    "V": "tangential_velocity_weight",
+    "tt": "time_weight",
 }
 _WEIGHTING = {"W_tof_conv": "time_tolerance", "control_v": "control_step"}
 _ALGORITHMS = {
-    "GA": (GAOptions, {
-        "Npop": "population", "Ngen": "generations", "pc": "crossover_probability", "pm": "mutation_probability",
-        "gen_method": "generation_method", "N_keep": "keep", "T": "tournament_size", "elite": "elite", "threshold": "threshold",
-        "weight": "weight", "mate_method": "mating_method", "cross_points": "cross_points", "OB": "out_of_bounds"}),
-    "DE": (DEOptions, {
-        "Npop": "population", "Ngen": "generations", "pc": "crossover_probability", "sel_method": "base_method",
-        "F_method": "scale_method", "F": "scale", "surv_method": "survival_method", "T": "tournament_size", "weight": "weight"}),
-    "PSO": (PSOOptions, {
-        "Npop": "population", "tspan": "steps", "vmax": "max_velocity", "K": "informants", "cl": "own_confidence",
-        "cmax": "others_confidence"}),
-    "MBH": (MBHOptions, {
-        "N1_Outer": "global_members", "N1_Inner": "global_tries", "N2_Outer": "local_members", "N2_Inner": "local_tries",
-        "maxclst": "max_clusters", "per_feas": "feasibility_percent", "per_rand": "perturbation_percent",
-        "feas_tol": "feasibility_tolerance"}),
+    "GA": (
+        GAOptions,
+        {
+            "Npop": "population",
+            "Ngen": "generations",
+            "pc": "crossover_probability",
+            "pm": "mutation_probability",
+            "gen_method": "generation_method",
+            "N_keep": "keep",
+            "T": "tournament_size",
+            "elite": "elite",
+            "threshold": "threshold",
+            "weight": "weight",
+            "mate_method": "mating_method",
+            "cross_points": "cross_points",
+            "OB": "out_of_bounds",
+        },
+    ),
+    "DE": (
+        DEOptions,
+        {
+            "Npop": "population",
+            "Ngen": "generations",
+            "pc": "crossover_probability",
+            "sel_method": "base_method",
+            "F_method": "scale_method",
+            "F": "scale",
+            "surv_method": "survival_method",
+            "T": "tournament_size",
+            "weight": "weight",
+        },
+    ),
+    "PSO": (
+        PSOOptions,
+        {
+            "Npop": "population",
+            "tspan": "steps",
+            "vmax": "max_velocity",
+            "K": "informants",
+            "cl": "own_confidence",
+            "cmax": "others_confidence",
+        },
+    ),
+    "MBH": (
+        MBHOptions,
+        {
+            "N1_Outer": "global_members",
+            "N1_Inner": "global_tries",
+            "N2_Outer": "local_members",
+            "N2_Inner": "local_tries",
+            "maxclst": "max_clusters",
+            "per_feas": "feasibility_percent",
+            "per_rand": "perturbation_percent",
+            "feas_tol": "feasibility_tolerance",
+        },
+    ),
 }
 _MISSION = {
-    "bodies": "bodies", "window1": "window_start", "window2": "window_end", "solver": "solver", "ephemeris": "ephemeris",
-    "constraint_Pruning": "constraint_pruning", "cluster_Pruning": "cluster_pruning", "best_Leg_Tracking": "best_leg_tracking",
+    "bodies": "bodies",
+    "window1": "window_start",
+    "window2": "window_end",
+    "solver": "solver",
+    "ephemeris": "ephemeris",
+    "constraint_Pruning": "constraint_pruning",
+    "cluster_Pruning": "cluster_pruning",
+    "best_Leg_Tracking": "best_leg_tracking",
 }
 
 
@@ -112,6 +176,7 @@ def _switch(value):
 # --------------------------------------------------------------------------- #
 # Missions
 # --------------------------------------------------------------------------- #
+
 
 @dataclass
 class Mission:
@@ -153,14 +218,14 @@ class Mission:
 def thrust_options(name, tof, margin):
     options = THRUST[name]
     spec = _to_spec(options, _THRUST)
-    if name == "Rauwolf":       # the original preset leaves these out
+    if name == "Rauwolf":  # the original preset leaves these out
         del spec["launch_dV_rad"], spec["launch_dV_tan"]
     return {**spec, "orbit_check": "on" if options.force_revolutions else "off", "tt_end": tof, "time": margin}
 
 
 def cost_options(solver):
     options = CostOptions()
-    return {**_to_spec(options, _COST), "dV": 1}, _to_spec(options, _WEIGHTING)     # dV was never used
+    return {**_to_spec(options, _COST), "dV": 1}, _to_spec(options, _WEIGHTING)  # dV was never used
 
 
 def island_options(name):
@@ -170,15 +235,22 @@ def island_options(name):
 def _island_spec(options):
     n = len(options.algorithms)
     return {
-        "Nmig": options.migrations, "Nisl": n, "isl_list": options.algorithms, "isl_conn": options.connections,
-        "rep_pol": [options.replacement_method] * n, "rep_opt": options.receive,
-        "sel_pol": [options.selection_method] * n, "sel_opt": options.share,
+        "Nmig": options.migrations,
+        "Nisl": n,
+        "isl_list": options.algorithms,
+        "isl_conn": options.connections,
+        "rep_pol": [options.replacement_method] * n,
+        "rep_opt": options.receive,
+        "sel_pol": [options.selection_method] * n,
+        "sel_opt": options.share,
     }
 
 
 def algorithm_presets():
-    return {name: {preset: _to_spec(options, _ALGORITHMS[name][1]) for preset, options in presets.items()}
-            for name, presets in (("GA", GA), ("DE", DE), ("PSO", PSO), ("MBH", MBH))}
+    return {
+        name: {preset: _to_spec(options, _ALGORITHMS[name][1]) for preset, options in presets.items()}
+        for name, presets in (("GA", GA), ("DE", DE), ("PSO", PSO), ("MBH", MBH))
+    }
 
 
 def time_span(spec):
@@ -203,10 +275,16 @@ def make_spec(bodies, window1, window2, tof, margin, solver, thrust, pruning="n"
         options["thrust"] = list(options["thrust"])
     cost, weighting = cost_options(solver)
     return {
-        "bodies": list(bodies), "window1": window1, "window2": window2,
-        "tof": list(tof), "margin": [list(m) for m in margin],
-        "solver": solver, "constraint_pruning": pruning,
-        "thrust": options, "cost": cost, "weighting": weighting,
+        "bodies": list(bodies),
+        "window1": window1,
+        "window2": window2,
+        "tof": list(tof),
+        "margin": [list(m) for m in margin],
+        "solver": solver,
+        "constraint_pruning": pruning,
+        "thrust": options,
+        "cost": cost,
+        "weighting": weighting,
     }
 
 
@@ -232,10 +310,15 @@ def build_mission(spec):
     ephemeris = load_ephemeris(config.bodies, *config.date_span)
     try:
         space = search_space(config, ephemeris)
-    except NotImplementedError:     # on/off thrust: the solver works, but there are no limits for the variables
+    except NotImplementedError:  # on/off thrust: the solver works, but there are no limits for the variables
         space = None
-    return Mission(spec, config, problem_module.Problem(
-        config, problem_module.solver_setup(config, ephemeris), space, best_legs.BestLegs(config.legs)))
+    return Mission(
+        spec,
+        config,
+        problem_module.Problem(
+            config, problem_module.solver_setup(config, ephemeris), space, best_legs.BestLegs(config.legs)
+        ),
+    )
 
 
 def island_settings(islands, migrations, share, connections=None):
@@ -267,8 +350,17 @@ def set_pruned_limits(mission, gene, low, high):
     mission.problem.space.pruned_low[gene], mission.problem.space.pruned_high[gene] = low, high
 
 
-def set_algorithms(mission, *, parallel=False, leg_tracking=None, islands=("GA", "DE", "PSO", "MBH"),
-                   migrations=1, share=3, connections=None, **changes):
+def set_algorithms(
+    mission,
+    *,
+    parallel=False,
+    leg_tracking=None,
+    islands=("GA", "DE", "PSO", "MBH"),
+    migrations=1,
+    share=3,
+    connections=None,
+    **changes,
+):
     """Copy of the mission with tiny algorithm settings. ``changes`` e.g. GA={'Npop': 6}."""
     mission = copy.deepcopy(mission)
     config = mission.config
@@ -281,8 +373,16 @@ def set_algorithms(mission, *, parallel=False, leg_tracking=None, islands=("GA",
         "GA": {**presets["GA"]["75_30"], "Npop": 6, "Ngen": 3, "T": 2},
         "DE": {**presets["DE"]["75_30"], "Npop": 6, "Ngen": 3},
         "PSO": {**presets["PSO"]["50_50"], "Npop": 6, "tspan": 3, "K": 3},
-        "MBH": {**presets["MBH"]["1450_75"], "N1_Outer": 5, "N1_Inner": 2, "N2_Outer": 2, "N2_Inner": 2,
-                "maxclst": 2, "per_feas": [75.0] * (migrations + 1), "per_rand": [0.1] * (migrations + 1)},
+        "MBH": {
+            **presets["MBH"]["1450_75"],
+            "N1_Outer": 5,
+            "N1_Inner": 2,
+            "N2_Outer": 2,
+            "N2_Inner": 2,
+            "maxclst": 2,
+            "per_feas": [75.0] * (migrations + 1),
+            "per_rand": [0.1] * (migrations + 1),
+        },
     }
     for name, values in tiny.items():
         options, names = _ALGORITHMS[name]
@@ -294,22 +394,24 @@ def set_algorithms(mission, *, parallel=False, leg_tracking=None, islands=("GA",
 # Solvers
 # --------------------------------------------------------------------------- #
 
+
 @dataclass
 class Trajectory:
     """States are [radius DU, angle deg, radial vel, tangential vel DU/TU, mass kg]."""
+
     cost: float
     leg_costs: np.ndarray
-    forward_start: np.ndarray = None    # (legs, 5) at the departure body
-    forward_end: np.ndarray = None      # (legs, 5) at the match point
-    backward_start: np.ndarray = None   # (legs, 5) at the arrival body
-    backward_end: np.ndarray = None     # (legs, 5) at the match point
-    dates: np.ndarray = None            # (legs, 2) departure and arrival, julian date
-    member: np.ndarray = None           # member after the solver limited its controls
+    forward_start: np.ndarray = None  # (legs, 5) at the departure body
+    forward_end: np.ndarray = None  # (legs, 5) at the match point
+    backward_start: np.ndarray = None  # (legs, 5) at the arrival body
+    backward_end: np.ndarray = None  # (legs, 5) at the match point
+    dates: np.ndarray = None  # (legs, 2) departure and arrival, julian date
+    member: np.ndarray = None  # member after the solver limited its controls
 
 
 def raw_solver_result(mission, member):
     """What the solver returns, untouched: cost, trajectory and leg costs."""
-    setup = problem_module.solver_setup(mission.config, mission.problem.setup.ephemeris)    # with changed inputs
+    setup = problem_module.solver_setup(mission.config, mission.problem.setup.ephemeris)  # with changed inputs
     result = problem_module.solve(mission.config.solver, setup, np.array(member, dtype=float))
     return result.cost, result.legs, result.leg_costs
 
@@ -369,8 +471,9 @@ def count_evaluations(mission):
 # Deterministic helpers
 # --------------------------------------------------------------------------- #
 
+
 def variable_limits(mission):
-    return {"low": mission.low, "high": mission.high, "bin": np.zeros(len(mission.low))}    # no variable is binary
+    return {"low": mission.low, "high": mission.high, "bin": np.zeros(len(mission.low))}  # no variable is binary
 
 
 def constants_for(bodies):
@@ -394,13 +497,15 @@ def initial_conditions(mission, jd, body):
 def flyby_arrival_conditions(mission, jd, body, tof_days, mass, control):
     """State at arrival at a flyby body, with the velocity change of ``control``."""
     r, v, polar, control, v_spacecraft = flyby.arrival_conditions(
-        mission.problem.setup, np.float64(jd), body, tof_days / TU_DAYS, mass, 1.0, control)
+        mission.problem.setup, np.float64(jd), body, tof_days / TU_DAYS, mass, 1.0, control
+    )
     return {"r": r, "v": v, "polar": np.array(polar), "control": np.array(control), "v_spacecraft": v_spacecraft}
 
 
 def gravity_assist(mission, body, r, v, v_spacecraft, coefficient):
     v_out, periapsis = flyby.gravity_assist(
-        mission.problem.setup, body, np.array(r), np.array(v), np.array(v_spacecraft), coefficient)
+        mission.problem.setup, body, np.array(r), np.array(v), np.array(v_spacecraft), coefficient
+    )
     return {"v_out": v_out, "periapsis": np.array([periapsis])}
 
 
@@ -418,8 +523,14 @@ def match_cost(mission, radius, angle, v_rad, v_tan, time):
 
 def is_feasible(mission, dates, forward_end, backward_end, tolerance, percent):
     """Per-leg feasibility of match-point states and dates."""
-    result = Evaluation(0.0, np.zeros(mission.legs), None, np.array(dates, dtype=float),
-                        np.array(forward_end, dtype=float), np.array(backward_end, dtype=float))
+    result = Evaluation(
+        0.0,
+        np.zeros(mission.legs),
+        None,
+        np.array(dates, dtype=float),
+        np.array(forward_end, dtype=float),
+        np.array(backward_end, dtype=float),
+    )
     return [bool(x) for x in mbh.feasible_legs(mission.problem, result, tolerance * percent)]
 
 
@@ -431,13 +542,14 @@ def fix_dates(mission, member):
 # Algorithms and island model
 # --------------------------------------------------------------------------- #
 
+
 @dataclass
 class IslandResult:
-    costs: np.ndarray           # best costs, sorted
-    members: np.ndarray         # the members with those costs
-    evaluations: int            # as reported
-    min_cost: np.ndarray        # best cost of each generation
-    all_costs: np.ndarray       # every cost the island reported
+    costs: np.ndarray  # best costs, sorted
+    members: np.ndarray  # the members with those costs
+    evaluations: int  # as reported
+    min_cost: np.ndarray  # best cost of each generation
+    all_costs: np.ndarray  # every cost the island reported
     all_leg_costs: np.ndarray
     selected: list = field(repr=False, default=None)
     mission: Mission = field(repr=False, default=None)
@@ -463,8 +575,9 @@ def run_island(mission, name, selected=None, migration=0):
     selected = empty_selection(mission) if selected is None else selected
     index = mission.config.islands.algorithms.index(name)
     out = ALGORITHMS[name](IslandRun(mission.problem, new_rng(), selected, migration, index, lambda progress: None))
-    return IslandResult(out.costs, out.members, out.evaluations, out.best_costs, out.all_costs, out.all_leg_costs,
-                        selected, mission)
+    return IslandResult(
+        out.costs, out.members, out.evaluations, out.best_costs, out.all_costs, out.all_leg_costs, selected, mission
+    )
 
 
 def shared_solutions(selected, migration, island):
@@ -510,9 +623,15 @@ def mbh_basin(mission, member, loop=1):
     """Basin search from a member: (cost, member, leg costs, evaluations)."""
     start, options = evaluate(mission, member), mission.config.mbh
     return mbh.explore_basin(
-        mission.problem, new_rng(), start.cost, start.member, start.leg_costs,
+        mission.problem,
+        new_rng(),
+        start.cost,
+        start.member,
+        start.leg_costs,
         options.global_tries if loop == 1 else options.local_tries,
-        options.feasibility_tolerance * options.feasibility_percent[0], options.perturbation_percent[0] / loop)
+        options.feasibility_tolerance * options.feasibility_percent[0],
+        options.perturbation_percent[0] / loop,
+    )
 
 
 def update_best(costs, members, best_costs, best_members):
@@ -524,7 +643,9 @@ def update_best(costs, members, best_costs, best_members):
 
 def select_for_sharing(island, costs, members, selected, index, migration):
     order = np.argsort(costs)
-    selected[migration][index] = offer_best(_islands(island), index, np.array(costs, dtype=float)[order], np.array(members)[order])
+    selected[migration][index] = offer_best(
+        _islands(island), index, np.array(costs, dtype=float)[order], np.array(members)[order]
+    )
     return selected
 
 
@@ -544,12 +665,16 @@ def prune_clusters(mission, dates):
 # Input checks and complete runs
 # --------------------------------------------------------------------------- #
 
+
 def check_inputs(mission):
     """Run the project's input validation. Returns the settings that it may change."""
     config = mission.config
     config.validate()
-    return {"leg_tracking": config.best_leg_tracking, "islands": list(config.islands.algorithms),
-            "ephemeris": config.ephemeris}
+    return {
+        "leg_tracking": config.best_leg_tracking,
+        "islands": list(config.islands.algorithms),
+        "ephemeris": config.ephemeris,
+    }
 
 
 def all_inputs(mission):

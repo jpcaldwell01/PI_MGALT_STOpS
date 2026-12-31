@@ -1,4 +1,5 @@
 """Cost of a trajectory: how far the forward and backward arcs miss each other."""
+
 import numpy as np
 
 from mgalt_stops.solvers.setup import TU, SolverSetup

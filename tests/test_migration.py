@@ -1,4 +1,5 @@
 """Island model: keeping, choosing and sharing solutions."""
+
 import adapter
 import numpy as np
 import pytest
@@ -45,8 +46,8 @@ def test_receiving_island_gets_the_best_of_all_islands():
     opts = island(3, 3)
     selected = share_from(opts, [[5, 3, 9, 6], [4, 30, 20, 10], [8, 1, 7, 2]])
     received = adapter.receive_shared(opts, selected, 0, 1, population(1000))
-    np.testing.assert_array_equal(received[:3, 0], [201, 203, 1])       # costs 1, 2, 3
-    np.testing.assert_array_equal(received[3:], population(1000)[3:])   # the rest of the population stays
+    np.testing.assert_array_equal(received[:3, 0], [201, 203, 1])  # costs 1, 2, 3
+    np.testing.assert_array_equal(received[3:], population(1000)[3:])  # the rest of the population stays
 
 
 def test_first_migration_without_shared_solutions_changes_nothing():
@@ -55,17 +56,22 @@ def test_first_migration_without_shared_solutions_changes_nothing():
     np.testing.assert_array_equal(adapter.receive_shared(opts, selected, 0, 0, population(1)), population(1))
 
 
-@pytest.mark.xfail(strict=True, reason="ISL_modReplacement.py:62 sizes the shared list by a row of the connection matrix "
-                                       "instead of the island's column, so all-zero members with cost 0 are shared first")
+@pytest.mark.xfail(
+    strict=True,
+    reason="ISL_modReplacement.py:62 sizes the shared list by a row of the connection matrix "
+    "instead of the island's column, so all-zero members with cost 0 are shared first",
+)
 def test_only_connected_islands_share():
-    connections = ((1, 1, 1), (1, 1, 1), (0, 1, 1))     # (giver, receiver): island 2 does not give to island 0
+    connections = ((1, 1, 1), (1, 1, 1), (0, 1, 1))  # (giver, receiver): island 2 does not give to island 0
     opts = island(3, 3, connections)
     selected = share_from(opts, [[5, 3, 9, 6], [4, 30, 20, 10], [8, 1, 7, 2]])
     received = adapter.receive_shared(opts, selected, 0, 0, population(1000))
-    np.testing.assert_array_equal(received[:3, 0], [1, 100, 0])         # costs 3, 4, 5
+    np.testing.assert_array_equal(received[:3, 0], [1, 100, 0])  # costs 3, 4, 5
 
 
-@pytest.mark.xfail(strict=True, raises=IndexError, reason="ISL_modReplacement.py:108 tests s_s > Npop instead of s_s >= Npop")
+@pytest.mark.xfail(
+    strict=True, raises=IndexError, reason="ISL_modReplacement.py:108 tests s_s > Npop instead of s_s >= Npop"
+)
 def test_population_smaller_than_the_number_of_shared_solutions():
     opts = island(2, 4)
     selected = share_from(opts, [[5, 3, 9, 6], [4, 30, 20, 10]])
@@ -73,7 +79,9 @@ def test_population_smaller_than_the_number_of_shared_solutions():
     np.testing.assert_array_equal(received[:, 0], [1, 100])
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason="ISL_modSelection.py:58 assigns into sel_opt, a tuple in every preset")
+@pytest.mark.xfail(
+    strict=True, raises=TypeError, reason="ISL_modSelection.py:58 assigns into sel_opt, a tuple in every preset"
+)
 def test_preset_with_more_shared_solutions_than_members():
     opts = adapter.island_options("2M-all")
     selected = adapter.empty_shared_list(opts)

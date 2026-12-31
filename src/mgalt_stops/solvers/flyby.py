@@ -1,4 +1,5 @@
 """Arrival at a flyby planet and the gravity assist there."""
+
 import math
 
 import numpy as np
@@ -28,7 +29,7 @@ def arrival_conditions(setup: SolverSetup, jd, body, duration, mass, duty_cycle,
     controls and the spacecraft's heliocentric velocity [km/s].
     """
     position, velocity = body_state(setup.ephemeris, jd, body)
-    dv_max = duty_cycle * setup.thrust * (duration * TU) / mass / 1000      # km/s
+    dv_max = duty_cycle * setup.thrust * (duration * TU) / mass / 1000  # km/s
     x, y = limit_controls(*controls, setup.control_step)
     v_spacecraft = np.array([velocity[0] + x * dv_max, velocity[1] + y * dv_max, velocity[2]])
     return position, velocity, polar_state(position, v_spacecraft), (x, y), v_spacecraft
@@ -44,23 +45,23 @@ def gravity_assist(setup: SolverSetup, body, position, velocity, v_in, coefficie
     mu, lowest = setup.body_mu[body], setup.min_flyby_radius[body]
     speed_in, speed_planet = np.linalg.norm(v_in), np.linalg.norm(velocity)
 
-    along = velocity / speed_planet                                         # 8.75
+    along = velocity / speed_planet  # 8.75
     to_sun = -position / np.linalg.norm(position)
-    cos_alpha = np.dot(v_in, velocity) / (speed_in * speed_planet)          # 8.76
+    cos_alpha = np.dot(v_in, velocity) / (speed_in * speed_planet)  # 8.76
     if abs(cos_alpha) > 1:
         # Known issue: rounding does this when the controls are zero, and it ends the run.
         raise ZeroDivisionError(f"no flyby angle: the cosine is {cos_alpha!r}")
     alpha = math.acos(cos_alpha)
 
-    v_infinity = np.linalg.norm(v_in - velocity)                            # 8.72
-    circular_speed = math.sqrt(SUN_MU / np.linalg.norm(position))           # 8.79
-    phi_in = math.atan2(speed_in * math.sin(alpha), speed_in * math.cos(alpha) - circular_speed)    # 8.81, 8.84
+    v_infinity = np.linalg.norm(v_in - velocity)  # 8.72
+    circular_speed = math.sqrt(SUN_MU / np.linalg.norm(position))  # 8.79
+    phi_in = math.atan2(speed_in * math.sin(alpha), speed_in * math.cos(alpha) - circular_speed)  # 8.81, 8.84
     if phi_in < 0:
         phi_in = 2 * math.pi + phi_in
 
     periapsis = coefficient * (setup.soi_radius[body] - lowest) + lowest
-    excess_speed = abs(speed_in - speed_planet)                             # 8.50, 8.51
-    turn = 2 * math.asin(1 / (1 + periapsis * excess_speed**2 / mu))        # 8.54
-    phi_out = phi_in + turn                                                 # 8.85
-    v_out = v_infinity * math.cos(phi_out) * along + v_infinity * math.sin(phi_out) * to_sun        # 8.86
-    return velocity + v_out, periapsis                                      # 8.87
+    excess_speed = abs(speed_in - speed_planet)  # 8.50, 8.51
+    turn = 2 * math.asin(1 / (1 + periapsis * excess_speed**2 / mu))  # 8.54
+    phi_out = phi_in + turn  # 8.85
+    v_out = v_infinity * math.cos(phi_out) * along + v_infinity * math.sin(phi_out) * to_sun  # 8.86
+    return velocity + v_out, periapsis  # 8.87

@@ -1,4 +1,5 @@
 """Progress events, the command line and options without a Python version."""
+
 import logging
 import subprocess
 import sys
@@ -12,7 +13,11 @@ def test_progress_reports_every_step(mission):
     result, events = adapter.run_with_progress(m)
     assert {(e.migration, e.algorithm) for e in events} == {(i, a) for i in (0, 1) for a in ("GA", "DE", "PSO", "MBH")}
     assert {e.phase for e in events if e.algorithm == "MBH"} == {
-        "global search", "global basins", "local search", "local basins"}
+        "global search",
+        "global basins",
+        "local search",
+        "local basins",
+    }
     for migration in (0, 1):
         for island in range(4):
             own = [e for e in events if (e.migration, e.island) == (migration, island)]
@@ -38,8 +43,14 @@ def test_running_does_not_change_the_mission(mission):
 
 
 def test_command_line_works_in_any_directory(tmp_path):
-    out = subprocess.run([sys.executable, "-m", "mgalt_stops", "list"], cwd=tmp_path, env=adapter.command_environment(),
-                         capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        [sys.executable, "-m", "mgalt_stops", "list"],
+        cwd=tmp_path,
+        env=adapter.command_environment(),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
     assert "demo_short" in out and "demo_long" in out
 
 
@@ -60,10 +71,20 @@ def test_command_line_rejects_unknown_missions(capsys):
     assert "demo_short" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("name, value", [
-    ("GA.mate_method", "blending"), ("GA.gen_method", "natural_selection"), ("GA.gen_method", "thresholding"),
-    ("DE.sel_method", "best_so_far"), ("DE.F_method", "dither"), ("DE.surv_method", "weighted_random"),
-    ("thrust.thrust_method", "equation"), ("thrust.mdot_method", "equation"), ("solver", "LT_DIR_FSM_2D")])
+@pytest.mark.parametrize(
+    "name, value",
+    [
+        ("GA.mate_method", "blending"),
+        ("GA.gen_method", "natural_selection"),
+        ("GA.gen_method", "thresholding"),
+        ("DE.sel_method", "best_so_far"),
+        ("DE.F_method", "dither"),
+        ("DE.surv_method", "weighted_random"),
+        ("thrust.thrust_method", "equation"),
+        ("thrust.mdot_method", "equation"),
+        ("solver", "LT_DIR_FSM_2D"),
+    ],
+)
 def test_options_that_are_not_ported_say_so(mission, name, value):
     m = adapter.set_algorithms(mission("indirect_2"))
     adapter.change_input(m, name, value)

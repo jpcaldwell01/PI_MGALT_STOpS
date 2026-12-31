@@ -1,4 +1,5 @@
 """The complete description of a mission: what the user chooses before a run."""
+
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -24,25 +25,25 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class Mission:
-    bodies: Sequence[str]                   # departure, flybys and arrival, e.g. ("Earth", "Mars", "Jupiter")
-    window_start: datetime                  # earliest launch
-    window_end: datetime                    # latest launch
-    times_of_flight: Sequence[float]        # wanted for each leg [days]
-    time_margins: Sequence[tuple[float, float]]     # allowed days less and more, for each leg
+    bodies: Sequence[str]  # departure, flybys and arrival, e.g. ("Earth", "Mars", "Jupiter")
+    window_start: datetime  # earliest launch
+    window_end: datetime  # latest launch
+    times_of_flight: Sequence[float]  # wanted for each leg [days]
+    time_margins: Sequence[tuple[float, float]]  # allowed days less and more, for each leg
     thrust: ThrustOptions
     islands: IslandOptions
     ga: GAOptions | None = None
     de: DEOptions | None = None
     pso: PSOOptions | None = None
     mbh: MBHOptions | None = None
-    solver: str = INDIRECT                  # or DIRECT
+    solver: str = INDIRECT  # or DIRECT
     cost: CostOptions = field(default_factory=CostOptions)
     ephemeris: str = "JPL_Horizons"
-    constraint_pruning: bool = False        # limits thrust angles; for the direct solver
-    cluster_pruning: bool = True            # limits dates to clusters found by DE; for longer runs
-    best_leg_tracking: bool = True          # lets algorithms reuse the best legs found so far
+    constraint_pruning: bool = False  # limits thrust angles; for the direct solver
+    cluster_pruning: bool = True  # limits dates to clusters found by DE; for longer runs
+    best_leg_tracking: bool = True  # lets algorithms reuse the best legs found so far
     parallel: bool = True
-    workers: int = -1                       # processes of a parallel run, -1 for one per core
+    workers: int = -1  # processes of a parallel run, -1 for one per core
 
     def __post_init__(self):
         self.validate()
@@ -66,8 +67,10 @@ class Mission:
         for body in self.bodies:
             check_choice("body", body, tuple(BODIES))
         if not self.legs == len(self.times_of_flight) == len(self.time_margins):
-            raise ValueError(f"{len(self.bodies)} bodies need {self.legs} times of flight and margins, "
-                             f"not {len(self.times_of_flight)} and {len(self.time_margins)}")
+            raise ValueError(
+                f"{len(self.bodies)} bodies need {self.legs} times of flight and margins, "
+                f"not {len(self.times_of_flight)} and {len(self.time_margins)}"
+            )
         check_choice("solver", self.solver, (INDIRECT, DIRECT), ("LT_IN_FSM_2D", "LT_DIR_FSM_2D"))
         check_choice("ephemeris", self.ephemeris, ("JPL_Horizons",), ("jplEphem",))
         for name in ("constraint_pruning", "cluster_pruning", "best_leg_tracking", "parallel"):
@@ -81,8 +84,6 @@ class Mission:
         if self.mbh is not None:
             self._check_mbh_percentages()
         self._check_dates()
-        if self.legs == 1 and self.best_leg_tracking:
-            log.warning("Best leg tracking has no use for a single leg.")
         if self.best_leg_tracking:
             while self.islands.algorithms[0] == "MBH":
                 self.islands.algorithms.append(self.islands.algorithms.pop(0))
@@ -91,8 +92,10 @@ class Mission:
         rounds = self.islands.migrations + 1
         counts = len(self.mbh.feasibility_percent), len(self.mbh.perturbation_percent)
         if min(counts) < rounds:
-            raise ValueError(f"MBH needs {rounds} feasibility and perturbation percentages "
-                             f"(one more than the migrations), not {counts[0]} and {counts[1]}")
+            raise ValueError(
+                f"MBH needs {rounds} feasibility and perturbation percentages "
+                f"(one more than the migrations), not {counts[0]} and {counts[1]}"
+            )
         if max(counts) > rounds:
             log.warning("MBH only uses the first %d of its feasibility and perturbation percentages.", rounds)
 

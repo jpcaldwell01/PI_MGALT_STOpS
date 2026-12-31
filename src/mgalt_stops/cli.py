@@ -1,4 +1,5 @@
 """Command line: list the missions and run one."""
+
 import argparse
 import logging
 from pathlib import Path
@@ -17,13 +18,20 @@ def main(arguments=None):
         for name, mission in MISSIONS.items():
             print(f"{name:26} {mission.solver:18} {' - '.join(mission.bodies)}")
         return
-    logging.basicConfig(level=logging.WARNING if options.quiet else logging.INFO,
-                        format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+    logging.basicConfig(
+        level=logging.WARNING if options.quiet else logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S"
+    )
     run_mission(options.mission, options.seed, options.parallel, options.workers, options.plots, options.save_plots)
 
 
-def run_mission(name: str, seed: int | None = None, parallel: bool | None = None, workers: int | None = None,
-                plots: bool = True, save_plots: Path | None = None) -> RunResult:
+def run_mission(
+    name: str,
+    seed: int | None = None,
+    parallel: bool | None = None,
+    workers: int | None = None,
+    plots: bool = True,
+    save_plots: Path | None = None,
+) -> RunResult:
     """Run a mission that comes with the package, print the report and show or save the plots.
 
     ``parallel`` and ``workers`` replace the settings of the mission.

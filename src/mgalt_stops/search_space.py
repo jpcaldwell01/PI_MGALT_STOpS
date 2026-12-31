@@ -1,4 +1,5 @@
 """Limits of every variable of a member."""
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -9,15 +10,15 @@ from mgalt_stops.ephemeris.tables import Ephemeris
 from mgalt_stops.solvers.layout import GeneLayout, gene_layout
 from mgalt_stops.solvers.setup import DIRECT
 
-PRUNED_ANGLES = (-45, 75)       # thrust angle from the direction of flight [deg]
+PRUNED_ANGLES = (-45, 75)  # thrust angle from the local horizontal [deg]
 
 
 @dataclass
 class SearchSpace:
     layout: GeneLayout
-    low: np.ndarray             # (genes,)
+    low: np.ndarray  # (genes,)
     high: np.ndarray
-    pruned_low: np.ndarray      # smaller limits, after cluster pruning
+    pruned_low: np.ndarray  # smaller limits, after cluster pruning
     pruned_high: np.ndarray
 
     @property
@@ -30,8 +31,9 @@ def search_space(mission: Mission, ephemeris: Ephemeris) -> SearchSpace:
     """Limits from the launch window, the times of flight and the solver's steering variables."""
     direct = mission.solver == DIRECT
     if direct and mission.thrust.method != "variable":
-        raise NotImplementedError("the direct solver with thrust method 'constant' (on or off) is not ported to Python "
-                                  "yet; use 'variable'")
+        raise NotImplementedError(
+            "the direct solver with thrust method 'constant' (on or off) is not ported to Python yet; use 'variable'"
+        )
     if direct and mission.thrust.segments % 2:
         raise ValueError("the direct solver needs an even number of segments")
 
@@ -61,6 +63,6 @@ def _angles(mission, ephemeris, leg):
     outer planet and only slow down on the way to an inner one."""
     if not mission.constraint_pruning:
         return 0, 360
-    start, end = (np.linalg.norm(ephemeris.positions[3 * body: 3 * body + 3, 0]) for body in (leg, leg + 1))
+    start, end = (np.linalg.norm(ephemeris.positions[3 * body : 3 * body + 3, 0]) for body in (leg, leg + 1))
     turn = 0 if start < end else 180
     return PRUNED_ANGLES[0] + turn, PRUNED_ANGLES[1] + turn

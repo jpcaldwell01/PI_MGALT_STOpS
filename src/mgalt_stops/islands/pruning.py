@@ -1,4 +1,5 @@
 """Pruning of the launch window and the times of flight to where the members gather."""
+
 import logging
 
 import numpy as np
@@ -8,9 +9,9 @@ from mgalt_stops.ephemeris.dates import from_jd
 
 log = logging.getLogger(__name__)
 
-RADIUS = 7.5            # members this close are neighbours [days]
-NEIGHBOURS = 10         # that make a member the core of a cluster
-SMALLEST_SHARE = 0.1    # of all members, for a cluster to count
+RADIUS = 7.5  # members this close are neighbours [days]
+NEIGHBOURS = 10  # that make a member the core of a cluster
+SMALLEST_SHARE = 0.1  # of all members, for a cluster to count
 
 
 def prune_to_clusters(problem, dates):
@@ -23,8 +24,9 @@ def prune_to_clusters(problem, dates):
     columns = space.layout.dates[: problem.setup.legs + 1]
     dates = dates[:, : len(columns)]
     labels = DBSCAN(eps=RADIUS, min_samples=NEIGHBOURS, n_jobs=-1).fit(dates).labels_
-    clusters = [label for label in np.unique(labels)
-                if label != -1 and np.sum(labels == label) >= SMALLEST_SHARE * len(dates)]
+    clusters = [
+        label for label in np.unique(labels) if label != -1 and np.sum(labels == label) >= SMALLEST_SHARE * len(dates)
+    ]
     problem.clusters_found = bool(clusters)
     if not clusters:
         log.info("Cluster pruning found no clusters.")
@@ -32,6 +34,9 @@ def prune_to_clusters(problem, dates):
     inside = dates[np.isin(labels, clusters)]
     space.pruned_low[columns] = inside.min(axis=0)
     space.pruned_high[columns] = inside.max(axis=0)
-    log.info("Cluster pruning found %d cluster(s): departure %s, times of flight %s", len(clusters),
-             " to ".join(str(from_jd(jd).date()) for jd in (inside[:, 0].min(), inside[:, 0].max())),
-             ", ".join(f"{column.min():.2f} to {column.max():.2f} days" for column in inside[:, 1:].T))
+    log.info(
+        "Cluster pruning found %d cluster(s): departure %s, times of flight %s",
+        len(clusters),
+        " to ".join(str(from_jd(jd).date()) for jd in (inside[:, 0].min(), inside[:, 0].max())),
+        ", ".join(f"{column.min():.2f} to {column.max():.2f} days" for column in inside[:, 1:].T),
+    )

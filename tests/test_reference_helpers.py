@@ -1,16 +1,19 @@
 """Deterministic helpers must reproduce the values stored before the refactoring."""
+
 import adapter
 import numpy as np
 import pytest
 from compare import assert_between
 from reference_data import HELPERS
 
-RTOL = 1e-10    # plain algebra; leaves room for another order of operations
+RTOL = 1e-10  # plain algebra; leaves room for another order of operations
 
 
 def cases(name, label=lambda c: None):
     found = HELPERS[name]
-    return pytest.mark.parametrize("case", found, ids=[f"{i}{'-' + label(c) if label(c) else ''}" for i, c in enumerate(found)])
+    return pytest.mark.parametrize(
+        "case", found, ids=[f"{i}{'-' + label(c) if label(c) else ''}" for i, c in enumerate(found)]
+    )
 
 
 def close(actual, expected, rtol=RTOL, atol=1e-12):
@@ -62,14 +65,18 @@ def test_initial_conditions(mission, case):
 
 @cases("flyby_arrival_conditions")
 def test_flyby_arrival_conditions(mission, case):
-    actual = adapter.flyby_arrival_conditions(mission(case["spec"]), case["jd"], case["body"], case["tof_days"], case["mass"], case["control"])
+    actual = adapter.flyby_arrival_conditions(
+        mission(case["spec"]), case["jd"], case["body"], case["tof_days"], case["mass"], case["control"]
+    )
     close_dict(actual, case["expected"])
     assert np.linalg.norm(actual["control"]) <= 1
 
 
 @cases("gravity_assist")
 def test_gravity_assist(mission, case):
-    actual = adapter.gravity_assist(mission(case["spec"]), *(case[k] for k in ("body", "r", "v", "v_spacecraft", "coefficient")))
+    actual = adapter.gravity_assist(
+        mission(case["spec"]), *(case[k] for k in ("body", "r", "v", "v_spacecraft", "coefficient"))
+    )
     # acos of a number near 1 loses digits, hence 1e-9 km/s.
     close_dict(actual, case["expected"], atol=1e-9)
 
@@ -81,7 +88,9 @@ def test_helio_to_lvlh(mission, case):
 
 @cases("match_cost", lambda c: f"{len(c['radius'])}legs")
 def test_match_cost(mission, case):
-    total, legs = adapter.match_cost(mission(case["spec"]), *(case[k] for k in ("radius", "angle", "v_rad", "v_tan", "time")))
+    total, legs = adapter.match_cost(
+        mission(case["spec"]), *(case[k] for k in ("radius", "angle", "v_rad", "v_tan", "time"))
+    )
     close(total, case["expected"]["total"])
     close(legs, case["expected"]["legs"])
 
@@ -89,13 +98,19 @@ def test_match_cost(mission, case):
 @cases("state_derivative", lambda c: c["spec"]["solver"][6:8])
 def test_state_derivative(mission, case):
     """Equations of motion, to full precision. Integration error cannot hide a change here."""
-    close(adapter.state_derivative(mission(case["spec"]), case["state"], case.get("thrust"), case.get("angle")),
-          case["expected"], rtol=1e-12, atol=1e-15)
+    close(
+        adapter.state_derivative(mission(case["spec"]), case["state"], case.get("thrust"), case.get("angle")),
+        case["expected"],
+        rtol=1e-12,
+        atol=1e-15,
+    )
 
 
 @cases("is_feasible", lambda c: c["label"].replace(" ", "_"))
 def test_is_feasible(mission, case):
-    actual = adapter.is_feasible(mission(case["spec"]), *(case[k] for k in ("dates", "forward_end", "backward_end", "tolerance", "percent")))
+    actual = adapter.is_feasible(
+        mission(case["spec"]), *(case[k] for k in ("dates", "forward_end", "backward_end", "tolerance", "percent"))
+    )
     assert actual == case["expected"]
 
 
@@ -114,5 +129,7 @@ def test_option_presets():
 
     assert plain(presets) == stored["algorithms"]
     assert {n: plain(adapter.island_options(n)) for n in stored["islands"]} == stored["islands"]
-    assert {n: plain(adapter.thrust_options(n, [752, 1448], [[100, 100], [300, 300]])) for n in stored["thrust"]} == stored["thrust"]
+    assert {
+        n: plain(adapter.thrust_options(n, [752, 1448], [[100, 100], [300, 300]])) for n in stored["thrust"]
+    } == stored["thrust"]
     assert plain(adapter.cost_options(adapter.INDIRECT)) == stored["cost"]

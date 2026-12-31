@@ -1,4 +1,5 @@
 """Repair of the dates of a member after its variables have been changed."""
+
 from mgalt_stops.solvers.setup import DIRECT
 
 

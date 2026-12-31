@@ -1,4 +1,5 @@
 """Checks that need no stored values: conservation laws and solver bookkeeping."""
+
 import adapter
 import numpy as np
 import pytest
@@ -63,15 +64,17 @@ def test_coasting_conserves_energy_and_angular_momentum(mission):
     x = random_member(m)
     for leg in range(m.legs):
         first = m.departure_index(leg) + 1
-        x[first: first + 2 * m.spec["thrust"]["Nseg"]: 2] = 0.0
+        x[first : first + 2 * m.spec["thrust"]["Nseg"] : 2] = 0.0
     t = adapter.evaluate(m, x)
     mu = adapter.sun_mu(m)
     for start, end in ((t.forward_start, t.forward_end), (t.backward_start, t.backward_end)):
+
         def energy(s):
             return (s[:, 2] ** 2 + s[:, 3] ** 2) / 2 - mu / s[:, 0]
+
         np.testing.assert_allclose(energy(end), energy(start), rtol=1e-6)
         np.testing.assert_allclose(end[:, 0] * end[:, 3], start[:, 0] * start[:, 3], rtol=1e-6)
-    assert t.forward_end[0, 4] == m.spec["thrust"]["m0"]        # an engine that is off burns nothing
+    assert t.forward_end[0, 4] == m.spec["thrust"]["m0"]  # an engine that is off burns nothing
 
 
 @pytest.mark.parametrize("name", ["indirect_2", "direct_2"])
@@ -99,16 +102,31 @@ def dead_genes(m, genes):
     return dead
 
 
-@pytest.mark.parametrize("name, genes", [
-    pytest.param("indirect_1", range(8), marks=pytest.mark.xfail(
-        strict=True, reason="MGALT_IN_FBSM_2D.py:184-186 reads the arrival costates from genes 4, 3, 2 instead of 4, 5, 6")),
-    ("indirect_2", range(19)),
-    pytest.param("indirect_5", range(11, 22), marks=pytest.mark.xfail(
-        strict=True, reason="MGALT_IN_FBSM_2D.py:380-382 and 415-417 give middle legs the costates of the last and first leg")),
-    ("direct_1", range(0, 62, 7)),
-    ("direct_2", range(0, 127, 14)),
-    ("direct_5", range(65, 130, 13)),
-])
+@pytest.mark.parametrize(
+    "name, genes",
+    [
+        pytest.param(
+            "indirect_1",
+            range(8),
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="MGALT_IN_FBSM_2D.py:184-186 reads the arrival costates from genes 4, 3, 2 instead of 4, 5, 6",
+            ),
+        ),
+        ("indirect_2", range(19)),
+        pytest.param(
+            "indirect_5",
+            range(11, 22),
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="MGALT_IN_FBSM_2D.py:380-382, 415-417 give middle legs the costates of the last and first leg",
+            ),
+        ),
+        ("direct_1", range(0, 62, 7)),
+        ("direct_2", range(0, 127, 14)),
+        ("direct_5", range(65, 130, 13)),
+    ],
+)
 def test_every_gene_affects_the_cost(mission, name, genes):
     assert dead_genes(mission(name), genes) == []
 
@@ -123,15 +141,20 @@ def test_failed_indirect_integration_gives_the_failure_cost(mission):
     assert np.sum(result[2]) == pytest.approx(adapter.FAILED_INDIRECT_COST)
 
 
-@pytest.mark.xfail(strict=True, reason="MGALT_DIR_FBSM_2D returns 2 values on its NaN early exits (roadmap); callers unpack 3")
+@pytest.mark.xfail(
+    strict=True, reason="MGALT_DIR_FBSM_2D returns 2 values on its NaN early exits (roadmap); callers unpack 3"
+)
 def test_failed_direct_integration_returns_three_values(mission):
     m = adapter.set_algorithms(mission("direct_2"))
-    adapter.change_input(m, "thrust.m0", np.nan)    # the solver only looks for NaN in the mass
+    adapter.change_input(m, "thrust.m0", np.nan)  # the solver only looks for NaN in the mass
     assert len(adapter.raw_solver_result(m, random_member(m))) == 3
 
 
-@pytest.mark.xfail(strict=True, raises=ZeroDivisionError,
-                   reason="MGALT_conditionsGravityAssist.py:74-78: with zero control the cosine rounds above 1 and the run aborts")
+@pytest.mark.xfail(
+    strict=True,
+    raises=ZeroDivisionError,
+    reason="MGALT_conditionsGravityAssist.py:74-78: with zero control the cosine rounds above 1 and the run aborts",
+)
 def test_flyby_without_velocity_change(mission):
     m = mission("indirect_5")
     for _ in range(20):
@@ -149,10 +172,10 @@ def test_planet_position_between_ephemeris_samples(mission):
     mu, t = adapter.sun_mu_km(m), 8640.0
     for body in range(3):
         for i in (500, 1500, 2500, 3500):
-            r0, v0 = r[3 * body: 3 * body + 3, i], v[3 * body: 3 * body + 3, i]
+            r0, v0 = r[3 * body : 3 * body + 3, i], v[3 * body : 3 * body + 3, i]
             d = np.linalg.norm(r0)
             acceleration = -mu * r0 / d**3
             jerk = -mu * (v0 / d**3 - 3 * r0 * (r0 @ v0) / d**5)
             expected = r0 + v0 * t + acceleration * t**2 / 2 + jerk * t**3 / 6
             position, _ = adapter.body_state(m, jd[i] + t / 86400, body)
-            assert np.abs(position - expected).max() < 0.01     # km
+            assert np.abs(position - expected).max() < 0.01  # km

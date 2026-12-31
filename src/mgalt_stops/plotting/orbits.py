@@ -1,4 +1,5 @@
 """Plots of the best trajectory and its thrust angle."""
+
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.integrate import odeint
@@ -9,7 +10,7 @@ from mgalt_stops.solvers.result import SegmentedArc
 
 SUN_COLOR = (0.95, 0.95, 0)
 ARROW_COLOR = (0, 0.5, 0)
-ORBIT_MARGIN = 1.01     # draws a little more than one revolution, so that the orbits close
+ORBIT_MARGIN = 1.01  # draws a little more than one revolution, so that the orbits close
 TERMINAL = {"color": "black", "marker": "d", "linestyle": "none"}
 
 
@@ -22,7 +23,7 @@ def plot_trajectory(result):
     """Orbits of the planets and the trajectory, seen from above the ecliptic."""
     mission, legs = result.problem.mission, result.best.legs
     colors = leg_colors()
-    figure, axes = plt.subplots()
+    figure, axes = plt.subplots(layout="constrained")
     axes.plot(0, 0, ".", color=SUN_COLOR, markersize=40, label="Sun")
     planets = [legs[0].departure_planet] + [leg.arrival_planet for leg in legs]
     for i, (name, planet) in enumerate(zip(mission.bodies, planets, strict=True)):
@@ -33,8 +34,7 @@ def plot_trajectory(result):
     axes.set(title=f"Low-Thrust Trajectory ({mission.solver})", xlabel="X Position (AU)", ylabel="Y Position (AU)")
     axes.set_aspect(1)
     axes.grid()
-    axes.legend(loc="center left", bbox_to_anchor=(1, 0.5))
-    figure.set_layout_engine("tight")
+    figure.legend(loc="outside right center")
     return figure
 
 
@@ -75,10 +75,10 @@ def _cartesian(states):
 
 
 def plot_thrust_angle(result):
-    """Angle between the thrust and the direction of flight, from departure to arrival."""
+    """Thrust angle from the local horizontal (outwards is positive), from departure to arrival."""
     mission, legs = result.problem.mission, result.best.legs
     colors = leg_colors()
-    figure, axes = plt.subplots()
+    figure, axes = plt.subplots(layout="constrained")
     departure = 0
     for i, leg in enumerate(legs):
         label = f"Transfer {mission.bodies[i]} to {mission.bodies[i + 1]}"
@@ -87,16 +87,20 @@ def plot_thrust_angle(result):
         for arc, start in ((leg.forward, departure), (leg.backward, departure + half)):
             times, angles = _thrust_angles(arc)
             axes.plot(start + times, angles, color=colors[i + 1], linewidth=2, label=label)
-            label = None    # once in the legend is enough
+            label = None  # once in the legend is enough
             axes.plot(start + times[-1], angles[-1], **TERMINAL)
         departure += 2 * half
     axes.plot([], [], label="Terminal Points", **TERMINAL)
     lowest = -45 if isinstance(legs[0].forward, SegmentedArc) else 0
-    axes.set(title=f"Thruster Pointing Angle ({mission.solver})", xlabel="Time (TU)", ylabel=r"$\phi$ (deg)",
-             ylim=(lowest, 360), yticks=range(lowest, 361, 45))
+    axes.set(
+        title=f"Thruster Pointing Angle ({mission.solver})",
+        xlabel="Time (TU)",
+        ylabel=r"$\phi$ (deg)",
+        ylim=(lowest, 360),
+        yticks=range(lowest, 361, 45),
+    )
     axes.grid()
-    axes.legend(loc="center left", bbox_to_anchor=(1, 0.5))
-    figure.set_layout_engine("tight")
+    figure.legend(loc="outside right center")
     return figure
 
 

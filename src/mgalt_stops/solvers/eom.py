@@ -3,6 +3,7 @@
 Trajectory states are radius [DU], angle [deg], radial and tangential velocity [DU/TU]
 and mass [kg]. Thrust is a force in kg*DU/TU^2 and mass flow is in kg/TU.
 """
+
 import math
 
 SMALLEST_COSTATE = 1e-15

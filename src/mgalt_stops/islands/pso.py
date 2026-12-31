@@ -1,4 +1,5 @@
 """Particle swarm island."""
+
 import numpy as np
 
 from mgalt_stops.islands.best_legs import departure_order, substitute_first_legs, substitute_last_leg
@@ -61,7 +62,7 @@ def run_pso(run: IslandRun) -> IslandResult:
         problem.best_legs.remember(members, leg_costs)
         for bee in np.flatnonzero(costs < swarm.own_best_costs):
             swarm.own_best[bee] = swarm.positions[bee]
-            swarm.own_best_costs[bee] = int(costs[bee])     # known issue: loses the decimals
+            swarm.own_best_costs[bee] = int(costs[bee])  # known issue: loses the decimals
         run.report_generation(step + 1, options.steps, costs)
         best.update(costs, members)
         move(problem, run.rng, swarm)
@@ -83,9 +84,11 @@ def move(problem, rng, swarm):
             swarm.known_best_costs[bee] = swarm.costs[informant]
 
         position = swarm.positions[bee]
-        velocity = (options.own_confidence * swarm.velocities[bee]
-                    + rng.random() * pull * (swarm.own_best[bee] - position)
-                    + rng.random() * pull * (swarm.known_best[bee] - position))
+        velocity = (
+            options.own_confidence * swarm.velocities[bee]
+            + rng.random() * pull * (swarm.own_best[bee] - position)
+            + rng.random() * pull * (swarm.known_best[bee] - position)
+        )
         position = position + velocity
         if problem.mission.best_leg_tracking:
             substitute_first_legs(problem.best_legs, rng, position, order)

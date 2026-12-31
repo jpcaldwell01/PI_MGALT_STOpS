@@ -1,4 +1,5 @@
 """A mission prepared for a run: planet data, limits, solver input and what the islands learn."""
+
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
@@ -22,7 +23,7 @@ class Problem:
     setup: SolverSetup
     space: SearchSpace
     best_legs: BestLegs
-    clusters_found: bool | None = None      # by cluster pruning, None if it has not run
+    clusters_found: bool | None = None  # by cluster pruning, None if it has not run
 
 
 def build_problem(mission: Mission) -> Problem:
@@ -47,8 +48,12 @@ def solver_setup(mission: Mission, ephemeris: Ephemeris) -> SolverSetup:
         mass_flow=thrust.mass_flow,
         duty_cycle=thrust.duty_cycle if thrust.duty_cycle_method == "constant" else None,
         launch_dv=(thrust.launch_dv_radial, thrust.launch_dv_tangential),
-        tolerances=(cost.radius_tolerance, cost.angle_tolerance,
-                    cost.radial_velocity_tolerance, cost.tangential_velocity_tolerance),
+        tolerances=(
+            cost.radius_tolerance,
+            cost.angle_tolerance,
+            cost.radial_velocity_tolerance,
+            cost.tangential_velocity_tolerance,
+        ),
         weights=(cost.radius_weight, cost.angle_weight, cost.radial_velocity_weight, cost.tangential_velocity_weight),
         time_weight=cost.time_weight,
         time_tolerance=cost.time_tolerance,

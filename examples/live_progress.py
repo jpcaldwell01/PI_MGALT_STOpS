@@ -1,4 +1,5 @@
 """Follow a run with a function of your own, which gets every step of every island."""
+
 from mgalt_stops.missions import get_mission
 from mgalt_stops.optimizer import optimize
 from mgalt_stops.progress import Progress

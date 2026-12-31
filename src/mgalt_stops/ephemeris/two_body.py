@@ -1,4 +1,5 @@
 """Two-body motion around the Sun."""
+
 import math
 
 

@@ -3,6 +3,7 @@
 Each leg is integrated forward from its departure planet and backward from its arrival
 planet to the match point in the middle. The cost is the gap between both arcs.
 """
+
 from typing import Protocol
 
 import numpy as np
@@ -39,7 +40,7 @@ def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: 
     position, velocity, polar = planet_conditions(setup, member[0], 0)
     v_rad, v_tan = (v + dv * (TU / AU) for v, dv in zip(polar[2:], setup.launch_dv, strict=True))
     mass = setup.mass
-    v_spacecraft = None     # set at each flyby
+    v_spacecraft = None  # set at each flyby
 
     for leg in range(setup.legs):
         departure = member[layout.departure(leg)]
@@ -54,7 +55,8 @@ def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: 
 
         if leg < setup.legs - 1:
             position, velocity, polar, controls, v_spacecraft = arrival_conditions(
-                setup, arrival, leg + 1, *steering.flyby_engine(leg, mass), member[layout.controls(leg)].tolist())
+                setup, arrival, leg + 1, *steering.flyby_engine(leg, mass), member[layout.controls(leg)].tolist()
+            )
             member[layout.controls(leg)] = controls
         else:
             position, velocity, polar = planet_conditions(setup, arrival, leg + 1)
@@ -65,8 +67,15 @@ def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: 
     backward_end = np.array([leg.backward.end for leg in legs])
     times = np.array([steering.flight_times(leg) for leg in range(setup.legs)])
     costs = match_costs(setup, _angle_in_circle(forward_end), _angle_in_circle(backward_end), times)
-    return Evaluation(np.sum(costs), costs, member, np.array([(leg.departure, leg.arrival) for leg in legs]),
-                      forward_end, backward_end, tuple(legs))
+    return Evaluation(
+        np.sum(costs),
+        costs,
+        member,
+        np.array([(leg.departure, leg.arrival) for leg in legs]),
+        forward_end,
+        backward_end,
+        tuple(legs),
+    )
 
 
 def _angle_in_circle(states):

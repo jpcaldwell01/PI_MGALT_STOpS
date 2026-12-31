@@ -1,4 +1,5 @@
 """Figures of a finished run."""
+
 from mgalt_stops.plotting.costs import plot_leg_costs
 from mgalt_stops.plotting.orbits import plot_thrust_angle, plot_trajectory
 

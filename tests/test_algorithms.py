@@ -1,4 +1,5 @@
 """Promises every island must keep, checked on tiny runs of GA, DE, PSO and MBH."""
+
 import adapter
 import numpy as np
 import pytest
@@ -19,8 +20,13 @@ def chain(mission):
     def run(parallel):
         if parallel not in cache:
             np.random.seed(11)
-            m = adapter.set_algorithms(mission("indirect_2"), parallel=parallel, islands=ISLANDS,
-                                       migrations=MIGRATIONS - 1, MBH={"feas_tol": 1.0})
+            m = adapter.set_algorithms(
+                mission("indirect_2"),
+                parallel=parallel,
+                islands=ISLANDS,
+                migrations=MIGRATIONS - 1,
+                MBH={"feas_tol": 1.0},
+            )
             selected, results = adapter.empty_selection(m), {}
             for migration in range(MIGRATIONS):
                 for name in ISLANDS:
@@ -30,6 +36,7 @@ def chain(mission):
                     results[migration, name].counted = None if parallel else len(calls)
             cache[parallel] = results
         return cache[parallel]
+
     return run
 
 
@@ -125,8 +132,16 @@ def test_best_solutions_are_offered_to_the_other_islands(chain, name, parallel):
 
 # ---- Other missions ------------------------------------------------------------ #
 
-@pytest.mark.parametrize("name, solver_mission", [
-    (island, m) for m in ("indirect_1", "direct_1", "direct_2") for island in ISLANDS if (island, m) != ("PSO", "direct_1")])
+
+@pytest.mark.parametrize(
+    "name, solver_mission",
+    [
+        (island, m)
+        for m in ("indirect_1", "direct_1", "direct_2")
+        for island in ISLANDS
+        if (island, m) != ("PSO", "direct_1")
+    ],
+)
 def test_islands_on_other_missions(mission, name, solver_mission):
     m = adapter.set_algorithms(mission(solver_mission), migrations=0, MBH={"feas_tol": 1.0, "N1_Outer": 4})
     adapter.set_leg_substitution(m, 0.0)
@@ -143,8 +158,11 @@ def test_islands_with_five_transfers(mission, name):
     assert_valid(m, adapter.run_island(m, name))
 
 
-@pytest.mark.xfail(strict=True, reason="genPopn.py:239-259 leaves the PSO population at the lower limits for one direct "
-                                       "transfer, so the first time step reports costs of other members")
+@pytest.mark.xfail(
+    strict=True,
+    reason="genPopn.py:239-259 leaves the PSO population at the lower limits for one direct "
+    "transfer, so the first time step reports costs of other members",
+)
 def test_pso_reports_the_right_member_for_one_direct_transfer(mission):
     m = adapter.set_algorithms(mission("direct_1"), migrations=0, PSO={"tspan": 1})
     assert_valid(m, adapter.run_island(m, "PSO"))
@@ -152,25 +170,46 @@ def test_pso_reports_the_right_member_for_one_direct_transfer(mission):
 
 # ---- Starting populations -------------------------------------------------------- #
 
+
 def dates_are_consistent(m, members):
-    return all(abs(x[m.departure_index(leg)] - x[m.departure_index(leg - 1)] - x[m.tof_index(leg - 1)]) < 1e-6
-               for x in members for leg in range(1, m.legs))
+    return all(
+        abs(x[m.departure_index(leg)] - x[m.departure_index(leg - 1)] - x[m.tof_index(leg - 1)]) < 1e-6
+        for x in members
+        for leg in range(1, m.legs)
+    )
 
 
-@pytest.mark.parametrize("name, solver_mission", [
-    pytest.param(a, s, marks=[pytest.mark.xfail(strict=True, reason="genPopn.py:257 writes the flyby date over the leg's own "
-                                                                    "departure date instead of the next one")]
-                 if (a, s) == ("PSO", "direct_5") else [])
-    for s in ("indirect_1", "indirect_2", "indirect_5", "direct_2", "direct_5") for a in ISLANDS])
+@pytest.mark.parametrize(
+    "name, solver_mission",
+    [
+        pytest.param(
+            a,
+            s,
+            marks=[
+                pytest.mark.xfail(
+                    strict=True,
+                    reason="genPopn.py:257 writes the flyby date over the leg's own "
+                    "departure date instead of the next one",
+                )
+            ]
+            if (a, s) == ("PSO", "direct_5")
+            else [],
+        )
+        for s in ("indirect_1", "indirect_2", "indirect_5", "direct_2", "direct_5")
+        for a in ISLANDS
+    ],
+)
 def test_starting_population(mission, name, solver_mission):
-    m = adapter.set_algorithms(mission(solver_mission), GA={"Npop": 40}, DE={"Npop": 40}, PSO={"Npop": 40}, MBH={"N1_Outer": 40})
+    m = adapter.set_algorithms(
+        mission(solver_mission), GA={"Npop": 40}, DE={"Npop": 40}, PSO={"Npop": 40}, MBH={"N1_Outer": 40}
+    )
     population, evaluated = adapter.generate_population(m, name)
     np.testing.assert_array_equal(population, evaluated)
     assert population.shape == (40, len(m.low))
     assert (population >= m.low - 1e-6).all() and (population <= m.high + 1e-6).all()
     assert dates_are_consistent(m, population)
     spread = (population.max(axis=0) - population.min(axis=0)) / np.where(m.high > m.low, m.high - m.low, 1)
-    assert spread[m.high > m.low].min() > 0.4        # the whole range is used
+    assert spread[m.high > m.low].min() > 0.4  # the whole range is used
 
 
 @pytest.mark.xfail(strict=True, reason="genPopn.py:297 assumes 30 segments")
@@ -182,6 +221,7 @@ def test_mbh_starting_population_with_other_segment_counts(mission):
 
 
 # ---- Operators ----------------------------------------------------------------------- #
+
 
 @pytest.mark.parametrize("solver_mission", ["indirect_1", "indirect_2", "indirect_5", "direct_2"])
 def test_ga_children_are_valid_and_mix_their_parents(mission, solver_mission):
@@ -206,7 +246,7 @@ def test_mbh_perturbation_is_small_and_valid(mission, solver_mission):
         y = adapter.mbh_perturb(m, x, percent)
         assert (y >= m.low - 1e-6).all() and (y <= m.high + 1e-6).all()
         assert dates_are_consistent(m, [y])
-        assert abs(y[0] - x[0]) <= percent * (m.high[0] - m.low[0]) + 1e-6      # share of the launch window
+        assert abs(y[0] - x[0]) <= percent * (m.high[0] - m.low[0]) + 1e-6  # share of the launch window
         genes = [i for i in range(len(x)) if i not in {m.departure_index(leg) for leg in range(m.legs)}]
         assert (abs(y - x)[genes] <= percent * abs(x[genes]) + 1e-9).all()
         assert not np.array_equal(x, y)
@@ -219,8 +259,8 @@ def test_mbh_basin_returns_its_best_member(mission, loop):
     before = adapter.evaluate(m, start).cost
     with adapter.count_evaluations(m) as calls:
         cost, best, legs, evaluations = adapter.mbh_basin(m, start, loop)
-    assert evaluations == len(calls) - 1            # one call was the starting point
-    assert cost < before                            # with this seed the search finds something better
+    assert evaluations == len(calls) - 1  # one call was the starting point
+    assert cost < before  # with this seed the search finds something better
     again = adapter.evaluate(m, best)
     assert again.cost == pytest.approx(cost, rel=1e-9)
     np.testing.assert_allclose(again.leg_costs, legs, rtol=1e-9)
@@ -234,12 +274,15 @@ def test_mbh_skips_the_basins_when_nothing_is_feasible(mission):
     assert_valid(m, result)
 
 
-@pytest.mark.xfail(strict=True, reason="MGALT_MBH.py:100-111 swaps in remembered legs without repairing the dates, so a "
-                                       "leg can depart before the previous one arrives")
+@pytest.mark.xfail(
+    strict=True,
+    reason="MGALT_MBH.py:100-111 swaps in remembered legs without repairing the dates, so a "
+    "leg can depart before the previous one arrives",
+)
 def test_mbh_leg_swaps_keep_dates_consistent(mission):
     m = adapter.set_algorithms(mission("indirect_2"), migrations=0, MBH={"feas_tol": 0.0})
     adapter.set_leg_substitution(m, 0.0)
-    adapter.run_island(m, "GA")                     # fills the best-leg memory
+    adapter.run_island(m, "GA")  # fills the best-leg memory
     adapter.set_leg_substitution(m, 0.5)
     result = adapter.run_island(m, "MBH")
     assert dates_are_consistent(m, result.members)
@@ -247,10 +290,23 @@ def test_mbh_leg_swaps_keep_dates_consistent(mission):
 
 # ---- Best-leg memory ------------------------------------------------------------------ #
 
-@pytest.mark.parametrize("name", [
-    "GA", "PSO", "MBH",
-    pytest.param("DE", marks=pytest.mark.xfail(strict=True, reason="MGALT_DE.py:199-201 pairs the survivors with the leg costs "
-                                                                   "of the trial members, which are in another order"))])
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "GA",
+        "PSO",
+        "MBH",
+        pytest.param(
+            "DE",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="MGALT_DE.py:199-201 pairs the survivors with the leg costs "
+                "of the trial members, which are in another order",
+            ),
+        ),
+    ],
+)
 def test_remembered_legs_have_their_reported_cost(mission, name):
     m = adapter.set_algorithms(mission("indirect_2"), migrations=0, MBH={"feas_tol": 1.0})
     adapter.set_leg_substitution(m, 0.0)
@@ -275,6 +331,7 @@ def test_best_leg_memory_keeps_the_cheapest_of_each_leg(mission):
 
 
 # ---- Reproducibility ---------------------------------------------------------------------- #
+
 
 @in_both_modes
 @each_island

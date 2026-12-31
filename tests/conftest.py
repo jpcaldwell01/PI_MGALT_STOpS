@@ -18,6 +18,7 @@ def seed():
 def close_figures():
     yield
     import matplotlib.pyplot as plt
+
     plt.close("all")
 
 

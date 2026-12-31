@@ -1,4 +1,5 @@
 """Differential evolution island."""
+
 import numpy as np
 
 from mgalt_stops.islands.best_legs import departure_order, substitute_first_legs, substitute_last_leg
@@ -9,7 +10,7 @@ from mgalt_stops.islands.pruning import prune_to_clusters
 from mgalt_stops.islands.random import random_float, random_int
 from mgalt_stops.islands.sharing import BestSolutions
 
-PRUNING_MIGRATION = 1       # the round after which the limits are pruned
+PRUNING_MIGRATION = 1  # the round after which the limits are pruned
 
 
 def run_de(run: IslandRun) -> IslandResult:
@@ -26,8 +27,9 @@ def run_de(run: IslandRun) -> IslandResult:
 
         trials = trial_members(problem, run.rng, best.members, best.costs)
         trial_costs, leg_costs = run.evaluate(trials)
-        members, costs = survivors(options, run.rng, np.vstack((best.members, trials)),
-                                   np.concatenate((best.costs, trial_costs)))
+        members, costs = survivors(
+            options, run.rng, np.vstack((best.members, trials)), np.concatenate((best.costs, trial_costs))
+        )
         # Known issue: these are the leg costs of the trial members, not of the survivors.
         problem.best_legs.remember(members, leg_costs)
         run.record(costs, leg_costs)

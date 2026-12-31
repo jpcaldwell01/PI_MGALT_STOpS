@@ -1,16 +1,26 @@
 """Complete tiny runs through the real entry points, without a display."""
+
 import adapter
 import numpy as np
 import pytest
 
 
-@pytest.mark.parametrize("program, name, parallel", [
-    ("main", "indirect_2", False),
-    pytest.param("demo", "indirect_2", True, marks=pytest.mark.slow),
-    pytest.param("main", "direct_2", False, marks=pytest.mark.slow)])
+@pytest.mark.parametrize(
+    "program, name, parallel",
+    [
+        ("main", "indirect_2", False),
+        pytest.param("demo", "indirect_2", True, marks=pytest.mark.slow),
+        pytest.param("main", "direct_2", False, marks=pytest.mark.slow),
+    ],
+)
 def test_complete_run(mission, monkeypatch, capsys, program, name, parallel):
-    m = adapter.set_algorithms(mission(name), parallel=parallel, islands=("DE", "GA", "PSO", "MBH"), migrations=1,
-                               MBH={"feas_tol": 1.0, "N1_Outer": 4, "N2_Outer": 1})
+    m = adapter.set_algorithms(
+        mission(name),
+        parallel=parallel,
+        islands=("DE", "GA", "PSO", "MBH"),
+        migrations=1,
+        MBH={"feas_tol": 1.0, "N1_Outer": 4, "N2_Outer": 1},
+    )
     adapter.change_input(m, "cluster_Pruning", "y")
 
     best = adapter.run_program(program, m, monkeypatch)
