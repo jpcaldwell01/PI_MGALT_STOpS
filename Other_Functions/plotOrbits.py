@@ -55,6 +55,14 @@ from Other_Functions.orbit3D import orbit3D
 import pylab as p
 
  
+def maximizeWindow():
+    # Only Qt windows can be maximized this way. Without a display (or with
+    # another matplotlib backend) there is nothing to maximize, so skip it.
+    window = getattr(plt.get_current_fig_manager(),'window',None)
+    if hasattr(window,'showMaximized'):
+        window.showMaximized()
+
+
 def plotOrbits(bod,const,opts,var,plot_vars):
     #%%
     ## User Choices
@@ -562,8 +570,7 @@ def plotOrbits(bod,const,opts,var,plot_vars):
         plt.ylabel('Y Positon (AU)')
         plt.legend(Legend1,loc='center left', bbox_to_anchor=(1, 0.5),prop={'size': font_size})
         plt.title('Low-Thrust Orbit Transfer with Direct FBSM')
-        figManager = plt.get_current_fig_manager()
-        figManager.window.showMaximized() 
+        maximizeWindow()
         plt.show()
         
         #***FIGURE 2: THRUSTER ANGLE***
@@ -659,8 +666,7 @@ def plotOrbits(bod,const,opts,var,plot_vars):
         plt.title('Thruster Pointing Angle $\phi$ for Direct FBSM')
         plt.ylim((-45,360))
         plt.yticks((-45,0,45,90,135,180,225,275,315,360))
-        figManager = plt.get_current_fig_manager()
-        figManager.window.showMaximized() 
+        maximizeWindow()
         plt.tight_layout()
         plt.show()
         #%%
@@ -777,8 +783,7 @@ def plotOrbits(bod,const,opts,var,plot_vars):
         plt.ylabel('Y Positon (AU)')
         plt.legend(Legend1,loc='center left', bbox_to_anchor=(1, 0.5),prop={'size': font_size})
         plt.title('Low-Thrust Orbit Transfer with Indirect FBSM')
-        figManager = plt.get_current_fig_manager()
-        figManager.window.showMaximized() 
+        maximizeWindow()
         plt.show()
         
         #***FIGURE 2: THRUSTER ANGLE***
@@ -848,8 +853,7 @@ def plotOrbits(bod,const,opts,var,plot_vars):
         plt.title('Thruster Pointing Angle $\phi$ for Indirect FBSM')
         plt.ylim((0,360))
         plt.yticks((0,45,90,135,180,225,270,315,360))
-        figManager = plt.get_current_fig_manager()
-        figManager.window.showMaximized() 
+        maximizeWindow()
         plt.show()
         
         p.waitforbuttonpress(1)

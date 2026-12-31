@@ -277,9 +277,9 @@ def run(miss):
     else:
         raise Exception("Please enter valid mission name.")
     
+    opts['ephemeris'] = 'JPL_Horizons' #or 'jplEphem'
     [isBroken,opts] = errorMain(bod,opts)
     
-    opts['ephemeris'] = 'JPL_Horizons' #or 'jplEphem'
     bod['windows'] = [bod['window1'],bod['window2']]
     bod['JD1'] = to_jd(bod['windows'][0])
     bod['JD2'] = to_jd(bod['windows'][1]) + sum(opts['thrust']['tt_end']) + sum(i[1] for i in opts['thrust']['time'])
