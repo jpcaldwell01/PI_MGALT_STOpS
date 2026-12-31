@@ -1,0 +1,19 @@
+{
+ "pioneer_10": {
+  "source": "J. A. Van Allen, Gravitational assist in celestial mechanics - a tutorial, Am. J. Phys. 71 (2003) 448, https://doi.org/10.1119/1.1539102. Angles in degrees, counterclockwise from the direction Sun to planet.",
+  "note": "The periapsis of the article, 202700 km, does not belong to its turn of 116 deg. At 8.9 km/s it turns the velocity by 125 deg. The turn does fit the velocities before and after the flyby, so the periapsis here is the one that follows from the turn.",
+  "planet": "Jupiter", "planet_speed": 13.5,
+  "speed_before": 9.8, "direction_before": 49, "relative_speed": 8.9, "relative_direction": -43,
+  "turn": 116, "published_periapsis": 202700,
+  "speed_after": 22.4, "direction_after": 83, "energy_ratio": 5.2
+ },
+ "mars_probe": {
+  "source": "Rocket and Space Technology, example problem 4.26, http://www.braeunig.us/space/problem.htm",
+  "planet": "Mars", "distance": 100000, "speed": 5.14, "planet_mu": 42828.31,
+  "turn": 22.744, "periapsis": 6821.4
+ },
+ "earth_to_jupiter": {
+  "source": "University of Wisconsin, Gravity assists, https://fti.neep.wisc.edu/fti.neep.wisc.edu/_jfs/Trajectories/tsld011.html: 'approximately 5.6 km/s' and 'about 160' degrees at one Jovian radius.",
+  "planet": "Jupiter", "relative_speed": 5.6, "periapsis_in_radii": 1, "turn": 160
+ }
+}

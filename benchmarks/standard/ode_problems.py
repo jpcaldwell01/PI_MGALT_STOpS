@@ -1,8 +1,8 @@
 """Initial value problems with known solutions, for the integrator of the package.
 
 - The 25 non-stiff DETEST problems A1 to E5: T. E. Hull, W. H. Enright, B. M. Fellen and
-  A. E. Sedgwick, Comparing Numerical Methods for Ordinary Differential Equations, SIAM Journal on
-  Numerical Analysis 9 (1972). Equations, start and end values as given by John Burkardt, TEST_ODE,
+  A. E. Sedgwick, Comparing numerical methods for ordinary differential equations, SIAM Journal on
+  Numerical Analysis 9 (1972) 603-637. Equations, start and end values as given by John Burkardt, TEST_ODE,
   https://people.sc.fsu.edu/~jburkardt/f_src/test_ode/test_ode.f90 (problems 1 to 25).
 - The Arenstorf orbit, a closed orbit around Earth and Moon: constants from John Burkardt,
   https://people.sc.fsu.edu/~jburkardt/py_src/arenstorf_ode/arenstorf_ode.py, the same as in
