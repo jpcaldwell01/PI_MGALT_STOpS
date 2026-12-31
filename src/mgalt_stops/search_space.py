@@ -38,7 +38,7 @@ def search_space(mission: Mission, ephemeris: Ephemeris) -> SearchSpace:
     layout = GeneLayout(mission.legs, 2 * mission.thrust.segments if direct else costates)
     low, high = np.zeros(layout.size), np.zeros(layout.size)
     switches = np.zeros(layout.size, dtype=bool)
-    on_or_off = direct and mission.thrust.method == "constant"
+    on_or_off = direct and mission.thrust.method != "variable"
     earliest, latest = to_jd(mission.window_start), to_jd(mission.window_end)
     shortest = [days - margin[0] for days, margin in zip(mission.times_of_flight, mission.time_margins, strict=True)]
     longest = [days + margin[1] for days, margin in zip(mission.times_of_flight, mission.time_margins, strict=True)]

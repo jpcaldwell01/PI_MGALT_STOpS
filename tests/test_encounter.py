@@ -75,7 +75,7 @@ def test_cartesian_path_follows_the_flight(mission):
     [
         (inputs, outputs)
         for inputs, outputs in zip(OCTAVE["inputs"]["trajectories"], OCTAVE["outputs"]["trajectories"], strict=True)
-        if inputs["OPT"]["thrust"]["thrust_method"] != "equation" and inputs["OPT"]["cost"]["Theta"]
+        if inputs["OPT"]["cost"]["Theta"]
     ],
 )
 def test_same_trajectories_pass_as_in_matlab(case):

@@ -4,11 +4,12 @@ import math
 
 import numpy as np
 
-from mgalt_stops.ephemeris.constants import SUN_MU
+from mgalt_stops.ephemeris.constants import AU, SUN_MU
 from mgalt_stops.ephemeris.state import body_state
 from mgalt_stops.numerics.compiled import compiled
 from mgalt_stops.numerics.vectors import dot, norm
 from mgalt_stops.solvers.conditions import polar_state
+from mgalt_stops.solvers.engine import power_share
 from mgalt_stops.solvers.setup import TU
 
 
@@ -28,12 +29,16 @@ def arrival_conditions(setup, jd, body, duration, mass, duty_cycle, x, y):
     The largest velocity change follows Englander, Automated Solutions (2), for a leg of
     ``duration`` [TU] with an engine that is on for the share ``duty_cycle``. The controls ``x``
     and ``y`` are the parts of it added to the planet's velocity in these directions.
+    With solar power, the thrust is the one at the planet.
 
     Returns the planet's position [km], velocity [km/s], the polar state, the limited
     controls and the spacecraft's heliocentric velocity [km/s].
     """
     position, velocity = body_state(setup.ephemeris, jd, body)
-    dv_max = duty_cycle * setup.thrust * (duration * TU) / mass / 1000  # km/s
+    thrust = setup.thrust
+    if setup.solar_power:
+        thrust *= power_share(norm(position) / AU)
+    dv_max = duty_cycle * thrust * (duration * TU) / mass / 1000  # km/s
     x, y = limit_controls(x, y, setup.control_step)
     v_spacecraft = np.array([velocity[0] + x * dv_max, velocity[1] + y * dv_max, velocity[2]])
     return position, velocity, polar_state(position, v_spacecraft), (x, y), v_spacecraft

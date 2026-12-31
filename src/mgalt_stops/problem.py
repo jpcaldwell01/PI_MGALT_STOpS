@@ -43,9 +43,11 @@ def solver_setup(mission: Mission, ephemeris: Ephemeris, layout: GeneLayout) -> 
         soi_radius=_floats(body.soi_radius for body in bodies),
         segments=thrust.segments,
         mass=float(thrust.mass),
-        thrust=float(max(thrust.thrust) if thrust.method == "variable" else thrust.thrust),
+        thrust=float(thrust.full_thrust),
         variable_thrust=thrust.method == "variable",
-        mass_flow=float(thrust.mass_flow),
+        mass_flow=float(thrust.full_mass_flow),
+        flow_follows_thrust=thrust.mass_flow_method == "equation",
+        solar_power=thrust.method == "equation",
         duty_cycle=_duty_cycle(mission),
         launch_dv=_floats((thrust.launch_dv_radial, thrust.launch_dv_tangential)),
         tolerances=_floats(

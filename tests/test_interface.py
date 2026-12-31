@@ -80,8 +80,6 @@ def test_command_line_rejects_unknown_missions(capsys):
         ("DE.sel_method", "best_so_far"),
         ("DE.F_method", "dither"),
         ("DE.surv_method", "weighted_random"),
-        ("thrust.thrust_method", "equation"),
-        ("thrust.mdot_method", "equation"),
     ],
 )
 def test_options_that_are_not_ported_say_so(mission, name, value):

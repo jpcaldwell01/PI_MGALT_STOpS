@@ -3,11 +3,16 @@
 Trajectory states are radius [DU], angle [deg], radial and tangential velocity [DU/TU]
 and mass [kg]. Thrust is a force in kg*DU/TU^2 and mass flow is in kg/TU.
 All functions fill in the derivative, as ``numerics.integrator`` needs it.
+
+The functions with ``solar`` in their name are for thrust from solar power. The thrust and mass flow
+in their ``constants`` are those at 1 DU, and one more constant comes from ``engine.solar_parts``.
+The equations of the costates leave the change of the thrust with the radius out, as in MATLAB.
 """
 
 import math
 
 from mgalt_stops.numerics.compiled import compiled
+from mgalt_stops.solvers.engine import solar_engine
 
 SMALLEST_COSTATE = 1e-15
 SMALLEST_RADIUS = 1e-9
@@ -84,3 +89,24 @@ def direct_rates(state, constants, derivative):
     derivative[2] = v_tan**2 / radius - mu / radius**2 + thrust * sin_phi / mass
     derivative[3] = -v_rad * v_tan / radius + thrust * cos_phi / mass
     derivative[4] = -mass_flow
+
+
+@compiled
+def solar_indirect_rates(state, constants, derivative):
+    mu, thrust, mass_flow, sides, solar = constants
+    thrust, mass_flow = solar_engine(state[3], thrust, mass_flow, solar)
+    indirect_rates(state, (mu, thrust, mass_flow, sides), derivative)
+
+
+@compiled
+def solar_free_costate_rates(state, constants, derivative):
+    mu, thrust, mass_flow, solar = constants
+    thrust, mass_flow = solar_engine(state[3], thrust, mass_flow, solar)
+    free_costate_rates(state, (mu, thrust, mass_flow), derivative)
+
+
+@compiled
+def solar_direct_rates(state, constants, derivative):
+    mu, thrust, sin_phi, cos_phi, mass_flow, solar = constants
+    thrust, mass_flow = solar_engine(state[0], thrust, mass_flow, solar)
+    direct_rates(state, (mu, thrust, sin_phi, cos_phi, mass_flow), derivative)

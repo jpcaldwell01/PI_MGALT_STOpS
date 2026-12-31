@@ -41,10 +41,9 @@ from mgalt_stops.plotting.orbits import plot_thrust_angle, plot_trajectory
 from mgalt_stops.presets import COST, DE, GA, ISLANDS, MBH, PSO, THRUST
 from mgalt_stops.report import format_report
 from mgalt_stops.search_space import search_space
-from mgalt_stops.solvers import conditions, encounter, flyby
+from mgalt_stops.solvers import conditions, encounter, engine, eom, flyby
 from mgalt_stops.solvers.cost import match_cost as project_match_cost
 from mgalt_stops.solvers.direct import fly_half
-from mgalt_stops.solvers.eom import costate_side, direct_rates, free_costate_rates, indirect_rates
 from mgalt_stops.solvers.evaluation import SOLVERS
 from mgalt_stops.solvers.result import Evaluation
 from mgalt_stops.solvers.setup import (  # noqa: F401  (some are only used by tests)
@@ -85,6 +84,7 @@ _THRUST = {
     "n_available": "engines",
     "duty_cycle_type": "duty_cycle_method",
     "duty_cycle": "duty_cycle",
+    "power": "power",
     "launch_dV_rad": "launch_dv_radial",
     "launch_dV_tan": "launch_dv_tangential",
 }
@@ -230,6 +230,8 @@ def thrust_options(name, tof, margin):
     spec = _to_spec(options, _THRUST)
     if name == "Rauwolf":  # the original preset leaves these out
         del spec["launch_dV_rad"], spec["launch_dV_tan"]
+    if options.method != "equation":
+        del spec["power"]  # new option, it means nothing here
     return {**spec, "orbit_check": "on" if options.force_revolutions else "off", "tt_end": tof, "time": margin}
 
 
@@ -332,17 +334,18 @@ def build_mission(spec):
 def octave_mission(inputs):
     """Mission with the inputs of a trajectory in reference/octave/results.json."""
     options, member = inputs["OPT"], inputs["member"]
-    engine = options["thrust"]
+    thrust = options["thrust"]
+    equations = {name: None for name in ("thrust", "mdot") if isinstance(thrust[name], str)}
     first, last = (from_jd(member[0] + days).date().isoformat() for days in (0, 1))
     return build_mission(
         {
             "bodies": inputs["BOD"]["bodies"],
             "window1": first,
             "window2": last,
-            "tof": [engine["tt_end"]],
+            "tof": [thrust["tt_end"]],
             "margin": [[200, 200]],
             "solver": options["solver"],
-            "thrust": {**engine, "orbit_check": "off"},
+            "thrust": {**thrust, **equations, "orbit_check": "off"},
             "cost": options["cost"],
             "weighting": options["weighting"],
         }
@@ -532,7 +535,9 @@ def arcs(mission, member):
     for i, leg in enumerate(result.legs):
         for arc, match in zip(leg.arcs, (result.forward_end[i], result.backward_end[i]), strict=False):
             if mission.config.solver in SEGMENTED:
-                controls = list(zip(arc.thrust, arc.angle, strict=True))
+                options = mission.config.thrust
+                newton = arc.thrust if options.method == "variable" else (arc.thrust != 0) * options.full_thrust
+                controls = list(zip(newton, arc.angle, strict=True))
             else:
                 controls = [()]
             for piece, control in enumerate(controls):
@@ -601,21 +606,38 @@ def state_derivative(mission, state, thrust=None, angle=None):
     Indirect state: 3 costates + 5 trajectory states. Direct state: 5 trajectory
     states, with the segment's thrust [N] and thrust angle [deg].
     """
-    options = mission.config.thrust
-    flow = options.mass_flow * TU
+    options, solver = mission.config.thrust, mission.config.solver
+    flow = options.full_mass_flow * TU
+    solar = float(engine.solar_parts(mission.problem.setup))
+    varying = (solar,) if solar else ()
     state = np.array(state, dtype=float)
     derivative = np.empty(len(state))
-    if mission.config.solver == LT_INDIRECT:
-        free_costate_rates(state, (MU, force(options.thrust), flow), derivative)
-        return derivative
-    if mission.config.solver == INDIRECT:
-        sides = tuple(costate_side(costate) for costate in state[:3])
-        indirect_rates(state, (MU, force(options.thrust), flow, sides), derivative)
-        return derivative
-    angle = np.radians(angle)
-    constants = MU, force(float(thrust)), np.sin(angle), np.cos(angle), flow if thrust else 0.0
-    direct_rates(state, constants, derivative)
+    if solver in SEGMENTED:
+        if options.mass_flow_method == "equation":
+            flow *= thrust / options.full_thrust
+        angle = np.radians(angle)
+        rates = eom.solar_direct_rates if solar else eom.direct_rates
+        rates(
+            state,
+            (MU, force(float(thrust)), np.sin(angle), np.cos(angle), flow if thrust else 0.0, *varying),
+            derivative,
+        )
+    elif solver == LT_INDIRECT:
+        rates = eom.solar_free_costate_rates if solar else eom.free_costate_rates
+        rates(state, (MU, force(options.full_thrust), flow, *varying), derivative)
+    else:
+        rates = eom.solar_indirect_rates if solar else eom.indirect_rates
+        sides = tuple(eom.costate_side(costate) for costate in state[:3])
+        rates(state, (MU, force(options.full_thrust), flow, sides, *varying), derivative)
     return derivative
+
+
+def solar_power(radius):
+    """Share of the power at 1 AU."""
+    return engine.power_share(float(radius))
+
+
+PEAK_RADIUS = engine.PEAK_RADIUS  # of the solar power [DU]
 
 
 @contextlib.contextmanager

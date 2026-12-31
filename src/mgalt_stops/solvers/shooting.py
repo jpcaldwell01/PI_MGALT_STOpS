@@ -8,9 +8,12 @@ A solver is a pair of compiled functions that turn the genes of a leg into arcs:
 ``fly(setup, member, leg, is_forward, start, duration)``
     Integrates an arc from the state ``start`` over ``duration`` [TU], negative for the backward arc.
     Returns whether that succeeded and the state at the end.
-``masses(setup, member, leg, start_mass, match_mass, half_time)``
+``masses(setup, member, leg, start_mass, match_mass, half_time, excess)``
     Returns the mass at the end of the leg, and the mass and the duty cycle for the velocity change
-    before a flyby.
+    before a flyby. ``excess`` is how much the mass at the end must be lower than it seems.
+
+If the mass flow depends on the distance from the Sun, only the backward arc shows how much it burns.
+It is then flown again with another mass at the end, until both arcs have the same mass at the match point.
 """
 
 import numpy as np
@@ -19,10 +22,13 @@ from mgalt_stops.ephemeris.constants import AU
 from mgalt_stops.numerics.compiled import compiled, generic
 from mgalt_stops.solvers.conditions import lvlh_frame, planet_conditions
 from mgalt_stops.solvers.cost import match_cost
+from mgalt_stops.solvers.engine import solar_parts
 from mgalt_stops.solvers.flyby import arrival_conditions, gravity_assist
 from mgalt_stops.solvers.setup import TU
 
 FAILURE_COST = 9999999999999999
+SAME_MASS = 1e-9  # largest difference at the match point, relative
+MOST_FLIGHTS = 30  # of a backward arc. About 4 are enough unless it burns nearly everything
 
 # Second index of the array ``states``
 FORWARD_START, FORWARD_END, BACKWARD_START, BACKWARD_END = range(4)
@@ -75,19 +81,26 @@ def shoot(fly, masses, setup, member, states, leg_costs):
         if not (flown and np.isfinite(match).all()):
             return False
         states[leg, FORWARD_END] = match
-        mass, flyby_mass, duty_cycle = masses(setup, member, leg, mass, match[4], flight_time / 2)
+        start_mass, match_mass, excess = mass, match[4], 0.0
 
-        if leg < setup.legs - 1:
-            controls = member[genes.controls[leg] : genes.controls[leg] + 2]
-            position, velocity, (radius, angle, v_rad, v_tan), (x, y), v_spacecraft = arrival_conditions(
-                setup, arrival, leg + 1, flight_time, flyby_mass, duty_cycle, controls[0], controls[1]
-            )
-            controls[0], controls[1] = x, y
+        for _ in range(MOST_FLIGHTS):
+            mass, flyby_mass, duty_cycle = masses(setup, member, leg, start_mass, match_mass, flight_time / 2, excess)
+            if leg < setup.legs - 1:
+                controls = member[genes.controls[leg] : genes.controls[leg] + 2]
+                position, velocity, (radius, angle, v_rad, v_tan), (x, y), v_spacecraft = arrival_conditions(
+                    setup, arrival, leg + 1, flight_time, flyby_mass, duty_cycle, controls[0], controls[1]
+                )
+                controls[0], controls[1] = x, y
+            else:
+                position, velocity, (radius, angle, v_rad, v_tan) = planet_conditions(setup, arrival, leg + 1)
+            states[leg, BACKWARD_START] = np.array([radius, angle, v_rad, v_tan, mass])
+            flown, match = fly(setup, member, leg, False, states[leg, BACKWARD_START], -flight_time / 2)
+            if not (flown and np.isfinite(match).all()):
+                return False
+            if solar_parts(setup) != 2 or abs(match[4] - match_mass) <= SAME_MASS * match_mass:
+                break
+            excess += match[4] - match_mass
         else:
-            position, velocity, (radius, angle, v_rad, v_tan) = planet_conditions(setup, arrival, leg + 1)
-        states[leg, BACKWARD_START] = np.array([radius, angle, v_rad, v_tan, mass])
-        flown, match = fly(setup, member, leg, False, states[leg, BACKWARD_START], -flight_time / 2)
-        if not (flown and np.isfinite(match).all()):
             return False
         states[leg, BACKWARD_END] = match
         leg_costs[leg] = match_cost(setup, leg, states[leg, FORWARD_END], states[leg, BACKWARD_END], flight_time)

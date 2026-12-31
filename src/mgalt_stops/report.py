@@ -93,11 +93,14 @@ def _trajectory(result):
 
 def _inputs(mission):
     thrust = mission.thrust
-    newton = "{:.4f} to {:.4f}".format(*thrust.thrust) if thrust.method == "variable" else f"{thrust.thrust:.4f}"
+    newton = "{:.4f} to {:.4f}".format(*thrust.thrust) if thrust.method == "variable" else f"{thrust.full_thrust:.4f}"
+    name = "solar electric" if thrust.method == "equation" else thrust.method
+    at = " at 1 AU" if thrust.method == "equation" else ""
     lines = [*_title("Inputs"), f"Launch Window: {mission.window_start:%d/%m/%Y} to {mission.window_end:%d/%m/%Y}"]
     for leg, (days, (less, more)) in enumerate(zip(mission.times_of_flight, mission.time_margins, strict=True)):
         lines.append(
             f"Time of Flight from {mission.bodies[leg]} to {mission.bodies[leg + 1]}: "
             f"{days:.0f} days (-{less:.0f} +{more:.0f})"
         )
-    return [*lines, f"Engines: {thrust.method} thrust, {newton} N, Isp {thrust.isp:.0f} s, {thrust.mass_flow:.4e} kg/s"]
+    engines = f"Engines: {name} thrust, {newton} N{at}, Isp {thrust.isp:.0f} s, {thrust.full_mass_flow:.4e} kg/s{at}"
+    return [*lines, engines]

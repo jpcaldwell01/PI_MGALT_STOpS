@@ -18,8 +18,6 @@ def angle_apart(a, b):
 def original(case):
     """A mission with the inputs of a trajectory that the MATLAB files flew."""
     inputs, outputs = case
-    if inputs["OPT"]["thrust"]["thrust_method"] == "equation":
-        pytest.skip("not ported yet")
     return adapter.octave_mission(inputs), inputs["member"], outputs
 
 

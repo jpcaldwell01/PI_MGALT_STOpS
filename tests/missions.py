@@ -26,4 +26,11 @@ SPECS = {
     "lt_indirect": make_spec(*_EARTH_MARS, LT_INDIRECT, "Yam-STOUR"),
     "lt_direct": make_spec(*_EARTH_MARS, LT_DIRECT, "Yam-GALLOP", Nseg=7),
     "lt_direct_onoff": make_spec(*_EARTH_MARS[:3], [400], [(100, 100)], LT_DIRECT, "Rauwolf"),
+    # Thrust from solar power
+    "indirect_2_solar": make_spec(*_T2_DIRECT, INDIRECT, "Rauwolf-solar", power=8000),
+    "direct_2_solar": make_spec(*_T2_DIRECT, DIRECT, "Rauwolf-solar", power=8000),
+    "lt_indirect_solar": make_spec(*_EARTH_MARS, LT_INDIRECT, "Rauwolf-solar", power=15000),
+    "lt_direct_solar": make_spec(*_EARTH_MARS, LT_DIRECT, "Rauwolf-solar", power=15000),
+    # Mass flow proportional to a variable thrust
+    "direct_2_flow": make_spec(*_T2_DIRECT, DIRECT, "Yam-GALLOP", mdot_method="equation", mdot=None),
 }

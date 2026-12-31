@@ -36,9 +36,11 @@ class SolverSetup(NamedTuple):
     # Spacecraft
     segments: int  # per leg, direct solvers only
     mass: float  # at launch [kg]
-    thrust: float  # largest thrust [N]
+    thrust: float  # largest thrust [N], at 1 DU if it depends on solar power
     variable_thrust: bool  # direct solvers: genes hold a thrust [N] instead of an on/off switch
-    mass_flow: float  # [kg/s]
+    mass_flow: float  # [kg/s], that of the largest thrust if it follows the thrust
+    flow_follows_thrust: bool
+    solar_power: bool  # thrust depends on the distance from the Sun, see ``solvers.engine``
     duty_cycle: float  # nan: calculated from the segments that thrust
     launch_dv: np.ndarray  # (2,) radial, tangential [km/s]
     # Cost

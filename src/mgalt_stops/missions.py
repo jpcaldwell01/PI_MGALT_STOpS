@@ -69,6 +69,7 @@ _LT_DIRECT = replace(
     de=DE["100_30"],
     pso=PSO["50_75"],
 )
+_LT_SOLAR = replace(_LT_DIRECT, times_of_flight=[400], thrust=THRUST["Rauwolf-solar"])
 
 MISSIONS = {
     # Checks an installation. Its results are poor.
@@ -107,6 +108,7 @@ MISSIONS = {
     ),
     "LT_STOpS_IN_SHORT": _LT_INDIRECT,
     "LT_STOpS_DIR_SHORT": _LT_DIRECT,
+    "LT_STOpS_DIR_SOLAR": _LT_SOLAR,
 }
 
 

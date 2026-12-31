@@ -5,7 +5,14 @@ import numpy as np
 from mgalt_stops.numerics.compiled import compiled
 from mgalt_stops.numerics.integrator import integrate, no_exit, sample
 from mgalt_stops.solvers.costate_limits import find_limit
-from mgalt_stops.solvers.eom import costate_side, free_costate_rates, indirect_rates
+from mgalt_stops.solvers.engine import solar_parts
+from mgalt_stops.solvers.eom import (
+    costate_side,
+    free_costate_rates,
+    indirect_rates,
+    solar_free_costate_rates,
+    solar_indirect_rates,
+)
 from mgalt_stops.solvers.forward import shoot_forward
 from mgalt_stops.solvers.setup import MU, TU, force
 from mgalt_stops.solvers.shooting import evaluate_rows, shoot
@@ -21,16 +28,22 @@ def _start(setup, member, leg, is_forward, start):
     state = np.empty(8)
     state[:3] = member[first : first + 3]
     state[3:] = start
-    return state, (MU, force(setup.thrust), setup.mass_flow * TU)
+    return state, (MU, force(setup.thrust), setup.mass_flow * TU, solar_parts(setup))
 
 
 @compiled
 def _advance(constants, state, duration, step):
     """Integrate in pieces that end where a costate reaches its limit, so that each piece is smooth."""
+    mu, thrust, mass_flow, solar = constants
     solved, rest = True, duration
     while solved and rest != 0:
         sides = costate_side(state[0]), costate_side(state[1]), costate_side(state[2])
-        solved, rest, step = integrate(indirect_rates, find_limit, (*constants, sides), state, rest, step, TOLERANCE)
+        if solar != 0:
+            varying = mu, thrust, mass_flow, sides, solar
+            solved, rest, step = integrate(solar_indirect_rates, find_limit, varying, state, rest, step, TOLERANCE)
+        else:
+            plain = mu, thrust, mass_flow, sides
+            solved, rest, step = integrate(indirect_rates, find_limit, plain, state, rest, step, TOLERANCE)
     return solved, step
 
 
@@ -52,7 +65,12 @@ def sample_indirect(setup, member, leg, is_forward, start, duration, samples):
 @compiled
 def _advance_free(constants, state, duration, step):
     """Integrate with costates of any size."""
-    solved, _, step = integrate(free_costate_rates, no_exit, constants, state, duration, step, TOLERANCE)
+    mu, thrust, mass_flow, solar = constants
+    if solar != 0:
+        solved, _, step = integrate(solar_free_costate_rates, no_exit, constants, state, duration, step, TOLERANCE)
+    else:
+        plain = mu, thrust, mass_flow
+        solved, _, step = integrate(free_costate_rates, no_exit, plain, state, duration, step, TOLERANCE)
     return solved, step
 
 
@@ -72,13 +90,13 @@ def sample_free(setup, member, leg, is_forward, start, duration, samples):
 
 
 @compiled
-def indirect_masses(setup, member, leg, start_mass, match_mass, half_time):
+def indirect_masses(setup, member, leg, start_mass, match_mass, half_time, excess):
     """The engine never stops, so both halves of a leg burn the same.
 
     The velocity change takes the mass at the match point as the average of the leg.
     """
     duty_cycle = 1.0 if np.isnan(setup.duty_cycle) else setup.duty_cycle
-    return start_mass - 2 * (start_mass - match_mass), match_mass, duty_cycle
+    return start_mass - 2 * (start_mass - match_mass) - excess, match_mass, duty_cycle
 
 
 @compiled

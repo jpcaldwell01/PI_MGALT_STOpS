@@ -7,6 +7,8 @@ Appendix A of the thesis describes the methods in detail.
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
+from mgalt_stops.solvers.engine import STANDARD_GRAVITY
+
 
 def check_choice(option, value, ported, unported=()):
     """Accept a ported method. Known methods without a Python version get their own error."""
@@ -22,11 +24,15 @@ class ThrustOptions:
     """Spacecraft and engines."""
 
     mass: float  # at launch [kg]
-    thrust: float | tuple[float, float]  # all engines [N]; lowest and highest if the method is 'variable'
-    mass_flow: float  # [kg/s]
-    isp: float  # specific impulse [s], only reported
-    method: str = "constant"  # with the direct solver: on or off in each segment, or 'variable'
-    mass_flow_method: str = "constant"
+    thrust: float | tuple[float, float] | None  # all engines [N]; lowest and highest if the method is 'variable'
+    mass_flow: float | None  # [kg/s]
+    isp: float  # specific impulse [s], only used by equations
+    # 'constant', 'variable' or 'equation'. The last one is an electric engine with solar cells: its thrust
+    # follows from ``power`` and changes with the distance from the Sun. Except for 'variable', the direct
+    # solvers switch the engine on or off in each segment.
+    method: str = "constant"
+    mass_flow_method: str = "constant"  # or 'equation': follows from the thrust and ``isp``
+    power: float = 49717.5705  # for the thrust 'equation': of the engine at 1 AU from the Sun [W]
     segments: int = 30  # per leg, direct solvers only
     engines: int = 1  # how many share the thrust
     duty_cycle_method: str = "calculated"  # from the segments that thrust, or 'constant'
@@ -40,13 +46,37 @@ class ThrustOptions:
         self.validate()
 
     def validate(self):
-        check_choice("thrust method", self.method, ("constant", "variable"), ("equation",))
-        check_choice("mass flow method", self.mass_flow_method, ("constant",), ("equation",))
+        check_choice("thrust method", self.method, ("constant", "variable", "equation"))
+        check_choice("mass flow method", self.mass_flow_method, ("constant", "equation"))
         check_choice("duty cycle method", self.duty_cycle_method, ("calculated", "constant"))
+        for name, value, method in (
+            ("thrust", self.thrust, self.method),
+            ("mass_flow", self.mass_flow, self.mass_flow_method),
+        ):
+            if (method == "equation") != (value is None):
+                raise ValueError(f"{name} must be None if its method is 'equation', and be given otherwise")
+        if "equation" in (self.method, self.mass_flow_method) and not (self.isp > 0 and self.power > 0):
+            raise ValueError("the equations for thrust and mass flow need a positive isp and power")
+        if self.mass_flow_method == "equation" and not self.full_thrust > 0:
+            raise ValueError("the equation for the mass flow needs an engine with thrust")
         if (self.method == "variable") != isinstance(self.thrust, Sequence):
             raise ValueError("thrust must be a lowest and highest value for variable thrust, and one number otherwise")
         if self.force_revolutions:
             raise NotImplementedError("forced revolutions around the Sun are not supported")
+
+    @property
+    def full_thrust(self) -> float:
+        """Largest thrust [N]. With solar power, that at 1 AU from the Sun."""
+        if self.method == "equation":  # SolarSail_thrust.m: the jet has all of the power, P = T * isp * g / 2
+            return 2 * self.power / (STANDARD_GRAVITY * self.isp)
+        return max(self.thrust) if self.method == "variable" else self.thrust
+
+    @property
+    def full_mass_flow(self) -> float:
+        """Mass flow at the largest thrust [kg/s]."""
+        if self.mass_flow_method == "equation":  # SolarSail_mdot.m
+            return self.full_thrust / (STANDARD_GRAVITY * self.isp)
+        return self.mass_flow
 
     def validate_for_flybys(self):
         """The velocity change before a flyby depends on these."""

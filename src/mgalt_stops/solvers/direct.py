@@ -6,7 +6,8 @@ import numpy as np
 
 from mgalt_stops.numerics.compiled import compiled
 from mgalt_stops.numerics.integrator import integrate, no_exit, sample
-from mgalt_stops.solvers.eom import direct_rates
+from mgalt_stops.solvers.engine import solar_parts
+from mgalt_stops.solvers.eom import direct_rates, solar_direct_rates
 from mgalt_stops.solvers.forward import shoot_forward
 from mgalt_stops.solvers.setup import MU, TU, force
 from mgalt_stops.solvers.shooting import evaluate_rows, shoot
@@ -17,27 +18,34 @@ FIRST_STEP = 0.1  # [TU]
 
 @compiled
 def engine(setup, thrust_gene):
-    """Thrust [kg DU/TU^2] and mass flow [kg/TU] of a segment."""
+    """Thrust [kg DU/TU^2] and mass flow [kg/TU] of a segment, at 1 DU if they depend on solar power."""
     if setup.variable_thrust:
         newton = thrust_gene
     else:
         newton = 0.0 if thrust_gene == 0 else setup.thrust
+    if setup.flow_follows_thrust:
+        return force(newton), setup.mass_flow * TU * (newton / setup.thrust)
     return force(newton), 0.0 if newton == 0 else setup.mass_flow * TU
 
 
 @compiled
 def _segment(setup, member, leg, is_forward, i):
-    """Constants of the motion in segment ``i`` of an arc, in the order of integration."""
+    """Constants of the motion in segment ``i`` of an arc, in the order of integration, for ``_advance``."""
     segment = i if is_forward else setup.segments - 1 - i
     gene = setup.genes.steering[leg] + 2 * segment
     thrust, mass_flow = engine(setup, member[gene])
     angle = math.radians(member[gene + 1])
-    return MU, thrust, math.sin(angle), math.cos(angle), mass_flow
+    return MU, thrust, math.sin(angle), math.cos(angle), mass_flow, solar_parts(setup)
 
 
 @compiled
 def _advance(constants, state, duration, step):
-    solved, _, step = integrate(direct_rates, no_exit, constants, state, duration, step, TOLERANCE)
+    mu, thrust, sin_phi, cos_phi, mass_flow, solar = constants
+    if solar != 0:
+        solved, _, step = integrate(solar_direct_rates, no_exit, constants, state, duration, step, TOLERANCE)
+    else:
+        plain = mu, thrust, sin_phi, cos_phi, mass_flow
+        solved, _, step = integrate(direct_rates, no_exit, plain, state, duration, step, TOLERANCE)
     return solved, step
 
 
@@ -74,13 +82,14 @@ def sample_direct(setup, member, leg, is_forward, start, duration, samples):
 
 
 @compiled
-def direct_masses(setup, member, leg, start_mass, match_mass, half_time):
+def direct_masses(setup, member, leg, start_mass, match_mass, half_time, excess):
     """The segments that thrust in the second half burn the rest."""
     first, half = setup.genes.steering[leg], setup.segments // 2
     thrust_genes = member[first : first + 2 * setup.segments : 2]
     arrival_mass = match_mass
     for gene in thrust_genes[half:]:
         arrival_mass -= engine(setup, gene)[1] * half_time / half
+    arrival_mass -= excess
     if not np.isnan(setup.duty_cycle):
         duty_cycle = setup.duty_cycle
     else:
