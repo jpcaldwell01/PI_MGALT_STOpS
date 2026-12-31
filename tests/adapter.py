@@ -13,7 +13,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -519,6 +519,13 @@ def match_cost(mission, radius, angle, v_rad, v_tan, time):
     states = np.stack([np.array(a, dtype=float) for a in (radius, angle, v_rad, v_tan)], axis=2)
     legs = match_costs(mission.problem.setup, states[:, 0], states[:, 1], np.array(time, dtype=float))
     return float(np.sum(legs)), legs
+
+
+def cost_of_flight_time(mission, member, tolerance):
+    """Leg costs if only the difference from the wanted time of flight counts."""
+    setup = mission.problem.setup._replace(weights=(0, 0, 0, 0), time_weight=1, time_tolerance=tolerance)
+    problem = replace(mission.problem, setup=setup)
+    return problem_module.evaluate(problem, np.array(member, dtype=float)).leg_costs
 
 
 def is_feasible(mission, dates, forward_end, backward_end, tolerance, percent):

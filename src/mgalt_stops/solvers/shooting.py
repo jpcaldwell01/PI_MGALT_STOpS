@@ -32,9 +32,6 @@ class Steering(Protocol):
     def flyby_engine(self, leg: int, arrival_mass: float) -> tuple[float, float, float]:
         """Duration [TU], mass [kg] and duty cycle for the velocity change before a flyby."""
 
-    def flight_times(self, leg: int) -> tuple[float, float]:
-        """Times of both arcs [TU] for the time term of the cost."""
-
 
 def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: Steering) -> Evaluation:
     """Evaluate a member. Limits its flyby controls in place.
@@ -42,12 +39,13 @@ def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: 
     A failed integration gives ``FAILURE_COST``, divided over the legs.
     """
     try:
-        legs, times = _solve_legs(setup, layout, member, steering)
+        legs = _solve_legs(setup, layout, member, steering)
     except IntegrationError:
         return Evaluation(FAILURE_COST, np.full(setup.legs, FAILURE_COST / setup.legs), member)
     forward_end = np.array([leg.forward.end for leg in legs])
     backward_end = np.array([leg.backward.end for leg in legs])
-    costs = match_costs(setup, forward_end, backward_end, times)
+    half_times = np.array([leg.arrival - leg.departure for leg in legs]) * 86400 / TU / 2
+    costs = match_costs(setup, forward_end, backward_end, np.column_stack((half_times, half_times)))
     return Evaluation(
         np.sum(costs),
         costs,
@@ -60,7 +58,6 @@ def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: 
 
 
 def _solve_legs(setup, layout, member, steering):
-    """All legs, and the times of both arcs of each [TU]."""
     legs = []
     position, velocity, polar = planet_conditions(setup, member[0], 0)
     v_rad, v_tan = (v + dv * (TU / AU) for v, dv in zip(polar[2:], setup.launch_dv, strict=True))
@@ -90,7 +87,7 @@ def _solve_legs(setup, layout, member, steering):
         _check_end(backward)
         legs.append(Leg(departure, arrival, departure_planet, np.concatenate((position, velocity)), forward, backward))
 
-    return legs, np.array([steering.flight_times(leg) for leg in range(setup.legs)])
+    return legs
 
 
 def _check_end(arc):

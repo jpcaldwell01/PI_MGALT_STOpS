@@ -52,10 +52,6 @@ class _Costates:
         duty_cycle = 1.0 if self.setup.duty_cycle is None else self.setup.duty_cycle
         return 2 * self.half_times[leg], self.match_mass, duty_cycle
 
-    def flight_times(self, leg):
-        """Known issue: a single leg only counts half its time."""
-        return (0.0 if self.setup.legs == 1 else self.half_times[leg]), self.half_times[leg]
-
     def _integrate(self, times, costates, state):
         setup = self.setup
         try:

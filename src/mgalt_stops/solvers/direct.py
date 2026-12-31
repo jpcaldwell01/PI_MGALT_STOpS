@@ -57,11 +57,6 @@ class _Segments:
             duty_cycle = 1 if self.setup.variable_thrust else np.mean(self.thrust[leg])
         return 2 * self.forward_times[leg][-1, -1], arrival_mass, duty_cycle
 
-    def flight_times(self, leg):
-        """Known issue: the backward time is 0, and legs between two flybys report the first leg's time."""
-        between_flybys = 0 < leg < self.setup.legs - 1
-        return self.forward_times[0 if between_flybys else leg][-1, -1], self.backward_times[leg][-1, -1]
-
     def _backward_thrust(self, leg):
         return self.thrust[leg, self.half :][::-1]
 

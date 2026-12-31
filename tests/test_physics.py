@@ -248,3 +248,14 @@ def test_members_across_zero_degrees_are_not_punished(mission, name):
         t = adapter.evaluate(m, random_member(m))
         others = (((t.forward_end - t.backward_end)[:, [0, 2, 3]] / [c["tolR"], c["tolU"], c["tolV"]]) ** 2).sum(axis=1)
         assert (t.leg_costs - others <= (180 / c["tolTheta"]) ** 2 * (1 + 1e-9)).all()
+
+
+@pytest.mark.parametrize("name", SOLVED)
+def test_time_term_of_the_cost(mission, name):
+    """The squared difference from the wanted time of flight, over the tolerance [TU]."""
+    m = mission(name)
+    x = random_member(m)
+    missed = np.array([x[m.tof_index(leg)] for leg in range(m.legs)]) - m.spec["tof"]
+    np.testing.assert_allclose(
+        adapter.cost_of_flight_time(m, x, 3.5), (missed * 86400 / adapter.TU / 3.5) ** 2, rtol=1e-6
+    )
