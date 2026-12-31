@@ -1,0 +1,30 @@
+{
+ "source": "D. Izzo and others, TOPS, https://arxiv.org/abs/2605.11043. Definitions and results: https://gitlab.com/EuropeanSpaceAgency/zero-order-hold at commit 53a96974, zoh/dbs/_tops_twobody.json and _tops_mee.json, plots/twobody_pareto_meanobj_vs_ert.csv and mee_pareto_meanobj_vs_ert.csv, read 2026-12-31. The results are the largest 'best_obj' of all solvers with equal segments ('uniform'), or free ones ('softmax').",
+ "note": "The planar problems of the benchmark for a point mass with an engine. The time is fixed and the final mass is the largest possible, as a share of the mass at the start. 'position and velocity' are x, y, z, vx, vy, vz. 'equinoctial' are p, f, g, h, k, L, and L counts the revolutions.",
+ "problems": {
+  "twobody P3": {
+   "states": "position and velocity", "gravity": 1.0, "start_mass": 1.0,
+   "start": [1.2, 0.0, 0.0, 0.0, 0.9128709291752769, 0.0],
+   "end": [0.0, 1.0, 0.0, -0.74645634344645, 0.00242342423223, 0.0],
+   "thrust": 0.03709897158414718, "exhaust_speed": 0.9877540504250252, "time": 13.0,
+   "mass": {"10": 0.6568126239, "20": 0.6821313593, "40": 0.6903214275},
+   "mass_free_segments": 0.6915167031
+  },
+  "twobody P4": {
+   "states": "position and velocity", "gravity": 1.0, "start_mass": 1.0,
+   "start": [1.2, 0.0, 0.0, 0.0, 0.9128709291752769, 0.0],
+   "end": [0.0, 1.0, 0.0, -0.74645634344645, 0.00242342423223, 0.0],
+   "thrust": 0.5709897158414718, "exhaust_speed": 0.9877540504250252, "time": 2.0,
+   "mass": {"10": 0.6102792942, "20": 0.6134319887, "40": 0.6139183743},
+   "mass_free_segments": 0.6140751688
+  },
+  "mee P8": {
+   "states": "equinoctial", "gravity": 398601.877, "start_mass": 2000.0,
+   "start": [11530.028759276975, 0.726543289, 0, 0, 0, 0],
+   "end": [11530.028759276975, -0.726543289, 0, 0, 0, 18.849555921547513],
+   "thrust": 0.1, "exhaust_speed": 10.0, "time": 123456.0,
+   "mass": {"10": 0.6692093042, "20": 0.6982656309, "40": 0.7063804891},
+   "mass_free_segments": 0.7101193809
+  }
+ }
+}

@@ -7,11 +7,13 @@ limits are half a unit of the last published digit, unless a comment says why no
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "benchmarks" / "standard"))
 
 import flybys  # noqa: E402
+import tops  # noqa: E402
 import transfers  # noqa: E402
 
 TRANSFERS = transfers.published()
@@ -52,6 +54,23 @@ def test_largest_radius_and_shortest_time_belong_together():
     """The largest orbit within the shortest time to an orbit is that orbit."""
     fastest = transfers.minimum_time(0.1405, 0.07487, 1.525)
     assert transfers.maximum_radius(0.1405, 0.07487, fastest.time).radius == pytest.approx(1.525, abs=1e-9)
+
+
+def test_largest_final_mass_of_a_transfer_around_the_earth():
+    """With the equations of the direct solver: P8 of TOPS, 10 segments and 3 revolutions.
+
+    A random start can end in a worse local optimum, and it depends on the machine which ones do. About every
+    third one finds the best.
+    """
+    problem = tops.published()["mee P8"]
+    for seed in range(4010, 4040):
+        mass, gap = tops.maximum_mass(problem, 10, np.random.default_rng(seed))
+        if gap > tops.LARGEST_GAP:
+            continue
+        assert mass < problem["mass"]["10"] + 1e-7
+        if mass > problem["mass"]["10"] - 1e-7:
+            return
+    pytest.fail("no start found the published optimum")
 
 
 def test_pioneer_10_at_jupiter():

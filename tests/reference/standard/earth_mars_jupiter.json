@@ -1,0 +1,14 @@
+{
+ "earth_mars_jupiter": {
+  "source": "S. Malloy's thesis (2020), https://digitalcommons.calpoly.edu/theses/2247/, tables 8.13 (STOUR-LTGA) and 8.14 (GALLOP), which quote the solutions of Yam and others (2004) and give those of the MATLAB version of STOpS. Python: J. Caldwell's thesis in this repository, tables 8.1 and 8.2.",
+  "note": "Test Case 2 of both theses. The paper of 2004 itself (IAC-04-A.6.02) was not available, so GALLOP and STOUR-LTGA are second-hand. Dates are year-month-day, flight times in years, and the propellant is a share of the 20000 kg at launch. The Python solutions are from before the corrections of 2026-12-31.",
+  "solutions": {
+   "GALLOP": {"departure": "2021-11-16", "flyby": "2024-03-20", "arrival": "2027-11-26", "years": 6.02, "propellant": 0.199},
+   "STOUR-LTGA": {"departure": "2021-11-06", "flyby": "2023-11-28", "arrival": "2027-11-15", "years": 6.02, "propellant": 0.279},
+   "MATLAB direct": {"departure": "2021-10-16", "flyby": "2023-12-30", "arrival": "2027-10-26", "years": 6.03, "propellant": 0.342},
+   "MATLAB indirect": {"departure": "2021-09-19", "flyby": "2023-10-15", "arrival": "2027-11-30", "years": 6.11, "propellant": 0.370},
+   "Python direct": {"departure": "2021-08-01", "flight_days": [825, 1396], "years": 6.08, "propellant": 0.3685},
+   "Python indirect": {"departure": "2021-09-01", "flight_days": [708, 1748], "years": 6.72, "propellant": 0.4075}
+  }
+ }
+}
