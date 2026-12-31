@@ -202,9 +202,15 @@ def test_missions_outside_the_planet_table_cannot_be_created(mission, window, me
         adapter.build_mission(spec)
 
 
-def test_unsupported_ephemeris_is_refused(valid):
+def test_ephemeris_and_its_file_must_match(valid, tmp_path):
     adapter.change_input(valid, "ephemeris", "jplEphem")
-    with pytest.raises(NotImplementedError, match="JPL_Horizons"):
+    with pytest.raises(ValueError, match="ephemeris_file must be given"):
+        adapter.check_inputs(valid)
+    adapter.change_input(valid, "ephemeris_file", tmp_path / "nothing.bsp")
+    with pytest.raises(ValueError, match="no ephemeris file"):
+        adapter.check_inputs(valid)
+    adapter.change_input(valid, "ephemeris", "magic")
+    with pytest.raises(ValueError, match="magic"):
         adapter.check_inputs(valid)
 
 

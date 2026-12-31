@@ -7,6 +7,7 @@ import numpy as np
 
 from mgalt_stops.config import Mission
 from mgalt_stops.ephemeris.constants import BODIES
+from mgalt_stops.ephemeris.spk import sample_spk
 from mgalt_stops.ephemeris.tables import Ephemeris, load_ephemeris
 from mgalt_stops.islands.best_legs import BestLegs
 from mgalt_stops.search_space import SearchSpace, search_space
@@ -26,7 +27,10 @@ class Problem:
 
 
 def build_problem(mission: Mission) -> Problem:
-    ephemeris = load_ephemeris(mission.bodies, *mission.date_span)
+    if mission.ephemeris == "jplEphem":
+        ephemeris = sample_spk(mission.ephemeris_file, mission.bodies, *mission.date_span)
+    else:
+        ephemeris = load_ephemeris(mission.bodies, *mission.date_span)
     space = search_space(mission, ephemeris)
     return Problem(mission, solver_setup(mission, ephemeris, space.layout), space, BestLegs(mission.legs))
 

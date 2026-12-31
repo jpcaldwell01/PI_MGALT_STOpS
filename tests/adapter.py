@@ -25,6 +25,7 @@ from mgalt_stops import problem as problem_module
 from mgalt_stops.config import Mission as Config
 from mgalt_stops.ephemeris.constants import AU, BODIES, SUN_MU, SUN_RADIUS, TU_DAYS
 from mgalt_stops.ephemeris.dates import from_jd, to_jd  # noqa: F401  (from_jd is used by tests)
+from mgalt_stops.ephemeris.spk import sample_spk
 from mgalt_stops.ephemeris.state import body_state as project_body_state
 from mgalt_stops.ephemeris.tables import load_ephemeris
 from mgalt_stops.ephemeris.two_body import propagate
@@ -166,6 +167,7 @@ _MISSION = {
     "margin": "time_margins",
     "solver": "solver",
     "ephemeris": "ephemeris",
+    "ephemeris_file": "ephemeris_file",
     "constraint_Pruning": "constraint_pruning",
     "cluster_Pruning": "cluster_pruning",
     "best_Leg_Tracking": "best_leg_tracking",
@@ -276,6 +278,22 @@ def planet_table(bodies, tspan):
     """Ephemeris samples: (positions, velocities, julian dates)."""
     table = load_ephemeris(bodies, *tspan)
     return table.positions, table.velocities, table.jd
+
+
+JPL_FILE = REPO_ROOT / "PlanetData" / "de432s.bsp"
+
+
+def jpl_table(bodies, tspan):
+    """Like ``planet_table``, from the ephemeris file of JPL."""
+    table = sample_spk(JPL_FILE, bodies, *tspan)
+    return table.positions, table.velocities, table.jd
+
+
+def rebuild(mission):
+    """Prepare the mission again after its inputs were changed."""
+    mission.config.validate()
+    mission.problem = problem_module.build_problem(mission.config)
+    return mission
 
 
 def make_spec(bodies, window1, window2, tof, margin, solver, thrust, pruning="n", **thrust_changes):

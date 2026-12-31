@@ -4,6 +4,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
+from pathlib import Path
 
 from mgalt_stops.ephemeris.constants import BODIES
 from mgalt_stops.ephemeris.dates import to_jd
@@ -39,7 +40,8 @@ class Mission:
     mbh: MBHOptions | None = None
     solver: str = INDIRECT  # or DIRECT; LT_INDIRECT or LT_DIRECT for a single leg
     cost: CostOptions | None = None  # default: ``presets.COST`` for the solver
-    ephemeris: str = "JPL_Horizons"
+    ephemeris: str = "JPL_Horizons"  # tables in this package, or 'jplEphem' to read ``ephemeris_file``
+    ephemeris_file: str | Path | None = None  # of JPL, e.g. PlanetData/de432s.bsp of the repository
     constraint_pruning: bool = False  # limits thrust angles; for the direct solver
     cluster_pruning: bool = True  # limits dates to clusters found by DE; for longer runs
     best_leg_tracking: bool = True  # lets algorithms reuse the best legs found so far
@@ -79,7 +81,11 @@ class Mission:
         check_choice("solver", self.solver, (INDIRECT, DIRECT, LT_INDIRECT, LT_DIRECT))
         if self.solver in FORWARD_ONLY and self.legs != 1:
             raise ValueError(f"{self.solver} cannot fly by planets: use two bodies, or {INDIRECT} or {DIRECT}")
-        check_choice("ephemeris", self.ephemeris, ("JPL_Horizons",), ("jplEphem",))
+        check_choice("ephemeris", self.ephemeris, ("JPL_Horizons", "jplEphem"))
+        if (self.ephemeris == "jplEphem") != (self.ephemeris_file is not None):
+            raise ValueError("ephemeris_file must be given for the ephemeris 'jplEphem', and only for that one")
+        if self.ephemeris_file is not None and not Path(self.ephemeris_file).is_file():
+            raise ValueError(f"there is no ephemeris file {self.ephemeris_file}")
         for name in ("constraint_pruning", "cluster_pruning", "best_leg_tracking", "parallel"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be True or False, not {getattr(self, name)!r}")
@@ -135,6 +141,8 @@ class Mission:
     def _check_dates(self):
         if self.window_end < self.window_start:
             raise ValueError("the launch window ends before it starts")
+        if self.ephemeris == "jplEphem":
+            return  # the file has its own limits
         first, last = self.date_span
         if first < FIRST_JD:
             raise ValueError("launches before 1 Jan 1970 are not supported: there is no planet data")

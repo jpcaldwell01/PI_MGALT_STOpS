@@ -1,6 +1,9 @@
 """Planet positions and velocities from JPL Horizons, stored for 1970 to 2030.
 
 tools/convert_planet_data.py makes the files from the yearly ones of the MATLAB version.
+
+The solvers take these vectors as heliocentric, but they start at the barycentre of the solar system.
+The Sun is up to 1.46 million km (0.01 DU) and 16 m/s away from it. ``ephemeris.spk`` has heliocentric ones.
 """
 
 from collections.abc import Sequence
@@ -25,12 +28,16 @@ class Ephemeris(NamedTuple):
     velocities: np.ndarray  # (3 * bodies, samples) heliocentric [km/s]
 
 
+def calendar_years(start: float, end: float) -> tuple[float, float]:
+    """Julian dates from 1 January of the year of ``start`` to that after the year of ``end``."""
+    return to_jd(datetime(from_jd(start).year, 1, 1)), to_jd(datetime(from_jd(end).year + 1, 1, 1))
+
+
 def load_ephemeris(bodies: Sequence[str], start: float, end: float) -> Ephemeris:
     """Samples of all bodies for the calendar years from ``start`` to ``end`` (Julian dates)."""
-    first_year, last_year = from_jd(start).year, from_jd(end).year
-    if first_year < from_jd(FIRST_JD).year or last_year > from_jd(LAST_JD).year:
-        raise ValueError(f"no planet data for {first_year} to {last_year}")
-    first, last = to_jd(datetime(first_year, 1, 1)), to_jd(datetime(last_year + 1, 1, 1))
+    first, last = calendar_years(start, end)
+    if first < FIRST_JD or last > LAST_JD + 1:
+        raise ValueError(f"no planet data for {from_jd(start).year} to {from_jd(end).year}")
     tables = []
     for body in bodies:
         with np.load(DATA / f"{body}.npz") as table:
