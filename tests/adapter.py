@@ -619,6 +619,33 @@ def ga_children(mission, parent1, parent2):
     return ga.mate(mission.problem, new_rng(), np.array(parent1), np.array(parent2))
 
 
+def ga_tournament(mission, ranked):
+    """The members that may become parents, elite first, out of members sorted by cost."""
+    return ga.tournament(mission.config.ga, new_rng(), np.array(ranked))
+
+
+def ga_next_generation(mission, members, costs):
+    return ga.next_generation(mission.problem, new_rng(), np.array(members), np.array(costs, dtype=float))
+
+
+def ga_crossover(mission, parent1, parent2):
+    """Crossover only, without mutation, limits and dates."""
+    return ga.crossover(mission.config.ga, new_rng(), np.array(parent1, dtype=float), np.array(parent2, dtype=float))
+
+
+def pso_informants(mission, bee):
+    options = mission.config.pso
+    return pso._informants(new_rng(), bee, options.population, options.informants)
+
+
+def pso_own_best_costs(mission, costs_by_step):
+    """Best cost each bee remembers after steps with the given costs."""
+    swarm = pso.Swarm(mission.problem, new_rng())
+    for costs in costs_by_step:
+        swarm.remember(np.array(costs))
+    return swarm.own_best_costs
+
+
 def de_trials(mission, members):
     """A trial member for every member."""
     members = np.array(members)

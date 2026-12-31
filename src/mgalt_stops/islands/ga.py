@@ -27,35 +27,29 @@ def run_ga(run: IslandRun) -> IslandResult:
 
 
 def next_generation(problem, rng, members, costs):
-    """The elite, and children of random pairs of tournament winners.
-
-    Known issue: the best member is never a parent.
-    """
+    """The elite, and children of random pairs out of the elite and the tournament winners."""
     options = problem.mission.ga
     parents = tournament(options, rng, members[np.argsort(costs)])
     new = np.zeros_like(members)
     new[: options.elite] = parents[: options.elite]
     for i in range(options.elite, len(members), 2):
-        first = parents[_skipping_first(rng, len(parents))]
-        second = parents[_skipping_first(rng, len(parents))]
+        first = parents[random_int(rng, 0, len(parents) - 1)]
+        second = parents[random_int(rng, 0, len(parents) - 1)]
         children = mate(problem, rng, first, second)
         new[i : i + 2] = children[: len(members) - i]
     return new
 
 
 def tournament(options, rng, ranked):
-    """The elite, then the winner of each tournament until everyone has fought.
+    """The elite, then the winner of each tournament until everyone else has fought.
 
-    ``ranked`` are the members, best first. Known issue: with an elite of 2 or more, the wrong
-    members are kept out of the tournaments.
+    ``ranked`` are the members, best first.
     """
     winners = list(range(options.elite))
-    available = list(range(len(ranked)))
-    for i in range(options.elite):
-        del available[i]
+    available = list(range(options.elite, len(ranked)))
     while len(available) > 1:
         fighters = [
-            available.pop(_skipping_first(rng, len(available)))
+            available.pop(random_int(rng, 0, len(available) - 1))
             for _ in range(min(options.tournament_size, len(available)))
         ]
         winners.append(min(fighters))
@@ -84,13 +78,13 @@ def crossover(options, rng, parent1, parent2):
     widths = [max(1, a.bit_length(), b.bit_length()) for a, b in zip(*numbers, strict=True)]
     strings = ["".join(f"{x:0{w}b}" for x, w in zip(row, widths, strict=True)) for row in numbers]
 
-    places = list(range(len(strings[0]) - 1))
-    count = len(places) if options.mating_method == "uniform_crossover" else min(options.cross_points, len(places))
-    # Known issue: the piece behind the last cut is never swapped.
-    cuts = sorted([0] + [places.pop(_skipping_first(rng, len(places))) for _ in range(count)])
+    length = len(strings[0])
+    cuts = list(range(1, length))
+    if options.mating_method == "random_crossover" and options.cross_points < len(cuts):
+        cuts = sorted(rng.choice(cuts, options.cross_points, replace=False))
 
     kids = [list(string) for string in strings]
-    for start, end in zip(cuts, cuts[1:], strict=False):
+    for start, end in zip([0, *cuts], [*cuts, length], strict=True):
         for kid, other in zip(kids, reversed(strings), strict=True):
             if rng.random() <= options.crossover_probability:
                 kid[start:end] = other[start:end]
@@ -100,8 +94,3 @@ def crossover(options, rng, parent1, parent2):
         [int("".join(kid[end - width : end]), 2) for end, width in zip(ends, widths, strict=True)] for kid in kids
     ]
     return [np.array(child) / DIGITS - shift for child in children]
-
-
-def _skipping_first(rng, count):
-    """Random index that is only 0 if there is no other. Known issue: 0 should be as likely as the rest."""
-    return random_int(rng, 1, count - 1)

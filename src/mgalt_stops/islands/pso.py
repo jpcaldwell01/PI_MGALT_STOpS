@@ -5,10 +5,7 @@ import numpy as np
 from mgalt_stops.islands.best_legs import substitute_legs
 from mgalt_stops.islands.dates import chain_departures, repair_dates
 from mgalt_stops.islands.island import IslandResult, IslandRun
-from mgalt_stops.islands.random import random_int
 from mgalt_stops.islands.sharing import BestSolutions
-
-NO_COST = 999999999999999
 
 
 class Swarm:
@@ -22,10 +19,16 @@ class Swarm:
         self.positions = low + (high - low) * numbers[:, :, 0]
         self.velocities = -fastest + (fastest - -fastest) * numbers[:, :, 1]
         self.costs = np.zeros(count)
-        self.own_best, self.own_best_costs = np.zeros((count, genes)), np.full(count, NO_COST, dtype=float)
-        self.known_best, self.known_best_costs = np.zeros((count, genes)), np.full(count, NO_COST, dtype=float)
+        self.own_best, self.own_best_costs = np.zeros((count, genes)), np.full(count, np.inf)
+        self.known_best, self.known_best_costs = np.zeros((count, genes)), np.full(count, np.inf)
         for position in self.positions:
             chain_departures(problem.space.layout, position)
+
+    def remember(self, costs):
+        """Store the costs of the positions, and let each bee remember its best one."""
+        better = costs < self.own_best_costs
+        self.costs = costs
+        self.own_best[better], self.own_best_costs[better] = self.positions[better], costs[better]
 
 
 def run_pso(run: IslandRun) -> IslandResult:
@@ -35,12 +38,9 @@ def run_pso(run: IslandRun) -> IslandResult:
     best = BestSolutions(*swarm.positions.shape, problem.setup.legs)
     for step in range(options.steps):
         costs, leg_costs = run.evaluate(swarm.positions)
-        swarm.costs = costs
+        swarm.remember(costs)
         run.record(costs, leg_costs)
         problem.best_legs.remember(swarm.positions, leg_costs)
-        for bee in np.flatnonzero(costs < swarm.own_best_costs):
-            swarm.own_best[bee] = swarm.positions[bee]
-            swarm.own_best_costs[bee] = int(costs[bee])  # known issue: loses the decimals
         run.report_generation(step + 1, options.steps, costs)
         best.update(costs, swarm.positions, leg_costs)
         move(problem, run.rng, swarm)
@@ -76,13 +76,6 @@ def move(problem, rng, swarm):
 
 
 def _informants(rng, bee, count, wanted):
-    """Random other bees. Known issue: they are not all different, and bee 0 and most often bee 1
-    are left out, because the check for repeated choices compares with True."""
-    informants = []
-    for i in range(wanted):
-        excluded = {0, bee} if i == 1 or wanted == 1 else {0, bee, 1}
-        choice = 0
-        while choice in excluded:
-            choice = random_int(rng, 0, count - 1)
-        informants.append(choice)
-    return informants
+    """Different other bees, all equally likely."""
+    others = np.delete(np.arange(count), bee)
+    return rng.choice(others, min(wanted, len(others)), replace=False)

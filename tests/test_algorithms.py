@@ -365,3 +365,83 @@ def test_returned_and_remembered_controls_are_the_limited_ones(chain, name, para
     assert (np.linalg.norm(result.members[:, controls], axis=1) <= 1).all()
     for members, _ in adapter.best_leg_memory(result.mission):
         assert (np.linalg.norm(members[:, controls], axis=1) <= 1).all()
+
+
+# ---- Fair choices ------------------------------------------------------------------ #
+# Each of these counts many random choices. With the fixed seed they always give the same result.
+
+
+def test_every_ga_parent_is_equally_likely(mission):
+    """Also the best member, which is always among the parents."""
+    m = adapter.set_algorithms(
+        mission("indirect_1"), leg_tracking=False, GA={"Npop": 8, "T": 2, "elite": 1, "pm": 0.0, "pc": 0.0}
+    )
+    ranked = np.tile((m.low + m.high) / 2, (8, 1))
+    ranked[:, m.tof_index(0)] = m.low[m.tof_index(0)] + np.arange(8)
+    # Without crossover and mutation, children are copies of their parents.
+    times = np.concatenate(
+        [adapter.ga_next_generation(m, ranked, np.arange(8))[1:, m.tof_index(0)] for _ in range(500)]
+    )
+    share_of_best = np.mean(times < m.low[m.tof_index(0)] + 0.5)
+    assert share_of_best == pytest.approx(1 / 4, abs=0.04)  # the elite and the winners of three tournaments
+
+
+@pytest.mark.parametrize("elite", [0, 1, 2, 3])
+def test_ga_elite_is_kept_and_only_the_others_fight(mission, elite):
+    m = adapter.set_algorithms(mission("indirect_1"), GA={"T": 2, "elite": elite})
+    ranked = np.arange(11)[:, None]
+    fighters = np.zeros(11)
+    for _ in range(300):
+        parents = adapter.ga_tournament(m, ranked)[:, 0]
+        np.testing.assert_array_equal(parents[:elite], np.arange(elite))
+        assert len(set(parents)) == len(parents) == elite + (11 - elite) // 2
+        fighters[parents[elite:]] += 1
+    assert (fighters[:elite] == 0).all()
+    assert fighters[elite:-1].min() > 0  # everyone but the last can win
+    assert (np.diff(fighters[elite:]) < 60).all()  # and better members win more often
+
+
+@pytest.mark.parametrize("method", ["random_crossover", "uniform_crossover"])
+def test_crossover_treats_every_bit_the_same(mission, method):
+    """Each child takes each bit from the other parent with the crossover probability, also the first and last."""
+    m = adapter.set_algorithms(mission("indirect_1"), GA={"mate_method": method, "cross_points": 5, "pc": 0.7})
+    ones = 1.0232  # stored as 1023: ten bits that are all 1
+    taken, runs = np.zeros((2, 40)), 3000
+    for _ in range(runs):
+        first, second = adapter.ga_crossover(m, [0.0] * 4, [ones] * 4)
+        for child, changed, unchanged in ((0, first, "0"), (1, second, "1")):
+            bits = "".join(f"{round(gene * 1000):010b}" for gene in changed)
+            taken[child] += [bit != unchanged for bit in bits]
+    np.testing.assert_allclose(taken / runs, 0.7, atol=0.045)  # 5 standard deviations
+
+
+def test_random_crossover_cuts_anywhere(mission):
+    m = adapter.set_algorithms(mission("indirect_1"), GA={"cross_points": 1, "pc": 0.5})
+    cuts = np.zeros(39)
+    for _ in range(4000):
+        child, _ = adapter.ga_crossover(m, [0.0] * 4, [1.0232] * 4)
+        bits = np.array([int(bit) for gene in child for bit in f"{round(gene * 1000):010b}"])
+        cuts[np.flatnonzero(np.diff(bits))] += 1
+    expected = cuts.sum() / 39  # about 51 for each place
+    assert abs(cuts - expected).max() < 5 * np.sqrt(expected)
+
+
+@pytest.mark.parametrize("bees, wanted", [(8, 3), (8, 1), (4, 3), (3, 5)])
+def test_pso_informants_are_different_and_equally_likely(mission, bees, wanted):
+    m = adapter.set_algorithms(mission("indirect_1"), PSO={"Npop": bees, "K": wanted})
+    expected = min(wanted, bees - 1)
+    for bee in (0, 1, bees - 1):
+        chosen = np.zeros(bees)
+        for _ in range(1500):
+            informants = adapter.pso_informants(m, bee)
+            assert len(informants) == len(set(informants)) == expected
+            chosen[informants] += 1
+        assert chosen[bee] == 0
+        np.testing.assert_allclose(np.delete(chosen, bee) / 1500, expected / (bees - 1), atol=0.065)
+
+
+def test_bees_remember_the_exact_cost_of_their_best_position(mission):
+    """Without rounding: from 1.9 to 1.2 is an improvement, and from 0.9 to 0.5."""
+    m = adapter.set_algorithms(mission("indirect_1"), PSO={"Npop": 4})
+    costs = [[1.9, 0.9, 5.5, 7.0], [1.2, 0.5, 5.6, 6.9], [1.5, 0.7, 5.4, 9.0]]
+    np.testing.assert_array_equal(adapter.pso_own_best_costs(m, costs), [1.2, 0.5, 5.4, 6.9])
