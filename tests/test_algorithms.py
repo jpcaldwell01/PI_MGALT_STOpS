@@ -445,3 +445,14 @@ def test_bees_remember_the_exact_cost_of_their_best_position(mission):
     m = adapter.set_algorithms(mission("indirect_1"), PSO={"Npop": 4})
     costs = [[1.9, 0.9, 5.5, 7.0], [1.2, 0.5, 5.6, 6.9], [1.5, 0.7, 5.4, 9.0]]
     np.testing.assert_array_equal(adapter.pso_own_best_costs(m, costs), [1.2, 0.5, 5.4, 6.9])
+
+
+def test_crossover_does_not_shift_the_variables(mission):
+    """Variables are rounded to 3 decimals. Cutting them off instead lowers some a little in every generation."""
+    m = adapter.set_algorithms(mission("indirect_1"))
+    start = np.random.uniform(-1, 1, 500)
+    genes = start.copy()
+    for _ in range(50):
+        genes, _ = adapter.ga_crossover(m, genes, genes)
+    assert abs(genes - start).max() < 0.0021
+    assert abs(np.mean(genes - start)) < 1e-4

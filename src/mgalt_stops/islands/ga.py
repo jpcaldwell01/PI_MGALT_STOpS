@@ -74,7 +74,7 @@ def mate(problem, rng, parent1, parent2):
 def crossover(options, rng, parent1, parent2):
     """Swap random pieces of the binary strings of both parents."""
     shift = max(0, -min(parent1.min(), parent2.min()))  # no negative numbers
-    numbers = [[int(x * DIGITS) for x in parent + shift] for parent in (parent1, parent2)]
+    numbers = [[round(x * DIGITS) for x in parent + shift] for parent in (parent1, parent2)]
     widths = [max(1, a.bit_length(), b.bit_length()) for a, b in zip(*numbers, strict=True)]
     strings = ["".join(f"{x:0{w}b}" for x, w in zip(row, widths, strict=True)) for row in numbers]
 
