@@ -14,10 +14,13 @@ class Body(NamedTuple):
     radius: float  # [km]
     mu: float  # gravitational parameter [km^3/s^2]
     min_flyby_radius: float  # smallest allowed periapsis of a flyby, from the centre [km]
-    soi_diameter: float  # sphere of influence [km]
+    soi_radius: float  # of the sphere of influence [km]
     period: float  # orbital period [days]
 
 
+# The spheres of influence have Laplace's radius a * (m / M)^(2/5). Mercury to Uranus are from Curtis,
+# Orbital Mechanics for Engineering Students. Neptune and Pluto are calculated, with the semi-major
+# axes of Vallado, Fundamentals of Astrodynamics and Applications: 4504449769 and 5915799000 km.
 BODIES = {
     "Mercury": Body(2440, 22032, 2740, 112000, 87.97),
     "Venus": Body(6052, 324859, 6351, 616000, 224.7),
@@ -26,6 +29,6 @@ BODIES = {
     "Jupiter": Body(69911, 126686534, 600000, 48200000, 4332.82),
     "Saturn": Body(58232, 37931187, 70000, 54800000, 10755.70),
     "Uranus": Body(25362, 5793939, 40000, 51800000, 30687.15),
-    "Neptune": Body(24622, 6836529, 40000, 3080000, 60190.03),
-    "Pluto": Body(1184, 871, 1500, 112000, 90560),
+    "Neptune": Body(24622, 6836529, 40000, 86800000, 60190.03),
+    "Pluto": Body(1184, 871, 1500, 3150000, 90560),
 }

@@ -40,7 +40,7 @@ def solver_setup(mission: Mission, ephemeris: Ephemeris) -> SolverSetup:
         ephemeris=ephemeris,
         body_mu=np.array([body.mu for body in bodies]),
         min_flyby_radius=np.array([body.min_flyby_radius for body in bodies]),
-        soi_radius=np.array([body.soi_diameter / 2 for body in bodies]),
+        soi_radius=np.array([body.soi_radius for body in bodies]),
         segments=thrust.segments,
         mass=thrust.mass,
         thrust=max(thrust.thrust) if thrust.method == "variable" else thrust.thrust,

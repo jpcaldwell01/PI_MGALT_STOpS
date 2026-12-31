@@ -35,7 +35,7 @@ def entry_for(mission, x):
 
 def main(output):
     here = Path("tests/reference")
-    out = {"trajectories": {}, "match_cost": []}
+    out = {"trajectories": {}, "match_cost": [], "gravity_assist": []}
     for name, group in json.loads((here / "trajectories.json").read_text())["missions"].items():
         mission = adapter.build_mission(group["spec"])
         for member in group["members"]:
@@ -45,6 +45,10 @@ def main(output):
         total, legs = adapter.match_cost(adapter.build_mission(case["spec"]),
                                          *(case[k] for k in ("radius", "angle", "v_rad", "v_tan", "time")))
         out["match_cost"].append({"total": float(total), "legs": np.ravel(legs).tolist()})
+    for case in json.loads((here / "helpers.json").read_text())["gravity_assist"]:
+        after = adapter.gravity_assist(adapter.build_mission(case["spec"]),
+                                       *(case[k] for k in ("body", "r", "v", "v_spacecraft", "coefficient")))
+        out["gravity_assist"].append({k: np.ravel(v).tolist() for k, v in after.items()})
     Path(output).write_text(json.dumps(out))
 
 

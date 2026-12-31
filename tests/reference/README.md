@@ -57,6 +57,7 @@ as described above, never from the new code. The tests use the last set that a m
 | `last_leg_mass_fixed` | 1, 2 | `direct_2_onoff-switching`, `direct_2-good_0`, `direct_2-clean_good` |
 | `costates_fixed` | 1, 2, 3 | those tagged `indirect_single_costates` or `indirect_middle_legs`, and `indirect_5-clean_*` |
 | `angle_wrapped` | 1, 2, 3, 4 | the 21 members with a leg whose angles differ by more than 180 degrees |
+| `soi_radius_fixed` | 1 to 5 | the 37 members with a flyby above the lowest radius |
 
 The tag `direct_last_leg_mass` is missing on two members. The bug also acts with variable thrust: a segment of exactly 0 N
 burns nothing, and both have one after the last match point. So `direct_2-clean_good` was not free of bugs: its cost moves
@@ -72,3 +73,9 @@ a second set too, made with patch 4.
 
 `helpers.json` holds the corrected orbital period of Pluto as `pluto_period_fixed`. The original had the radius of the Sun
 there.
+
+The largest radius of a flyby is that of the sphere of influence. The original stored radii, called them diameters and
+halved them, and gave Neptune the value of Pluto and Pluto that of Mercury. With patch 5, costs move by up to 19 percent,
+in both directions, because a member now flies by at another altitude. Members without a flyby, and two whose flyby is at
+the lowest radius (`indirect_2-good_0`, `indirect_2-clean_good`), are identical. `helpers.json` has second sets for
+`gravity_assist` and for the two constants, which were entered by hand.

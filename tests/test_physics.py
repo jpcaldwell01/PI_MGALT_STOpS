@@ -261,13 +261,60 @@ def test_time_term_of_the_cost(mission, name):
     )
 
 
-@pytest.mark.parametrize(
-    "body", ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"]
-)
+PLANETS = ("Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto")
+
+
+def semi_major_axis(body):
+    """Average over 1970 to 2030 [km], from the planet table and the vis-viva equation."""
+    r, v, _ = adapter.planet_table([body], [2440588.0, 2462867.0])
+    return np.mean(1 / (2 / np.linalg.norm(r, axis=0) - (v**2).sum(axis=0) / adapter.constants_for([])["Sun_mu"]))
+
+
+@pytest.mark.parametrize("body", PLANETS)
 def test_orbital_periods_follow_from_the_planet_table(body):
-    """Kepler's third law, with the semi-major axis from the vis-viva equation."""
+    """Kepler's third law."""
     constants = adapter.constants_for([body])
-    r, v, _ = adapter.planet_table([body], [2459216.0, 2459300.0])
-    axis = np.mean(1 / (2 / np.linalg.norm(r, axis=0) - (v**2).sum(axis=0) / constants["Sun_mu"]))
-    period = 2 * np.pi * np.sqrt(axis**3 / constants["Sun_mu"]) / 86400
-    assert constants[f"{body}_per"] == pytest.approx(period, rel=0.02)
+    period = 2 * np.pi * np.sqrt(semi_major_axis(body) ** 3 / constants["Sun_mu"]) / 86400
+    assert constants[f"{body}_per"] == pytest.approx(period, rel=0.01)
+
+
+@pytest.mark.parametrize("body", PLANETS)
+def test_spheres_of_influence_have_the_radius_of_laplace(body):
+    """a * (m / M)^(2/5)"""
+    constants = adapter.constants_for([body])
+    radius = semi_major_axis(body) * (constants[f"{body}_mu"] / constants["Sun_mu"]) ** 0.4
+    assert constants[f"{body}_SOI"] == pytest.approx(radius, rel=0.01)
+
+
+@pytest.mark.parametrize(
+    "body, density",
+    [
+        ("Mercury", 5.43),
+        ("Venus", 5.24),
+        ("Earth", 5.51),
+        ("Mars", 3.93),
+        ("Jupiter", 1.33),
+        ("Saturn", 0.69),
+        ("Uranus", 1.27),
+        ("Neptune", 1.64),
+        ("Pluto", 1.85),
+    ],
+)
+def test_radius_and_gravity_belong_to_the_same_planet(body, density):
+    """The mean density [g/cm^3] is known for each planet."""
+    constants = adapter.constants_for([body])
+    mass = constants[f"{body}_mu"] / 6.6743e-20  # [kg], with G in km^3/(kg s^2)
+    volume = 4 / 3 * np.pi * constants[f"{body}_rad"] ** 3
+    assert mass / volume * 1e-12 == pytest.approx(density, rel=0.02)
+    assert constants[f"{body}_rad"] < constants[f"{body}_rp"] < constants[f"{body}_SOI"]
+
+
+@pytest.mark.parametrize("name", ["indirect_5", "direct_2"])
+def test_flybys_reach_from_the_lowest_radius_to_the_sphere_of_influence(mission, name):
+    m = mission(name)
+    r, v = np.array([1.5e8, 0.0, 0.0]), np.array([0.0, 29.0, 0.0])
+    for body in range(1, m.legs):
+        planet = m.spec["bodies"][body]
+        constants = adapter.constants_for([planet])
+        for coefficient, expected in ((0.0, constants[f"{planet}_rp"]), (1.0, constants[f"{planet}_SOI"])):
+            assert adapter.gravity_assist(m, body, r, v, v * 1.1, coefficient)["periapsis"] == pytest.approx(expected)

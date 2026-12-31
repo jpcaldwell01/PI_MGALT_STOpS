@@ -1,0 +1,25 @@
+--- a/Other_Functions/constants.py
++++ b/Other_Functions/constants.py
+@@ -65,9 +65,9 @@
+         values = [  695800,         2440,             6052,          6378,        1737.4,       3390,          69911,           58232,          25362,          24622,           1184,          14      ]
+         units  = [    'km',         'km',             'km',         'km',          'km',        'km',          'km',            'km',           'km',           'km',            'km',         'km'     ]
+         
+-        ## Celestial Bodys' Sphere of Influence Diameters
++        ## Celestial Bodys' Sphere of Influence Radii
+         names  = names + ['SOI Mercury','SOI Venus','SOI Earth','SOI Moon','SOI Mars','SOI Jupiter','SOI Saturn','SOI Uranus','SOI Neptune','SOI Pluto' ]
+-        values = values + [  112000,        616000,    925000,      66100,    577000,    48200000,     54800000,    51800000,    3080000,       112000   ]
++        values = values + [  112000,        616000,    925000,      66100,    577000,    48200000,     54800000,    51800000,    86800000,     3150000   ]
+         units  = units + [  'km',           'km',      'km',       'km',      'km',      'km',          'km',        'km',       'km',         'km'     ]
+         
+         ## Celestial Bodys' Standard Gravitational Parameters
+--- a/Solvers/Transfer_Conditions/MGALT_conditionsGravityAssist.py
++++ b/Solvers/Transfer_Conditions/MGALT_conditionsGravityAssist.py
+@@ -57,7 +57,7 @@
+     pos_center = [0,0,0]
+     mue_sun = const['Sun_mu'][0]                                 # km^3/s^2
+     mue = const[bod['bodies'][index]+'_mu'][0]       	# km^3/s^2
+-    SOI = const[bod['bodies'][index]+'_SOI'][0]/2       # km *radius
++    SOI = const[bod['bodies'][index]+'_SOI'][0]       # km *radius
+     min_flyby = const[bod['bodies'][index]+"_rp"][0]	# km *radius
+     
+     

@@ -43,7 +43,7 @@ def _draw_planet(axes, name, state, color):
     x, y = state[:2] / AU
     axes.plot(x, y, ".", color=color, markersize=20, label=name)
     circle = np.radians(np.arange(361))
-    radius = body.soi_diameter / 2 / AU
+    radius = body.soi_radius / AU
     axes.plot(x + radius * np.cos(circle), y + radius * np.sin(circle), "k--")
     times = np.linspace(0, body.period * ORBIT_MARGIN * SECONDS_PER_DAY, 500)
     orbit = odeint(two_body_rates, state, times, args=(SUN_MU,)) / AU

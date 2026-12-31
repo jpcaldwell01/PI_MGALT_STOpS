@@ -28,7 +28,10 @@ def close_dict(actual, expected, **kw):
 
 @cases("constants")
 def test_constants(case):
-    assert adapter.constants_for(case["bodies"]) == case["expected"] | case["pluto_period_fixed"]
+    assert (
+        adapter.constants_for(case["bodies"])
+        == case["expected"] | case["pluto_period_fixed"] | case["soi_radius_fixed"]
+    )
 
 
 @cases("planet_table", lambda c: "-".join(c["bodies"][:2]))
@@ -78,7 +81,7 @@ def test_gravity_assist(mission, case):
         mission(case["spec"]), *(case[k] for k in ("body", "r", "v", "v_spacecraft", "coefficient"))
     )
     # acos of a number near 1 loses digits, hence 1e-9 km/s.
-    close_dict(actual, case["expected"], atol=1e-9)
+    close_dict(actual, case.get("soi_radius_fixed", case["expected"]), atol=1e-9)
 
 
 @cases("helio_to_lvlh")
