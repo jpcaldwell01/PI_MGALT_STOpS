@@ -20,12 +20,12 @@ the package in the processes of this benchmark.
 import argparse
 import json
 import os
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 import numpy as np
+from processes import side_by_side
 from sklearn.cluster import DBSCAN
 from tables import markdown, spread
 
@@ -75,8 +75,7 @@ def run(level):
     length, seeds = LEVELS[level]
     cases = [(variant, length, seed) for seed in range(FIRST_SEED, FIRST_SEED + seeds) for variant in VARIANTS]
     workers = min(MOST_WORKERS[length], max(1, (os.cpu_count() or 1) // 2))
-    with ProcessPoolExecutor(workers) as pool:
-        return {"presets": length, "rows": list(pool.map(run_one, cases))}
+    return {"presets": length, "rows": side_by_side(run_one, cases, workers)}
 
 
 def run_one(case):

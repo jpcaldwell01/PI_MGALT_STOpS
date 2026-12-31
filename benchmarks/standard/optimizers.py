@@ -17,12 +17,11 @@ value in equal steps on a logarithmic scale.
 """
 
 import argparse
-import os
-from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 
 import numpy as np
 from plain_functions import ISLANDS, BudgetSpent, Counted, search
+from processes import side_by_side
 from scipy.optimize import differential_evolution
 from scipy.stats import wilcoxon
 from tables import markdown
@@ -52,8 +51,7 @@ LEVELS = {"quick": ((5,), 200), "standard": ((5, 10, 20), 1000), "full": ((5, 10
 def run(level):
     dimensions, calls = LEVELS[level]
     runs = [(d, f, i, method) for d in dimensions for f in FUNCTIONS for i in INSTANCES for method in METHODS]
-    with ProcessPoolExecutor(os.cpu_count()) as pool:
-        rows = list(pool.map(partial(run_one, calls), runs, chunksize=8))
+    rows = side_by_side(partial(run_one, calls), runs, chunksize=8)
     return {"calls_per_dimension": calls, "seed": SEED, "rows": rows}
 
 

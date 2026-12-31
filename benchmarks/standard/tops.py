@@ -18,13 +18,12 @@ The definitions and the published masses are in ``tests/reference/standard/tops.
 import argparse
 import json
 import math
-import os
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
 from arcs import Arc, fly_direct
+from processes import side_by_side
 from scipy.optimize import minimize
 from tables import markdown, spread
 
@@ -124,8 +123,7 @@ def run(level):
         for segments in counts
         for seed in range(FIRST_SEED, FIRST_SEED + seeds)
     ]
-    with ProcessPoolExecutor(os.cpu_count()) as pool:
-        return list(pool.map(run_one, cases))
+    return side_by_side(run_one, cases)
 
 
 def run_one(case):
