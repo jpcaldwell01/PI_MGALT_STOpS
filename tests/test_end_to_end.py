@@ -1,0 +1,32 @@
+"""Complete tiny runs through the real entry points, without a display."""
+import adapter
+import numpy as np
+import pytest
+
+
+@pytest.mark.parametrize("program, name, parallel", [
+    ("main", "indirect_2", False),
+    pytest.param("demo", "indirect_2", True, marks=pytest.mark.slow),
+    pytest.param("main", "direct_2", False, marks=pytest.mark.slow)])
+def test_complete_run(mission, monkeypatch, capsys, naps, program, name, parallel):
+    m = adapter.set_algorithms(mission(name), parallel=parallel, islands=("DE", "GA", "PSO", "MBH"), migrations=1,
+                               MBH={"feas_tol": 1.0, "N1_Outer": 4, "N2_Outer": 1})
+    adapter.change_input(m, "cluster_Pruning", "y")
+
+    best = adapter.run_program(program, m, monkeypatch)
+
+    assert best.shape == m.low.shape
+    assert (best >= m.low - 1e-6).all() and (best <= m.high + 1e-6).all()
+    printed = capsys.readouterr().out
+    assert "Optimization Complete" in printed
+    cost = float(printed.split("Best Total Cost:")[1].split()[0])
+    assert adapter.evaluate(m, best).cost == pytest.approx(cost, rel=1e-6, abs=0.01)
+    assert naps == [15]                             # only the pause after cluster pruning
+
+
+@pytest.mark.slow
+def test_complete_run_with_one_transfer(mission, monkeypatch, capsys):
+    m = adapter.set_algorithms(mission("indirect_1"), islands=("DE", "GA", "PSO", "MBH"), migrations=1)
+    best = adapter.run_program("main", m, monkeypatch)
+    assert np.isfinite(best).all()
+    assert "Optimization Complete" in capsys.readouterr().out

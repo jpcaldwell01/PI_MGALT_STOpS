@@ -1,0 +1,158 @@
+"""Checks that need no stored values: conservation laws and solver bookkeeping."""
+import adapter
+import numpy as np
+import pytest
+
+SOLVED = ["indirect_1", "indirect_2", "indirect_5", "direct_1", "direct_2", "direct_5"]
+
+
+def random_member(m):
+    x = m.low + np.random.rand(len(m.low)) * (m.high - m.low)
+    for leg in range(1, m.legs):
+        x[m.departure_index(leg)] = x[m.departure_index(leg - 1)] + x[m.tof_index(leg - 1)]
+    return x
+
+
+@pytest.mark.parametrize("name", SOLVED)
+def test_leg_costs_sum_to_total(mission, name):
+    m = mission(name)
+    t = adapter.evaluate(m, random_member(m))
+    assert len(t.leg_costs) == m.legs
+    assert t.leg_costs.sum() == pytest.approx(t.cost, rel=1e-12)
+
+
+@pytest.mark.parametrize("name", SOLVED)
+def test_cost_is_the_weighted_match_point_error(mission, name):
+    """Recompute the cost from the match-point states, independent of the cost function."""
+    m = mission(name)
+    t = adapter.evaluate(m, random_member(m))
+    c = m.spec["cost"]
+    gap = t.forward_end - t.backward_end
+    gap[:, 1] = t.forward_end[:, 1] % 360 - t.backward_end[:, 1] % 360
+    legs = ((gap[:, :4] / [c["tolR"], c["tolTheta"], c["tolU"], c["tolV"]]) ** 2).sum(axis=1)
+    np.testing.assert_allclose(t.leg_costs, legs, rtol=1e-9)
+
+
+@pytest.mark.parametrize("name", SOLVED)
+def test_dates_follow_the_member(mission, name):
+    m = mission(name)
+    x = random_member(m)
+    dates = adapter.evaluate(m, x).dates
+    for leg in range(m.legs):
+        assert dates[leg, 0] == x[m.departure_index(leg)]
+        assert dates[leg, 1] - dates[leg, 0] == pytest.approx(x[m.tof_index(leg)], abs=1e-8)
+    np.testing.assert_allclose(dates[:-1, 1], dates[1:, 0], rtol=0, atol=1e-8)
+
+
+@pytest.mark.parametrize("name", SOLVED)
+def test_mass_follows_the_flow_rate(mission, name):
+    """Always-on engine: mass at every match point and end is m0 - mdot * time, without jumps."""
+    m = mission(name)
+    x = random_member(m)
+    t = adapter.evaluate(m, x)
+    burned = m.spec["thrust"]["mdot"] * 86400 * np.array([x[m.tof_index(leg)] for leg in range(m.legs)])
+    start = m.spec["thrust"]["m0"] - np.concatenate([[0], np.cumsum(burned)[:-1]])
+    np.testing.assert_allclose(t.forward_start[:, 4], start, rtol=1e-9)
+    np.testing.assert_allclose(t.forward_end[:, 4], start - burned / 2, rtol=1e-9)
+    np.testing.assert_allclose(t.backward_end[:, 4], start - burned / 2, rtol=1e-9)
+    np.testing.assert_allclose(t.backward_start[:, 4], start - burned, rtol=1e-9)
+
+
+def test_coasting_conserves_energy_and_angular_momentum(mission):
+    m = mission("direct_2")
+    x = random_member(m)
+    for leg in range(m.legs):
+        first = m.departure_index(leg) + 1
+        x[first: first + 2 * m.spec["thrust"]["Nseg"]: 2] = 0.0
+    t = adapter.evaluate(m, x)
+    mu = adapter.sun_mu(m)
+    for start, end in ((t.forward_start, t.forward_end), (t.backward_start, t.backward_end)):
+        def energy(s):
+            return (s[:, 2] ** 2 + s[:, 3] ** 2) / 2 - mu / s[:, 0]
+        np.testing.assert_allclose(energy(end), energy(start), rtol=1e-6)
+        np.testing.assert_allclose(end[:, 0] * end[:, 3], start[:, 0] * start[:, 3], rtol=1e-6)
+    assert t.forward_end[0, 4] == m.spec["thrust"]["m0"]        # an engine that is off burns nothing
+
+
+@pytest.mark.parametrize("name", ["indirect_2", "direct_2"])
+def test_flyby_controls_stay_in_the_unit_circle(mission, name):
+    m = mission(name)
+    x = random_member(m)
+    x[m.control_indices(0)] = [0.95, -0.9]
+    t = adapter.evaluate(m, x)
+    used = t.member[m.control_indices(0)]
+    assert np.linalg.norm(used) <= 1
+    again = adapter.evaluate(m, t.member)
+    assert again.cost == pytest.approx(t.cost, rel=1e-12)
+
+
+def dead_genes(m, genes):
+    x = random_member(m)
+    base = adapter.evaluate(m, x).leg_costs
+    dead = []
+    for g in genes:
+        y = x.copy()
+        step = 0.01 * (m.high[g] - m.low[g])
+        y[g] += step if y[g] < (m.low[g] + m.high[g]) / 2 else -step
+        if np.array_equal(adapter.evaluate(m, y).leg_costs, base):
+            dead.append(g)
+    return dead
+
+
+@pytest.mark.parametrize("name, genes", [
+    pytest.param("indirect_1", range(8), marks=pytest.mark.xfail(
+        strict=True, reason="MGALT_IN_FBSM_2D.py:184-186 reads the arrival costates from genes 4, 3, 2 instead of 4, 5, 6")),
+    ("indirect_2", range(19)),
+    pytest.param("indirect_5", range(11, 22), marks=pytest.mark.xfail(
+        strict=True, reason="MGALT_IN_FBSM_2D.py:380-382 and 415-417 give middle legs the costates of the last and first leg")),
+    ("direct_1", range(0, 62, 7)),
+    ("direct_2", range(0, 127, 14)),
+    ("direct_5", range(65, 130, 13)),
+])
+def test_every_gene_affects_the_cost(mission, name, genes):
+    assert dead_genes(mission(name), genes) == []
+
+
+def test_failed_indirect_integration_gives_the_failure_cost(mission):
+    m = mission("indirect_2")
+    x = random_member(m)
+    x[1] = np.nan
+    result = adapter.raw_solver_result(m, x)
+    assert len(result) == 3
+    assert result[0] == adapter.FAILED_INDIRECT_COST
+    assert np.sum(result[2]) == pytest.approx(adapter.FAILED_INDIRECT_COST)
+
+
+@pytest.mark.xfail(strict=True, reason="MGALT_DIR_FBSM_2D returns 2 values on its NaN early exits (roadmap); callers unpack 3")
+def test_failed_direct_integration_returns_three_values(mission):
+    m = adapter.set_algorithms(mission("direct_2"))
+    adapter.change_input(m, "thrust.m0", np.nan)    # the solver only looks for NaN in the mass
+    assert len(adapter.raw_solver_result(m, random_member(m))) == 3
+
+
+@pytest.mark.xfail(strict=True, raises=ZeroDivisionError,
+                   reason="MGALT_conditionsGravityAssist.py:74-78: with zero control the cosine rounds above 1 and the run aborts")
+def test_flyby_without_velocity_change(mission):
+    m = mission("indirect_5")
+    for _ in range(20):
+        x = random_member(m)
+        for flyby in range(m.legs - 1):
+            x[m.control_indices(flyby)] = 0.0
+        assert np.isfinite(adapter.evaluate(m, x).cost)
+
+
+@pytest.mark.xfail(strict=True, reason="orbit3D.py reads Rz from Y[3], which is Vx, instead of Y[2]")
+def test_planet_position_between_ephemeris_samples(mission):
+    """Two-body motion from the nearest sample. Over 2.4 h the series below is good to a centimetre or so."""
+    m = mission("indirect_2")
+    r, v, jd = adapter.planet_table(m.spec["bodies"], adapter.time_span(m.spec))
+    mu, t = adapter.sun_mu_km(m), 8640.0
+    for body in range(3):
+        for i in (500, 1500, 2500, 3500):
+            r0, v0 = r[3 * body: 3 * body + 3, i], v[3 * body: 3 * body + 3, i]
+            d = np.linalg.norm(r0)
+            acceleration = -mu * r0 / d**3
+            jerk = -mu * (v0 / d**3 - 3 * r0 * (r0 @ v0) / d**5)
+            expected = r0 + v0 * t + acceleration * t**2 / 2 + jerk * t**3 / 6
+            position, _ = adapter.body_state(m, jd[i] + t / 86400, body)
+            assert np.abs(position - expected).max() < 0.01     # km
