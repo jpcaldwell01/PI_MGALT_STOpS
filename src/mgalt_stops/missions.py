@@ -72,7 +72,7 @@ MISSIONS = {
     # A small test that does not always give good results: 12 minutes on a Raspberry Pi 5
     "demo_short": _T2_INDIRECT_SHORT,
     "demo_long": _T2_INDIRECT_LONG,
-    "custom": replace(_EARTH_MARS, best_leg_tracking=True),
+    "custom": _EARTH_MARS,
     "EVMVEJ_IN": replace(
         _T2_INDIRECT_LONG,
         bodies=("Earth", "Venus", "Mars", "Venus", "Earth", "Jupiter"),

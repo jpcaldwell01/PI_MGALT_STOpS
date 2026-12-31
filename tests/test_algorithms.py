@@ -248,7 +248,7 @@ def test_mbh_skips_the_basins_when_nothing_is_feasible(mission):
 def remember_one_member_per_leg(m):
     """Fill the memory with one member for each leg, all different. Returns what a member of only
     remembered legs looks like."""
-    remembered = adapter.generate_population(adapter.set_algorithms(m, GA={"Npop": m.legs}), "GA")
+    remembered = adapter.generate_population(adapter.set_algorithms(m, GA={"Npop": 6}), "GA")[: m.legs]
     combined = remembered[0].copy()
     for leg in range(m.legs):
         genes = slice(m.departure_index(leg), m.departure_index(leg + 1))

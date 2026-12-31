@@ -103,60 +103,109 @@ def test_mbh_is_moved_behind_the_other_islands(mission):
     assert adapter.check_inputs(m)["islands"] == ["GA", "DE", "MBH"]
 
 
-# ---- Known bugs: these describe the correct behavior ------------------------------- #
+@pytest.mark.parametrize("first", ["MBH", "GA"])
+def test_only_mbh_islands_stay_in_place(mission, first):
+    islands = [first, "MBH"]
+    m = adapter.set_algorithms(mission("indirect_2"), islands=islands, migrations=1)
+    with time_limit(2):
+        assert adapter.check_inputs(m)["islands"] == islands
 
 
-@pytest.mark.xfail(strict=True, reason="errorMain.py:261 compares (==) instead of assigning (roadmap)")
-def test_leg_tracking_is_switched_off_for_one_transfer(mission):
+def test_islands_keep_their_sharing_options_when_mbh_is_moved(mission):
+    connections = ((1, 0, 1), (0, 1, 1), (1, 1, 0))  # (giver, receiver)
+    m = adapter.set_algorithms(
+        mission("indirect_2"), islands=("MBH", "GA", "DE"), migrations=1, share=(1, 2, 3), connections=connections
+    )
+    before = adapter.sharing_by_algorithm(m)
+    adapter.check_inputs(m)
+    assert adapter.sharing_by_algorithm(m) == before
+    assert before["share"] == {"MBH": 1, "GA": 2, "DE": 3}
+
+
+def test_checks_do_not_change_shared_presets(mission):
+    """Missions share their options with the presets, which moving MBH must not change."""
+    first, second = (adapter.set_algorithms(mission("indirect_2"), islands=("MBH", "GA")) for _ in range(2))
+    adapter.share_island_options(first, second)
+    adapter.check_inputs(first)
+    assert adapter.all_inputs(second).index("'MBH'") < adapter.all_inputs(second).index("'GA'")
+
+
+def test_leg_tracking_is_switched_off_for_one_transfer(mission, caplog):
     m = adapter.set_algorithms(mission("indirect_1"), leg_tracking=True, migrations=1)
     assert not adapter.check_inputs(m)["leg_tracking"]
+    assert "switched off" in caplog.text
 
 
-@pytest.mark.xfail(strict=True, reason="errorMain.py:105: `solver == A or 'B'` is always true (roadmap)")
+@pytest.mark.parametrize("name", ["GA", "DE", "PSO", "MBH"])
+def test_island_without_parameters_is_rejected(valid, name):
+    adapter.change_input(valid, name)
+    with pytest.raises(ValueError, match=name):
+        adapter.check_inputs(valid)
+
+
+@pytest.mark.parametrize("key", ["rep_opt", "sel_opt"])
+def test_sharing_options_are_needed_for_each_island(valid, key):
+    adapter.change_sharing(valid, key, [3, 3])
+    with pytest.raises(ValueError, match="each of the 4 islands"):
+        adapter.check_inputs(valid)
+
+
+@pytest.mark.parametrize(
+    "name, changes",
+    [("GA", {"Npop": 5, "elite": 5}), ("DE", {"Npop": 3}), ("PSO", {"Npop": 1}), ("PSO", {"K": 0})],
+)
+def test_populations_that_cannot_work_are_rejected(mission, name, changes):
+    """DE with three members searched for a fourth one forever."""
+    with pytest.raises(ValueError, match=name):
+        adapter.set_algorithms(mission("indirect_2"), **{name: changes})
+
+
+def test_forced_revolutions_are_rejected(valid):
+    adapter.change_input(valid, "thrust.orbit_check", "on")
+    with pytest.raises(NotImplementedError, match="revolutions"):
+        adapter.check_inputs(valid)
+
+
+def test_launch_window_must_not_end_before_it_starts(valid):
+    adapter.change_input(valid, "window1", datetime(2022, 12, 1))
+    adapter.change_input(valid, "window2", datetime(2020, 11, 1))
+    with pytest.raises(ValueError, match="window"):
+        adapter.check_inputs(valid)
+
+
+def test_time_of_flight_must_stay_positive(valid):
+    adapter.change_input(valid, "margin", [(752, 100), (300, 300)])
+    with pytest.raises(ValueError, match="time of flight"):
+        adapter.check_inputs(valid)
+
+
+@pytest.mark.parametrize(
+    "window, message",
+    [
+        (("1969-12-31", "1970-06-01"), "before 1 Jan 1970"),
+        (("2025-01-01", "2025-03-01"), "after 31 Dec 2030"),
+    ],
+)
+def test_missions_outside_the_planet_table_cannot_be_created(mission, window, message):
+    spec = {**mission("indirect_2").spec, "window1": window[0], "window2": window[1]}
+    with pytest.raises(ValueError, match=message):
+        adapter.build_mission(spec)
+
+
+def test_unsupported_ephemeris_is_refused(valid):
+    adapter.change_input(valid, "ephemeris", "jplEphem")
+    with pytest.raises(NotImplementedError, match="JPL_Horizons"):
+        adapter.check_inputs(valid)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=NotImplementedError,
+    reason="The low-thrust solvers without gravity assists are not ported yet. They have no duty cycle, "
+    "so the check for it (errorMain.py:105, always true) must not apply to them.",
+)
 def test_duty_cycle_is_only_required_for_mgalt_solvers(mission):
     m = adapter.set_algorithms(mission("indirect_1"), migrations=1)
     adapter.change_input(m, "solver", "LT_IN_FSM_2D")
     adapter.change_input(m, "thrust.duty_cycle")
     adapter.check_inputs(m)
-
-
-@pytest.mark.xfail(
-    strict=True, reason="errorMain.py:192-243: hasattr(GR[i1], 'GA') asks a string, so the checks never run (roadmap)"
-)
-@pytest.mark.parametrize("name", ["GA", "DE", "PSO"])
-def test_island_without_parameters_is_rejected(valid, name):
-    adapter.change_input(valid, name)
-    with pytest.raises(Exception):
-        adapter.check_inputs(valid)
-
-
-@pytest.mark.xfail(
-    strict=True, reason="errorMain.py:88-101 raises inside its own try block, so forced revolutions only warn"
-)
-def test_forced_revolutions_are_rejected(valid):
-    adapter.change_input(valid, "thrust.orbit_check", "on")
-    with pytest.raises(Exception):
-        adapter.check_inputs(valid)
-
-
-@pytest.mark.xfail(
-    strict=True, reason="errorMain.py:155 compares the window start with the latest arrival, not the window end"
-)
-def test_launch_window_must_not_end_before_it_starts(valid):
-    adapter.change_input(valid, "window1", datetime(2022, 12, 1))
-    adapter.change_input(valid, "window2", datetime(2020, 11, 1))
-    with pytest.raises(Exception):
-        adapter.check_inputs(valid)
-
-
-@pytest.mark.xfail(strict=True, reason="errorMain.py:272-274 announces a change to 'JPL_Horizons' but does not make it")
-def test_unsupported_ephemeris_is_replaced(valid):
-    adapter.change_input(valid, "ephemeris", "jplEphem")
-    assert adapter.check_inputs(valid)["ephemeris"] == "JPL_Horizons"
-
-
-@pytest.mark.xfail(strict=True, raises=TimeoutError, reason="errorMain.py:267 loops forever when every island is MBH")
-def test_only_mbh_islands(mission):
-    m = adapter.set_algorithms(mission("indirect_2"), islands=("MBH",), migrations=1)
-    with time_limit(2):
-        adapter.check_inputs(m)

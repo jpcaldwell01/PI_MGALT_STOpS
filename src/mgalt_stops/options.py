@@ -4,11 +4,8 @@
 Appendix A of the thesis describes the methods in detail.
 """
 
-import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-
-log = logging.getLogger(__name__)
 
 
 def check_choice(option, value, ported, unported=()):
@@ -51,7 +48,7 @@ class ThrustOptions:
         if not self.engines:
             raise ValueError("the number of engines must be given")
         if self.force_revolutions:
-            log.warning("Forced revolutions around the Sun are not supported and are ignored.")
+            raise NotImplementedError("forced revolutions around the Sun are not supported")
 
 
 @dataclass
@@ -100,6 +97,8 @@ class GAOptions:
             ("tournament",),
             ("total_random_replacement", "natural_selection", "thresholding", "weighted_random"),
         )
+        if self.elite >= self.population:
+            raise ValueError("the elite of GA must be smaller than its population")
         check_choice("GA mating method", self.mating_method, ("random_crossover", "uniform_crossover"), ("blending",))
 
 
@@ -121,6 +120,8 @@ class DEOptions:
         self.validate()
 
     def validate(self):
+        if self.population < 4:
+            raise ValueError("DE needs a population of at least 4: it combines four different members")
         check_choice("DE base method", self.base_method, ("random_best_blend",), ("random", "best_so_far"))
         check_choice("DE scale method", self.scale_method, ("jitter",), ("constant", "dither"))
         check_choice(
@@ -138,6 +139,13 @@ class PSOOptions:
     max_velocity: float = 0.7  # share of the range of each variable
     own_confidence: float = 0.9  # share of its velocity a bee keeps, 0 to 1
     others_confidence: float = 0.7  # pull towards the best known positions, 0 to 1
+
+    def __post_init__(self):
+        self.validate()
+
+    def validate(self):
+        if self.population < 2 or self.informants < 1:
+            raise ValueError("PSO needs at least 2 bees and 1 informant")
 
 
 @dataclass
@@ -182,6 +190,10 @@ class IslandOptions:
     def validate(self):
         for name in self.algorithms:
             check_choice("algorithm", name, ("GA", "DE", "PSO", "MBH"))
+        count = len(self.algorithms)
+        sizes = [len(self.share), len(self.receive), len(self.connections), *map(len, self.connections)]
+        if any(size != count for size in sizes):
+            raise ValueError(f"share, receive and connections must have a value for each of the {count} islands")
         check_choice(
             "selection method",
             self.selection_method,

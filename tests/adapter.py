@@ -147,6 +147,7 @@ _MISSION = {
     "bodies": "bodies",
     "window1": "window_start",
     "window2": "window_end",
+    "margin": "time_margins",
     "solver": "solver",
     "ephemeris": "ephemeris",
     "constraint_Pruning": "constraint_pruning",
@@ -293,7 +294,8 @@ def build_mission(spec):
         times_of_flight=list(spec["tof"]),
         time_margins=[tuple(m) for m in spec["margin"]],
         thrust=ThrustOptions(**thrust, force_revolutions=spec["thrust"]["orbit_check"] == "on"),
-        islands=IslandOptions(0),
+        islands=IslandOptions(0, ["GA"]),
+        ga=GA["75_30"],
         solver=spec["solver"],
         cost=CostOptions(**_from_spec(spec["cost"], _COST), **_from_spec(spec["weighting"], _WEIGHTING)),
         constraint_pruning=_switch(spec.get("constraint_pruning", "n")),
@@ -316,8 +318,31 @@ def build_mission(spec):
 
 
 def island_settings(islands, migrations, share, connections=None):
-    n = len(islands)
-    return IslandOptions(migrations, list(islands), share=[share] * n, receive=[share] * n, connections=connections)
+    return IslandOptions(migrations, list(islands), share=share, receive=share, connections=connections)
+
+
+def sharing_by_algorithm(mission):
+    """Sharing options by the names of the islands, whatever their order."""
+    options = mission.config.islands
+    names = options.algorithms
+    return {
+        "share": dict(zip(names, options.share, strict=True)),
+        "receive": dict(zip(names, options.receive, strict=True)),
+        "connections": {
+            (giver, receiver): options.connections[i][j]
+            for i, giver in enumerate(names)
+            for j, receiver in enumerate(names)
+        },
+    }
+
+
+def change_sharing(mission, key, values):
+    setattr(mission.config.islands, {"rep_opt": "receive", "sel_opt": "share"}[key], values)
+
+
+def share_island_options(first, second):
+    """Let both missions use the same options object."""
+    second.config.islands = first.config.islands
 
 
 def change_input(mission, name, value=None):

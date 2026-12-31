@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from mgalt_stops.ephemeris.constants import BODIES
@@ -61,8 +61,8 @@ class Mission:
     def validate(self):
         """Raise ValueError or NotImplementedError for options that cannot work.
 
-        Moves MBH behind the other islands if best legs are tracked, because it needs their
-        results. Known issue: this never ends if every island is MBH.
+        Switches best leg tracking off for a single leg. If it is on, moves MBH behind the
+        first other island, because it needs the legs that others have found.
         """
         for body in self.bodies:
             check_choice("body", body, tuple(BODIES))
@@ -71,22 +71,44 @@ class Mission:
                 f"{len(self.bodies)} bodies need {self.legs} times of flight and margins, "
                 f"not {len(self.times_of_flight)} and {len(self.time_margins)}"
             )
+        if any(days <= less for days, (less, _) in zip(self.times_of_flight, self.time_margins, strict=True)):
+            raise ValueError("every time of flight must be longer than its lower margin")
         check_choice("solver", self.solver, (INDIRECT, DIRECT), ("LT_IN_FSM_2D", "LT_DIR_FSM_2D"))
         check_choice("ephemeris", self.ephemeris, ("JPL_Horizons",), ("jplEphem",))
         for name in ("constraint_pruning", "cluster_pruning", "best_leg_tracking", "parallel"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be True or False, not {getattr(self, name)!r}")
-        for options in (self.thrust, self.islands, self.ga, self.de):
+        for options in (self.thrust, self.islands, self.ga, self.de, self.pso):
             if options is not None:
                 options.validate()
+        for name in self.islands.algorithms:
+            if getattr(self, name.lower()) is None:
+                raise ValueError(f"there is a {name} island, but the mission has no options for {name}")
         if self.solver == INDIRECT and self.thrust.method == "variable":
             raise ValueError("the indirect solver does not support variable thrust")
-        if self.mbh is not None:
+        if "MBH" in self.islands.algorithms:
             self._check_mbh_percentages()
         self._check_dates()
+        if self.best_leg_tracking and self.legs == 1:
+            log.warning("Best leg tracking is switched off: it has no use for a single leg.")
+            self.best_leg_tracking = False
         if self.best_leg_tracking:
-            while self.islands.algorithms[0] == "MBH":
-                self.islands.algorithms.append(self.islands.algorithms.pop(0))
+            self._move_mbh_back()
+
+    def _move_mbh_back(self):
+        """Put MBH islands at the front behind the others, together with their options."""
+        islands = self.islands
+        others = [i for i, name in enumerate(islands.algorithms) if name != "MBH"]
+        if not others or others[0] == 0:
+            return
+        order = [*range(others[0], len(islands.algorithms)), *range(others[0])]
+        self.islands = replace(
+            islands,
+            algorithms=[islands.algorithms[i] for i in order],
+            share=tuple(islands.share[i] for i in order),
+            receive=tuple(islands.receive[i] for i in order),
+            connections=tuple(tuple(islands.connections[i][j] for j in order) for i in order),
+        )
 
     def _check_mbh_percentages(self):
         rounds = self.islands.migrations + 1
@@ -100,10 +122,10 @@ class Mission:
             log.warning("MBH only uses the first %d of its feasibility and perturbation percentages.", rounds)
 
     def _check_dates(self):
+        if self.window_end < self.window_start:
+            raise ValueError("the launch window ends before it starts")
         first, last = self.date_span
         if first < FIRST_JD:
             raise ValueError("launches before 1 Jan 1970 are not supported: there is no planet data")
         if last > LAST_JD:
             raise ValueError("arrivals after 31 Dec 2030 are not supported: there is no planet data")
-        if last < first:
-            raise ValueError("the latest arrival is before the earliest launch")

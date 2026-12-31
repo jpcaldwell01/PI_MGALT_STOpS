@@ -42,8 +42,6 @@ def optimize(
     start = time.perf_counter()
     mission = copy.deepcopy(mission)
     mission.validate()
-    if mission.legs == 1 and mission.best_leg_tracking:
-        log.warning("Best leg tracking has no use for a single leg.")
     problem = build_problem(mission)
     rng = np.random.default_rng(seed)
 
