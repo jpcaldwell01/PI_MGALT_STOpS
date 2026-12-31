@@ -42,12 +42,8 @@ class _Segments:
 
     def arrival_mass(self, leg, forward):
         """Mass after the second half of the leg."""
-        thrust = self._backward_thrust(leg)
-        if 0 < leg == self.setup.legs - 1:
-            # Known issue: the last leg uses the switch of the first segment after the match point for all.
-            thrust = np.full(self.half, thrust[-1])
         mass = forward.end[4]
-        for times, gene in zip(self.backward_times[leg], thrust, strict=True):
+        for times, gene in zip(self.backward_times[leg], self._backward_thrust(leg), strict=True):
             _, mass_flow = self._engine(gene)
             mass = odeint(_mass_rate, mass, times, args=(mass_flow,), rtol=TOLERANCE)[-1, 0]
         return mass

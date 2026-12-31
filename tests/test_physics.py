@@ -178,3 +178,20 @@ def test_planet_position_between_ephemeris_samples(mission):
             expected = r0 + v0 * t + acceleration * t**2 / 2 + jerk * t**3 / 6
             position, _ = adapter.body_state(m, jd[i] + t / 86400, body)
             assert np.abs(position - expected).max() < 0.01  # km
+
+
+@pytest.mark.parametrize("name", ["direct_1", "direct_2", "direct_5"])
+def test_segments_without_thrust_burn_nothing(mission, name):
+    """The arrival mass follows from the segments that thrust, in both halves of every leg."""
+    m = mission(name)
+    x = random_member(m)
+    segments = m.spec["thrust"]["Nseg"]
+    thrusting = np.random.rand(m.legs, segments) < 0.6
+    for leg in range(m.legs):
+        first = m.departure_index(leg) + 1
+        x[first : first + 2 * segments : 2] *= thrusting[leg]
+    t = adapter.evaluate(m, x)
+    days = np.array([x[m.tof_index(leg)] for leg in range(m.legs)])
+    burned = m.spec["thrust"]["mdot"] * 86400 * days * thrusting.mean(axis=1)
+    np.testing.assert_allclose(t.backward_start[:, 4], m.spec["thrust"]["m0"] - np.cumsum(burned), rtol=1e-9)
+    np.testing.assert_allclose(t.backward_end[:, 4], t.forward_end[:, 4], rtol=1e-9)

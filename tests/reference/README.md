@@ -9,6 +9,7 @@ They protect the results of the thesis code. Never regenerate them to make a tes
 | `helpers.json` | Inputs and outputs of the deterministic helpers |
 | `good_members.json` | Low-cost members used as input: the best member of a `demo_short` run, and results of short random searches |
 | `generate_reference.py` | The script that made the first two. It only works on that commit and the tests do not need it |
+| `generate_fixed.py`, `patches/` | How the values after bug fixes were made, see below |
 
 ## Two values per trajectory
 
@@ -38,7 +39,7 @@ The original code has bugs that change costs. `known_bugs` lists the ones each m
 | `orbit3d_z` | `orbit3D.py` uses the velocity Vx as the position z | 2e-8 to 5e-5 relative |
 | `indirect_single_costates` | the indirect solver reads the arrival costates of a single transfer from genes 4, 3, 2 | large |
 | `indirect_middle_legs` | the indirect solver gives middle legs the costates of the outer legs, and the mass of the first leg | 0.6 to 7 percent |
-| `direct_last_leg_mass` | the direct solver uses one segment's on/off switch for the whole last leg when it computes the arrival mass | only with on/off thrust |
+| `direct_last_leg_mass` | the direct solver uses one segment's on/off switch for the whole last leg when it computes the arrival mass | 0.1 percent with on/off thrust, 0.7 percent with a segment of 0 N |
 
 Members without tags (`clean_*`) were chosen so that no bug known at the time affects them. They must keep passing when
 those bugs are fixed, to 1e-6 plus the integration error.
@@ -53,3 +54,8 @@ as described above, never from the new code. The tests use the last set that a m
 | Name | Patches | Members |
 |---|---|---|
 | `orbit3d_fixed` | 1 | stored for all; differs for the members tagged `orbit3d_z` |
+| `last_leg_mass_fixed` | 1, 2 | `direct_2_onoff-switching`, `direct_2-good_0`, `direct_2-clean_good` |
+
+The tag `direct_last_leg_mass` is missing on two members. The bug also acts with variable thrust: a segment of exactly 0 N
+burns nothing, and both have one after the last match point. So `direct_2-clean_good` was not free of bugs: its cost moves
+by 0.7 percent.

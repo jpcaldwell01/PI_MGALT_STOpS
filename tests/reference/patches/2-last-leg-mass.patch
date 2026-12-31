@@ -1,0 +1,11 @@
+--- a/Solvers/Direct/MGALT_DIR_FBSM_2D.py
++++ b/Solvers/Direct/MGALT_DIR_FBSM_2D.py
+@@ -713,7 +713,7 @@
+             # will need to be added. This should be as simple as taking the
+             # position of the planet and proping forward.
+             # [~,d_mass] = ode45(@MGALT_DIR_FBSM_mass_2D_EOM,tspan_bs{end,1}(i14,:),d_mass(end),opts.ode,const,opts,sc_tar_pos_rad,thrust_bs(end,i14))
+-            d_mass = odeint(MGALT_DIR_FBSM_mass_2D_EOM,d_mass[-1],tspan_bs[-1][i14,:],args=(const,opts,sc_tar_pos_rad,thrust_bs[-1,i7]),rtol=1e-8)
++            d_mass = odeint(MGALT_DIR_FBSM_mass_2D_EOM,d_mass[-1],tspan_bs[-1][i14,:],args=(const,opts,sc_tar_pos_rad,thrust_bs[-1,i14]),rtol=1e-8)
+ 
+         mass_bs_Y0 = d_mass[-1][0]
+         
