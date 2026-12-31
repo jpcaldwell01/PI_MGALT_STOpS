@@ -23,6 +23,7 @@ mgalt-stops = "mgalt_stops.cli:main"
 jplephem = ["jplephem>=2.17"]  # reads JPL ephemeris files, for the ephemeris 'jplEphem'
 test = ["pytest>=8", "jplephem>=2.17"]
 lint = ["ruff==0.17.8"]
+benchmarks = ["coco-experiment>=2.8"]  # BBOB, for benchmarks/standard/optimizers.py. Needs Python 3.12
 
 [tool.setuptools.packages.find]
 where = ["src"]
