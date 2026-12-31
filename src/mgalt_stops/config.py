@@ -43,7 +43,7 @@ class Mission:
     cluster_pruning: bool = True  # limits dates to clusters found by DE; for longer runs
     best_leg_tracking: bool = True  # lets algorithms reuse the best legs found so far
     parallel: bool = True
-    workers: int = -1  # processes of a parallel run, -1 for one per core
+    workers: int = -1  # threads of a parallel run, -1 for one per core
 
     def __post_init__(self):
         self.validate()

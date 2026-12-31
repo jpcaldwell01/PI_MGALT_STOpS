@@ -2,94 +2,84 @@
 
 Each leg is integrated forward from its departure planet and backward from its arrival
 planet to the match point in the middle. The cost is the gap between both arcs.
-"""
 
-from typing import Protocol
+A solver is a pair of compiled functions that turn the genes of a leg into arcs:
+
+``fly(setup, member, leg, is_forward, start, duration)``
+    Integrates an arc from the state ``start`` over ``duration`` [TU], negative for the backward arc.
+    Returns whether that succeeded and the state at the end.
+``masses(setup, member, leg, start_mass, match_mass, half_time)``
+    Returns the mass at the end of the leg, and the mass and the duty cycle for the velocity change
+    before a flyby.
+"""
 
 import numpy as np
 
 from mgalt_stops.ephemeris.constants import AU
+from mgalt_stops.numerics.compiled import generic
 from mgalt_stops.solvers.conditions import lvlh_frame, planet_conditions
-from mgalt_stops.solvers.cost import match_costs
+from mgalt_stops.solvers.cost import match_cost
 from mgalt_stops.solvers.flyby import arrival_conditions, gravity_assist
-from mgalt_stops.solvers.layout import GeneLayout
-from mgalt_stops.solvers.result import Arc, Evaluation, IntegrationError, Leg
-from mgalt_stops.solvers.setup import TU, SolverSetup
+from mgalt_stops.solvers.setup import TU
 
 FAILURE_COST = 9999999999999999
 
-
-class Steering(Protocol):
-    """How a solver turns the genes of a leg into arcs."""
-
-    def forward(self, leg: int, days: float, state) -> Arc:
-        """Arc from the departure state (with mass). ``days`` is the length of the leg."""
-
-    def arrival_mass(self, leg: int, forward: Arc) -> float: ...
-
-    def backward(self, leg: int, state) -> Arc: ...
-
-    def flyby_engine(self, leg: int, arrival_mass: float) -> tuple[float, float, float]:
-        """Duration [TU], mass [kg] and duty cycle for the velocity change before a flyby."""
+# Second index of the array ``states``
+FORWARD_START, FORWARD_END, BACKWARD_START, BACKWARD_END = range(4)
 
 
-def shoot(setup: SolverSetup, layout: GeneLayout, member: np.ndarray, steering: Steering) -> Evaluation:
-    """Evaluate a member. Limits its flyby controls in place.
+@generic
+def shoot_all(fly, masses, setup, members, states, leg_costs, solved):
+    """Evaluate every row of ``members``. Limits their flyby controls to the unit circle in place.
 
-    A failed integration gives ``FAILURE_COST``, divided over the legs.
+    Fills in, for each member, ``states`` (legs, 4, 5) at both ends of both arcs, ``leg_costs`` (legs,)
+    and ``solved``. A failed integration gives ``FAILURE_COST``, divided over the legs.
     """
-    try:
-        legs = _solve_legs(setup, layout, member, steering)
-    except IntegrationError:
-        return Evaluation(FAILURE_COST, np.full(setup.legs, FAILURE_COST / setup.legs), member)
-    forward_end = np.array([leg.forward.end for leg in legs])
-    backward_end = np.array([leg.backward.end for leg in legs])
-    half_times = np.array([leg.arrival - leg.departure for leg in legs]) * 86400 / TU / 2
-    costs = match_costs(setup, forward_end, backward_end, np.column_stack((half_times, half_times)))
-    return Evaluation(
-        np.sum(costs),
-        costs,
-        member,
-        np.array([(leg.departure, leg.arrival) for leg in legs]),
-        forward_end,
-        backward_end,
-        tuple(legs),
-    )
+    for i in range(len(members)):
+        solved[i] = shoot(fly, masses, setup, members[i], states[i], leg_costs[i])
+        if not solved[i]:
+            states[i] = np.nan
+            leg_costs[i] = FAILURE_COST / setup.legs
 
 
-def _solve_legs(setup, layout, member, steering):
-    legs = []
-    position, velocity, polar = planet_conditions(setup, member[0], 0)
-    v_rad, v_tan = (v + dv * (TU / AU) for v, dv in zip(polar[2:], setup.launch_dv, strict=True))
+@generic
+def shoot(fly, masses, setup, member, states, leg_costs):
+    """Evaluate one member. Returns False if an arc cannot be integrated."""
+    if not np.isfinite(member).all():
+        return False
+    genes = setup.genes
+    position, velocity, (radius, angle, v_rad, v_tan) = planet_conditions(setup, member[0], 0)
+    v_rad += setup.launch_dv[0] * (TU / AU)
+    v_tan += setup.launch_dv[1] * (TU / AU)
+    v_spacecraft = velocity  # replaced at each flyby
     mass = setup.mass
-    v_spacecraft = None  # set at each flyby
 
     for leg in range(setup.legs):
-        departure = member[layout.departure(leg)]
-        arrival = departure + member[layout.time_of_flight(leg)]
-        departure_planet = np.concatenate((position, velocity))
-        if leg > 0:
-            v_out, _ = gravity_assist(setup, leg, position, velocity, v_spacecraft, member[layout.periapsis(leg - 1)])
-            v_rad, v_tan, _ = lvlh_frame(position, v_out)[1]
+        flight_time = member[genes.time_of_flight[leg]] * 86400 / TU
+        arrival = member[genes.departure[leg]] + member[genes.time_of_flight[leg]]
 
-        forward = steering.forward(leg, arrival - departure, [polar[0], polar[1], v_rad, v_tan, mass])
-        _check_end(forward)
-        mass = steering.arrival_mass(leg, forward)
+        if leg > 0:
+            v_out, _ = gravity_assist(setup, leg, position, velocity, v_spacecraft, member[genes.periapsis[leg - 1]])
+            v_rad, v_tan, _ = lvlh_frame(position, v_out)[1]
+        states[leg, FORWARD_START] = np.array([radius, angle, v_rad, v_tan, mass])
+        flown, match = fly(setup, member, leg, True, states[leg, FORWARD_START], flight_time / 2)
+        if not (flown and np.isfinite(match).all()):
+            return False
+        states[leg, FORWARD_END] = match
+        mass, flyby_mass, duty_cycle = masses(setup, member, leg, mass, match[4], flight_time / 2)
 
         if leg < setup.legs - 1:
-            position, velocity, polar, controls, v_spacecraft = arrival_conditions(
-                setup, arrival, leg + 1, *steering.flyby_engine(leg, mass), member[layout.controls(leg)].tolist()
+            controls = member[genes.controls[leg] : genes.controls[leg] + 2]
+            position, velocity, (radius, angle, v_rad, v_tan), (x, y), v_spacecraft = arrival_conditions(
+                setup, arrival, leg + 1, flight_time, flyby_mass, duty_cycle, controls[0], controls[1]
             )
-            member[layout.controls(leg)] = controls
+            controls[0], controls[1] = x, y
         else:
-            position, velocity, polar = planet_conditions(setup, arrival, leg + 1)
-        backward = steering.backward(leg, [*polar, mass])
-        _check_end(backward)
-        legs.append(Leg(departure, arrival, departure_planet, np.concatenate((position, velocity)), forward, backward))
-
-    return legs
-
-
-def _check_end(arc):
-    if not np.isfinite(arc.end).all():
-        raise IntegrationError("the state at the match point is not a number")
+            position, velocity, (radius, angle, v_rad, v_tan) = planet_conditions(setup, arrival, leg + 1)
+        states[leg, BACKWARD_START] = np.array([radius, angle, v_rad, v_tan, mass])
+        flown, match = fly(setup, member, leg, False, states[leg, BACKWARD_START], -flight_time / 2)
+        if not (flown and np.isfinite(match).all()):
+            return False
+        states[leg, BACKWARD_END] = match
+        leg_costs[leg] = match_cost(setup, leg, states[leg, FORWARD_END], states[leg, BACKWARD_END], flight_time)
+    return True

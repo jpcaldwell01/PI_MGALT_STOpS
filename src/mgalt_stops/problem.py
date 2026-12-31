@@ -1,20 +1,19 @@
 """A mission prepared for a run: planet data, limits, solver input and what the islands learn."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
-from joblib import Parallel, delayed
 
 from mgalt_stops.config import Mission
 from mgalt_stops.ephemeris.constants import BODIES
 from mgalt_stops.ephemeris.tables import Ephemeris, load_ephemeris
 from mgalt_stops.islands.best_legs import BestLegs
 from mgalt_stops.search_space import SearchSpace, search_space
-from mgalt_stops.solvers.direct import solve_direct
-from mgalt_stops.solvers.indirect import solve_indirect
+from mgalt_stops.solvers.evaluation import solve, with_trajectory
+from mgalt_stops.solvers.layout import GeneLayout
 from mgalt_stops.solvers.result import Evaluation
-from mgalt_stops.solvers.setup import DIRECT, SolverSetup
+from mgalt_stops.solvers.setup import SolverSetup
 
 
 @dataclass
@@ -29,65 +28,65 @@ class Problem:
 def build_problem(mission: Mission) -> Problem:
     ephemeris = load_ephemeris(mission.bodies, *mission.date_span)
     space = search_space(mission, ephemeris)
-    return Problem(mission, solver_setup(mission, ephemeris), space, BestLegs(mission.legs))
+    return Problem(mission, solver_setup(mission, ephemeris, space.layout), space, BestLegs(mission.legs))
 
 
-def solver_setup(mission: Mission, ephemeris: Ephemeris) -> SolverSetup:
+def solver_setup(mission: Mission, ephemeris: Ephemeris, layout: GeneLayout) -> SolverSetup:
     bodies = [BODIES[name] for name in mission.bodies]
     thrust, cost = mission.thrust, mission.cost
     return SolverSetup(
         legs=mission.legs,
+        genes=layout.table(),
         ephemeris=ephemeris,
-        body_mu=np.array([body.mu for body in bodies]),
-        min_flyby_radius=np.array([body.min_flyby_radius for body in bodies]),
-        soi_radius=np.array([body.soi_radius for body in bodies]),
+        body_mu=_floats(body.mu for body in bodies),
+        min_flyby_radius=_floats(body.min_flyby_radius for body in bodies),
+        soi_radius=_floats(body.soi_radius for body in bodies),
         segments=thrust.segments,
-        mass=thrust.mass,
-        thrust=max(thrust.thrust) if thrust.method == "variable" else thrust.thrust,
+        mass=float(thrust.mass),
+        thrust=float(max(thrust.thrust) if thrust.method == "variable" else thrust.thrust),
         variable_thrust=thrust.method == "variable",
-        mass_flow=thrust.mass_flow,
-        duty_cycle=thrust.duty_cycle if thrust.duty_cycle_method == "constant" else None,
-        launch_dv=(thrust.launch_dv_radial, thrust.launch_dv_tangential),
-        tolerances=(
-            cost.radius_tolerance,
-            cost.angle_tolerance,
-            cost.radial_velocity_tolerance,
-            cost.tangential_velocity_tolerance,
+        mass_flow=float(thrust.mass_flow),
+        duty_cycle=float(thrust.duty_cycle) if thrust.duty_cycle_method == "constant" else np.nan,
+        launch_dv=_floats((thrust.launch_dv_radial, thrust.launch_dv_tangential)),
+        tolerances=_floats(
+            (
+                cost.radius_tolerance,
+                cost.angle_tolerance,
+                cost.radial_velocity_tolerance,
+                cost.tangential_velocity_tolerance,
+            )
         ),
-        weights=(cost.radius_weight, cost.angle_weight, cost.radial_velocity_weight, cost.tangential_velocity_weight),
-        time_weight=cost.time_weight,
-        time_tolerance=cost.time_tolerance,
-        times_of_flight=np.array(mission.times_of_flight),
-        control_step=cost.control_step,
+        weights=_floats(
+            (cost.radius_weight, cost.angle_weight, cost.radial_velocity_weight, cost.tangential_velocity_weight)
+        ),
+        time_weight=float(cost.time_weight),
+        time_tolerance=float(cost.time_tolerance),
+        times_of_flight=_floats(mission.times_of_flight),
+        control_step=float(cost.control_step),
     )
 
 
-def solve(solver: str, setup: SolverSetup, member: np.ndarray) -> Evaluation:
-    return solve_direct(setup, member) if solver == DIRECT else solve_indirect(setup, member)
+def _floats(values):
+    return np.array(list(values), dtype=float)
 
 
 def evaluate(problem: Problem, member: np.ndarray) -> Evaluation:
-    """Solve the trajectory of one member."""
-    return solve(problem.mission.solver, problem.setup, member)
+    """Costs and match points of one member."""
+    return solve(problem.mission.solver, problem.setup, np.array([member], dtype=float))[0]
+
+
+def evaluate_with_trajectory(problem: Problem, member: np.ndarray) -> Evaluation:
+    """Like ``evaluate``, with the points of the trajectory for plots and reports."""
+    return with_trajectory(problem.mission.solver, problem.setup, evaluate(problem, member))
 
 
 def evaluate_all(problem: Problem, members: np.ndarray) -> list[Evaluation]:
-    """Evaluate every row, in parallel if the mission says so. The results leave out the trajectories.
+    """Evaluate every row, on several cores if the mission says so.
 
     Changes ``members`` to what the costs belong to: with the flyby controls limited to the unit circle.
     """
     mission = problem.mission
-    if mission.parallel:
-        results = Parallel(n_jobs=mission.workers)(delayed(_summary)(mission.solver, problem.setup, m) for m in members)
-    else:
-        results = [_summary(mission.solver, problem.setup, member) for member in members]
-    for member, result in zip(members, results, strict=True):
-        member[:] = result.member
-    return results
-
-
-def _summary(solver, setup, member):
-    return replace(solve(solver, setup, member), legs=())
+    return solve(mission.solver, problem.setup, members, mission.workers if mission.parallel else 1)
 
 
 def costs_of(results: Sequence[Evaluation]) -> tuple[np.ndarray, np.ndarray]:

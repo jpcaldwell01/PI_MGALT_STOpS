@@ -6,7 +6,6 @@ then repeats this with new members around the best basins.
 """
 
 import numpy as np
-from joblib import Parallel, delayed
 
 from mgalt_stops.islands.best_legs import substitute_legs
 from mgalt_stops.islands.island import IslandResult, IslandRun
@@ -14,6 +13,7 @@ from mgalt_stops.islands.population import random_members
 from mgalt_stops.islands.random import random_float
 from mgalt_stops.islands.repair import repair_dates, repair_member
 from mgalt_stops.islands.sharing import BestSolutions
+from mgalt_stops.numerics.threads import map_threads
 from mgalt_stops.problem import costs_of, evaluate, evaluate_all
 
 KEEP = 100  # best members of a search that are checked for feasibility
@@ -81,13 +81,8 @@ def _search(run, members, name, tries, loop):
         (problem, rng, costs[i], members[i], leg_costs[i], tries, tolerance, spread)
         for i, rng in zip(starts, run.rng.spawn(len(starts)), strict=True)
     ]
-    if problem.mission.parallel:
-        # As a generator, so that the progress of each basin is reported when it is done
-        basins = Parallel(n_jobs=problem.mission.workers, return_as="generator")(
-            delayed(explore_basin)(*arguments) for arguments in basin_arguments
-        )
-    else:
-        basins = (explore_basin(*arguments) for arguments in basin_arguments)
+    workers = problem.mission.workers if problem.mission.parallel else 1
+    basins = map_threads(lambda arguments: explore_basin(*arguments), basin_arguments, workers)
     for step, (i, basin) in enumerate(zip(starts, basins, strict=True)):
         costs[i], members[i], leg_costs[i], evaluations = basin
         run.evaluations += evaluations

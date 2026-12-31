@@ -2,10 +2,9 @@
 
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy.integrate import odeint
 
-from mgalt_stops.ephemeris.constants import AU, BODIES, SECONDS_PER_DAY, SUN_MU
-from mgalt_stops.ephemeris.two_body import two_body_rates
+from mgalt_stops.ephemeris.constants import AU, BODIES, SECONDS_PER_DAY
+from mgalt_stops.ephemeris.two_body import orbit
 from mgalt_stops.solvers.result import SegmentedArc
 
 SUN_COLOR = (0.95, 0.95, 0)
@@ -45,9 +44,8 @@ def _draw_planet(axes, name, state, color):
     circle = np.radians(np.arange(361))
     radius = body.soi_radius / AU
     axes.plot(x + radius * np.cos(circle), y + radius * np.sin(circle), "k--")
-    times = np.linspace(0, body.period * ORBIT_MARGIN * SECONDS_PER_DAY, 500)
-    orbit = odeint(two_body_rates, state, times, args=(SUN_MU,)) / AU
-    axes.plot(orbit[:, 0], orbit[:, 1], "k--")
+    points = orbit(state, body.period * ORBIT_MARGIN * SECONDS_PER_DAY, 500) / AU
+    axes.plot(points[:, 0], points[:, 1], "k--")
 
 
 def _draw_leg(axes, leg, color, label):

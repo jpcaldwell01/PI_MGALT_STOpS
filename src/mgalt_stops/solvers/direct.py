@@ -3,96 +3,74 @@
 import math
 
 import numpy as np
-from scipy.integrate import odeint
 
+from mgalt_stops.numerics.compiled import compiled
+from mgalt_stops.numerics.integrator import integrate, sample
 from mgalt_stops.solvers.eom import direct_rates
-from mgalt_stops.solvers.layout import gene_layout
-from mgalt_stops.solvers.result import Evaluation, SegmentedArc
-from mgalt_stops.solvers.setup import MU, TU, SolverSetup, force
-from mgalt_stops.solvers.shooting import shoot
+from mgalt_stops.solvers.setup import MU, TU, force
+from mgalt_stops.solvers.shooting import shoot_all
 
-SAMPLES = 400  # per segment
-TOLERANCE = 1e-8  # relative
+TOLERANCE = 1e-11  # of the integration, relative and absolute
+FIRST_STEP = 0.1  # [TU]
 
 
-def solve_direct(setup: SolverSetup, member: np.ndarray) -> Evaluation:
-    """Evaluate a member."""
-    member = np.array(member, dtype=float)
-    layout = gene_layout(True, setup.legs, setup.segments)
-    return shoot(setup, layout, member, _Segments(setup, layout, member))
+@compiled
+def engine(setup, thrust_gene):
+    """Thrust [kg DU/TU^2] and mass flow [kg/TU] of a segment."""
+    if setup.variable_thrust:
+        newton = thrust_gene
+    else:
+        newton = 0.0 if thrust_gene == 0 else setup.thrust
+    return force(newton), 0.0 if newton == 0 else setup.mass_flow * TU
 
 
-class _Segments:
-    def __init__(self, setup, layout, member):
-        self.setup = setup
-        self.half = setup.segments // 2
-        genes = np.array([member[layout.steering_genes(leg)] for leg in range(setup.legs)])
-        self.thrust, self.angle = genes[:, 0::2], genes[:, 1::2]
-        self.forward_times, self.backward_times = [], []
-
-    def forward(self, leg, days, state):
-        step = days * 86400 / self.setup.segments
-        times = _segment_times(0, step, self.half)
-        self.forward_times.append(times)
-        self.backward_times.append(_segment_times(times[-1, -1] * TU, -step, self.half))
-        return self._integrate(times, self.thrust[leg, : self.half], self.angle[leg, : self.half], state)
-
-    def arrival_mass(self, leg, forward):
-        """Mass after the second half of the leg."""
-        mass = forward.end[4]
-        for times, gene in zip(self.backward_times[leg], self._backward_thrust(leg), strict=True):
-            _, mass_flow = self._engine(gene)
-            mass = odeint(_mass_rate, mass, times, args=(mass_flow,), rtol=TOLERANCE)[-1, 0]
-        return mass
-
-    def backward(self, leg, state):
-        return self._integrate(
-            self.backward_times[leg], self._backward_thrust(leg), self.angle[leg, self.half :][::-1], state
-        )
-
-    def flyby_engine(self, leg, arrival_mass):
-        if self.setup.duty_cycle is not None:
-            duty_cycle = self.setup.duty_cycle
-        else:
-            duty_cycle = 1 if self.setup.variable_thrust else np.mean(self.thrust[leg])
-        return 2 * self.forward_times[leg][-1, -1], arrival_mass, duty_cycle
-
-    def _backward_thrust(self, leg):
-        return self.thrust[leg, self.half :][::-1]
-
-    def _engine(self, gene):
-        """Thrust [kg DU/TU^2] and mass flow [kg/TU] of a segment."""
-        newton = gene if self.setup.variable_thrust else self.setup.thrust * bool(gene)
-        return force(newton), self.setup.mass_flow * TU if newton else 0.0
-
-    def _integrate(self, times, thrust, angle, state):
-        states, starts = [], []
-        for segment, gene, phi in zip(times, thrust, angle, strict=True):
-            starts.append(state)
-            engine, mass_flow = self._engine(gene)
-            phi = math.radians(phi)
-            states.append(
-                odeint(
-                    direct_rates,
-                    state,
-                    segment,
-                    rtol=TOLERANCE,
-                    args=(MU, engine, math.sin(phi), math.cos(phi), mass_flow),
-                )
-            )
-            state = states[-1][-1]
-        return SegmentedArc(times.ravel(), np.vstack(states), times[:, [0, -1]], np.array(starts), thrust, angle)
+@compiled
+def _segment(setup, member, leg, is_forward, i):
+    """Constants of the motion in segment ``i`` of an arc, in the order of integration."""
+    segment = i if is_forward else setup.segments - 1 - i
+    gene = setup.genes.steering[leg] + 2 * segment
+    thrust, mass_flow = engine(setup, member[gene])
+    angle = math.radians(member[gene + 1])
+    return MU, thrust, math.sin(angle), math.cos(angle), mass_flow
 
 
-def _mass_rate(mass, t, mass_flow):
-    """Against the direction of the backward time grid, so the mass drops towards the arrival."""
-    return mass_flow
+@compiled
+def fly_direct(setup, member, leg, is_forward, start, duration):
+    """See ``shooting``."""
+    state, half, step = start.copy(), setup.segments // 2, FIRST_STEP
+    for i in range(half):
+        constants = _segment(setup, member, leg, is_forward, i)
+        solved, step = integrate(direct_rates, constants, state, duration / half, step, TOLERANCE)
+        if not solved:
+            return False, state
+    return True, state
 
 
-def _segment_times(start, step, segments):
-    """Sample times of each segment [TU]. ``start`` and ``step`` in seconds."""
-    times = np.empty((segments, SAMPLES))
-    for segment in range(segments):
-        times[segment] = np.linspace(start, start + step, SAMPLES)
-        start = start + step
-    return times / TU
+@compiled
+def sample_direct(setup, member, leg, is_forward, start, duration, samples):
+    """The same arc for plots. ``samples`` (segments, count, 5) receives states at equal time steps."""
+    state, half = start.copy(), setup.segments // 2
+    for i in range(half):
+        constants = _segment(setup, member, leg, is_forward, i)
+        sample(direct_rates, constants, state, duration / half, FIRST_STEP, TOLERANCE, samples[i])
+
+
+@compiled
+def direct_masses(setup, member, leg, start_mass, match_mass, half_time):
+    """The segments that thrust in the second half burn the rest."""
+    first, half = setup.genes.steering[leg], setup.segments // 2
+    thrust_genes = member[first : first + 2 * setup.segments : 2]
+    arrival_mass = match_mass
+    for gene in thrust_genes[half:]:
+        arrival_mass -= engine(setup, gene)[1] * half_time / half
+    if not np.isnan(setup.duty_cycle):
+        duty_cycle = setup.duty_cycle
+    else:
+        duty_cycle = 1.0 if setup.variable_thrust else np.mean(thrust_genes)
+    return arrival_mass, arrival_mass, duty_cycle
+
+
+@compiled
+def solve_direct(setup, members, states, leg_costs, solved):
+    """See ``shooting.shoot_all``."""
+    shoot_all(fly_direct, direct_masses, setup, members, states, leg_costs, solved)

@@ -5,10 +5,6 @@ from dataclasses import dataclass
 import numpy as np
 
 
-class IntegrationError(Exception):
-    """The equations of motion could not be integrated."""
-
-
 @dataclass(frozen=True)
 class Arc:
     """Trajectory from one planet to the match point.
@@ -59,4 +55,6 @@ class Evaluation:
     dates: np.ndarray | None = None  # (legs, 2) departure and arrival, Julian dates
     forward_end: np.ndarray | None = None  # (legs, 5) states at the match point
     backward_end: np.ndarray | None = None  # (legs, 5)
-    legs: tuple[Leg, ...] = ()  # the trajectory itself
+    forward_start: np.ndarray | None = None  # (legs, 5) states at the departures
+    backward_start: np.ndarray | None = None  # (legs, 5) states at the arrivals
+    legs: tuple[Leg, ...] = ()  # the trajectory itself, only from ``evaluation.with_trajectory``

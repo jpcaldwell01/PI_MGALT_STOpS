@@ -14,7 +14,7 @@ from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.mbh import run_mbh
 from mgalt_stops.islands.pso import run_pso
 from mgalt_stops.islands.sharing import empty_offers
-from mgalt_stops.problem import Problem, build_problem, evaluate
+from mgalt_stops.problem import Problem, build_problem, evaluate_with_trajectory
 from mgalt_stops.progress import ProgressCallback, log_progress
 from mgalt_stops.solvers.result import Evaluation
 
@@ -63,4 +63,6 @@ def optimize(
 
     last = results[-1]
     winner = last[np.argmin([island.costs[0] for island in last])]
-    return RunResult(problem, evaluate(problem, winner.members[0]), results, time.perf_counter() - start)
+    return RunResult(
+        problem, evaluate_with_trajectory(problem, winner.members[0]), results, time.perf_counter() - start
+    )

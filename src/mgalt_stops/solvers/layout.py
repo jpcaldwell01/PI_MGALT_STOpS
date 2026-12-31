@@ -10,6 +10,18 @@ coefficient and the two velocity controls of that flyby.
 
 from typing import NamedTuple
 
+import numpy as np
+
+
+class GeneTable(NamedTuple):
+    """The layout for compiled code: the (first) index of each group of variables, for every leg."""
+
+    departure: np.ndarray
+    steering: np.ndarray
+    periapsis: np.ndarray  # not for the last leg, which has no flyby
+    controls: np.ndarray  # nor these
+    time_of_flight: np.ndarray
+
 
 class GeneLayout(NamedTuple):
     legs: int
@@ -45,6 +57,16 @@ class GeneLayout(NamedTuple):
     def controls(self, leg):
         """Controls (-1 to 1) of the velocity change before the flyby at the end of a leg."""
         return slice((leg + 1) * self.stride - 3, (leg + 1) * self.stride - 1)
+
+    def table(self) -> GeneTable:
+        legs, flybys = range(self.legs), range(self.legs - 1)
+        return GeneTable(
+            np.array([self.departure(leg) for leg in legs]),
+            np.array([self.steering_genes(leg).start for leg in legs]),
+            np.array([self.periapsis(leg) for leg in flybys], dtype=int),
+            np.array([self.controls(leg).start for leg in flybys], dtype=int),
+            np.array([self.time_of_flight(leg) for leg in legs]),
+        )
 
     @property
     def dates(self):

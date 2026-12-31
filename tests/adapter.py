@@ -39,8 +39,10 @@ from mgalt_stops.presets import DE, GA, ISLANDS, MBH, PSO, THRUST
 from mgalt_stops.report import format_report
 from mgalt_stops.search_space import search_space
 from mgalt_stops.solvers import conditions, flyby
-from mgalt_stops.solvers.cost import match_costs
+from mgalt_stops.solvers.cost import match_cost as project_match_cost
+from mgalt_stops.solvers.direct import solve_direct
 from mgalt_stops.solvers.eom import direct_rates, indirect_rates
+from mgalt_stops.solvers.indirect import solve_indirect
 from mgalt_stops.solvers.result import Evaluation
 from mgalt_stops.solvers.setup import DIRECT, INDIRECT, MU, TU, force  # noqa: F401  (DIRECT is used by tests)
 
@@ -310,7 +312,7 @@ def build_mission(spec):
         spec,
         config,
         problem_module.Problem(
-            config, problem_module.solver_setup(config, ephemeris), space, best_legs.BestLegs(config.legs)
+            config, problem_module.solver_setup(config, ephemeris, space.layout), space, best_legs.BestLegs(config.legs)
         ),
     )
 
@@ -433,25 +435,76 @@ class Trajectory:
 
 def raw_solver_result(mission, member):
     """What the solver returns, untouched: cost, trajectory and leg costs."""
-    setup = problem_module.solver_setup(mission.config, mission.problem.setup.ephemeris)  # with changed inputs
-    result = problem_module.solve(mission.config.solver, setup, np.array(member, dtype=float))
+    problem = mission.problem
+    setup = problem_module.solver_setup(mission.config, problem.setup.ephemeris, problem.space.layout)
+    result = problem_module.evaluate_with_trajectory(replace(problem, mission=mission.config, setup=setup), member)
     return result.cost, result.legs, result.leg_costs
 
 
 def evaluate(mission, member):
     result = problem_module.evaluate(mission.problem, np.array(member, dtype=float))
-    out = Trajectory(float(result.cost), result.leg_costs, member=result.member)
-    if not result.legs:
-        return out
-    out.forward_start = np.array([leg.forward.start for leg in result.legs])
-    out.backward_start = np.array([leg.backward.start for leg in result.legs])
-    out.forward_end, out.backward_end, out.dates = result.forward_end, result.backward_end, result.dates
+    return Trajectory(
+        float(result.cost),
+        result.leg_costs,
+        result.forward_start,
+        result.forward_end,
+        result.backward_start,
+        result.backward_end,
+        result.dates,
+        result.member,
+    )
+
+
+@dataclass
+class Arc:
+    """A piece of a trajectory with constant controls: an arc of the indirect solver or a segment of the direct one."""
+
+    points: np.ndarray  # (samples, 5 or 8) states at equal time steps
+    duration: float  # [TU], negative for the backward half of a leg
+    rates: object  # function: state -> derivative
+    match: np.ndarray | None  # state at the match point from the evaluation, if the piece ends there
+
+
+def arcs(mission, member):
+    """All pieces of a trajectory with their points for plots."""
+    result = problem_module.evaluate_with_trajectory(mission.problem, np.array(member, dtype=float))
+    out = []
+    for i, leg in enumerate(result.legs):
+        for arc, match in ((leg.forward, result.forward_end[i]), (leg.backward, result.backward_end[i])):
+            if mission.config.solver == INDIRECT:
+                controls = [()]
+            else:
+                controls = list(zip(arc.thrust, arc.angle, strict=True))
+            for piece, control in enumerate(controls):
+                size = len(arc.states) // len(controls)
+                samples = slice(piece * size, (piece + 1) * size)
+                times = arc.times[samples]
+                out.append(
+                    Arc(
+                        arc.states[samples],
+                        times[-1] - times[0],
+                        lambda state, control=control: state_derivative(mission, state, *control),
+                        match if piece == len(controls) - 1 else None,
+                    )
+                )
     return out
+
+
+def evaluate_population(mission, members, workers):
+    """Costs, leg costs and members after the evaluation of many members on some threads."""
+    members = np.array(members, dtype=float)
+    results = problem_module.solve(mission.config.solver, mission.problem.setup, members, workers)
+    return np.array([r.cost for r in results]), np.array([r.leg_costs for r in results]), members
+
+
+def solver_versions(mission):
+    """Number of argument types that the solver of a mission has been compiled for."""
+    return len((solve_indirect if mission.config.solver == INDIRECT else solve_direct).signatures)
 
 
 def start_costates(mission, member):
     """Costates at the departure and the arrival of each leg, both (legs, 3)."""
-    legs = problem_module.evaluate(mission.problem, np.array(member, dtype=float)).legs
+    legs = problem_module.evaluate_with_trajectory(mission.problem, np.array(member, dtype=float)).legs
     return np.array([leg.forward.states[0, :3] for leg in legs]), np.array([leg.backward.states[0, :3] for leg in legs])
 
 
@@ -473,20 +526,25 @@ def state_derivative(mission, state, thrust=None, angle=None):
     """
     options = mission.config.thrust
     flow = options.mass_flow * TU
+    state = np.array(state, dtype=float)
+    derivative = np.empty(len(state))
     if mission.config.solver == INDIRECT:
-        return np.array(indirect_rates(0.0, state, MU, force(options.thrust), flow), dtype=float)
+        indirect_rates(state, (MU, force(options.thrust), flow), derivative)
+        return derivative
     angle = np.radians(angle)
-    return np.array(direct_rates(state, 0.0, MU, force(thrust), np.sin(angle), np.cos(angle), flow if thrust else 0.0))
+    constants = MU, force(float(thrust)), np.sin(angle), np.cos(angle), flow if thrust else 0.0
+    direct_rates(state, constants, derivative)
+    return derivative
 
 
 @contextlib.contextmanager
 def count_evaluations(mission):
-    """Counts real solver calls. Works for serial runs only."""
+    """Counts the members that the solvers really get."""
     original, calls = problem_module.solve, []
 
-    def counted(*args):
-        calls.append(1)
-        return original(*args)
+    def counted(solver, setup, members, *workers):
+        calls.extend([1] * len(members))
+        return original(solver, setup, members, *workers)
 
     problem_module.solve = counted
     try:
@@ -525,7 +583,7 @@ def initial_conditions(mission, jd, body):
 def flyby_arrival_conditions(mission, jd, body, tof_days, mass, control):
     """State at arrival at a flyby body, with the velocity change of ``control``."""
     r, v, polar, control, v_spacecraft = flyby.arrival_conditions(
-        mission.problem.setup, np.float64(jd), body, tof_days / TU_DAYS, mass, 1.0, control
+        mission.problem.setup, np.float64(jd), body, tof_days / TU_DAYS, mass, 1.0, *map(float, control)
     )
     return {"r": r, "v": v, "polar": np.array(polar), "control": np.array(control), "v_spacecraft": v_spacecraft}
 
@@ -545,13 +603,19 @@ def helio_to_lvlh(mission, r, v):
 def match_cost(mission, radius, angle, v_rad, v_tan, time):
     """Cost of (legs, 2) forward/backward match-point values: total and per leg."""
     states = np.stack([np.array(a, dtype=float) for a in (radius, angle, v_rad, v_tan)], axis=2)
-    legs = match_costs(mission.problem.setup, states[:, 0], states[:, 1], np.array(time, dtype=float))
+    times = np.sum(np.array(time, dtype=float), axis=1)
+    legs = np.array(
+        [
+            project_match_cost(mission.problem.setup, leg, forward, backward, flight_time)
+            for leg, (forward, backward, flight_time) in enumerate(zip(states[:, 0], states[:, 1], times, strict=True))
+        ]
+    )
     return float(np.sum(legs)), legs
 
 
 def cost_of_flight_time(mission, member, tolerance):
     """Leg costs if only the difference from the wanted time of flight counts."""
-    setup = mission.problem.setup._replace(weights=(0, 0, 0, 0), time_weight=1, time_tolerance=tolerance)
+    setup = mission.problem.setup._replace(weights=np.zeros(4), time_weight=1.0, time_tolerance=float(tolerance))
     problem = replace(mission.problem, setup=setup)
     return problem_module.evaluate(problem, np.array(member, dtype=float)).leg_costs
 
@@ -782,7 +846,7 @@ def preset_mission(program, name):
 
 def report_of(mission, member):
     """The report as if ``member`` was the best one of a run."""
-    best = problem_module.evaluate(mission.problem, np.array(member, dtype=float))
+    best = problem_module.evaluate_with_trajectory(mission.problem, np.array(member, dtype=float))
     return format_report(RunResult(mission.problem, best, [], 0.0))
 
 
@@ -807,9 +871,10 @@ def command_line(arguments):
     cli.main(arguments)
 
 
-def command_environment():
-    """Environment for a separate process that finds the package without installing it."""
-    return {**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")}
+def command_environment(tests=False):
+    """Environment for a separate process that finds the package, and this module, without installing them."""
+    folders = [REPO_ROOT / "src"] + [REPO_ROOT / "tests"] * tests
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(map(str, folders))}
 
 
 def add_mission(monkeypatch, name, mission):
