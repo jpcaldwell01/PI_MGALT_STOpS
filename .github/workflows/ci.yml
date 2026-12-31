@@ -26,9 +26,10 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: "3.13"
       - run: python -m pip install "ruff==0.17.8"
       - run: ruff check .
+      - run: ruff format --check .
 
   tests:
     runs-on: ubuntu-latest
@@ -36,17 +37,40 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        python: ["3.11", "3.13"]
         # The slow job runs the longer missions, so they do not go stale.
         speed: ["not slow", "slow"]
-    name: tests (${{ matrix.speed }})
+    name: tests (${{ matrix.python }}, ${{ matrix.speed }})
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: python -m pip install ".[test]"
       - run: python -m pytest -m "${{ matrix.speed }}" --durations=10
+
+  package:
+    # The wheel must hold everything a run needs, planet data included.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install build
+      - run: python -m build --wheel
+      - run: python -m venv "$RUNNER_TEMP/clean"
+      - run: '"$RUNNER_TEMP/clean/bin/pip" install dist/*.whl'
+      - name: Run a tiny mission from another directory
+        working-directory: ${{ runner.temp }}
+        run: |
+          clean/bin/mgalt-stops list
+          clean/bin/mgalt-stops run tiny --seed 1 --workers 2 --save-plots plots
+          test -s plots/trajectory.png
