@@ -19,6 +19,7 @@ VARIANTS = (
     "angle_wrapped",
     "soi_radius_fixed",
     "sun_centred",
+    "flyby_vector",
 )
 
 

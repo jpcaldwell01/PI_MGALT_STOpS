@@ -59,6 +59,7 @@ as described above, never from the new code. The tests use the last set that a m
 | `angle_wrapped` | 1, 2, 3, 4 | the 21 members with a leg whose angles differ by more than 180 degrees |
 | `soi_radius_fixed` | 1 to 5 | the 37 members with a flyby above the lowest radius |
 | `sun_centred` | 1 to 6 | all 57 |
+| `flyby_vector` | 1 to 7 | the 39 members with a flyby |
 
 The tag `direct_last_leg_mass` is missing on two members. The bug also acts with variable thrust: a segment of exactly 0 N
 burns nothing, and both have one after the last match point. So `direct_2-clean_good` was not free of bugs: its cost moves
@@ -85,3 +86,8 @@ the lowest radius (`indirect_2-good_0`, `indirect_2-clean_good`), are identical.
 centre. Patch 6 subtracts the Sun, read from `PlanetData/de432s.bsp` with jplephem 2.17. All members move, by -37 to
 +51 percent for most of them. Members with a low cost were optimized for the wrong positions and are now poor: the cost
 of `direct_1-good_0` grows from 400 to 18,000. In `helpers.json`, all planet positions have second values.
+
+`flyby_vector`: the original flyby lost the sign of the velocity towards or away from the Sun, and calculated the bend
+from the difference of two speeds instead of the speed relative to the planet. Patch 7 turns the relative velocity by the
+angle of the hyperbola. The 18 members with a single leg are bit-identical. Costs move by up to -54 and +38 percent, and
+7 times for `direct_2-good_0` and `direct_2-clean_good`, which were optimized for the wrong flyby.

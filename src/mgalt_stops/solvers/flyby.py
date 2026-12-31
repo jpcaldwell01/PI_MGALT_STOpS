@@ -4,13 +4,15 @@ import math
 
 import numpy as np
 
-from mgalt_stops.ephemeris.constants import AU, SUN_MU
+from mgalt_stops.ephemeris.constants import AU
 from mgalt_stops.ephemeris.state import body_state
 from mgalt_stops.numerics.compiled import compiled
-from mgalt_stops.numerics.vectors import dot, norm
+from mgalt_stops.numerics.vectors import cross, norm
 from mgalt_stops.solvers.conditions import polar_state
 from mgalt_stops.solvers.engine import power_share
 from mgalt_stops.solvers.setup import TU
+
+ROUNDING = 1e-12
 
 
 @compiled
@@ -48,27 +50,26 @@ def arrival_conditions(setup, jd, body, duration, mass, duty_cycle, x, y):
 def gravity_assist(setup, body, position, velocity, v_in, coefficient):
     """Heliocentric velocity after a flyby [km/s] and its periapsis radius [km].
 
-    ``coefficient`` from 0 to 1 places the periapsis between the lowest allowed radius and
-    the sphere of influence. The numbers in the comments are equations in Curtis, Orbital
-    Mechanics for Engineering Students.
+    ``coefficient`` from 0 to 1 places the periapsis between the lowest allowed radius and the sphere of
+    influence. The planet's gravity turns the velocity relative to the planet, v_infinity, and keeps its
+    length: Curtis, Orbital Mechanics for Engineering Students, section 8.9.
+
+    The spacecraft goes around the planet in the direction in which the planet goes around the Sun, so
+    v_infinity turns counterclockwise seen from the north of the planet's orbit. If the spacecraft moves away
+    from the Sun, it passes behind the planet and gains speed. If it moves towards the Sun, it passes in front
+    of the planet and loses speed.
+
+    The turn lies in the plane through v_infinity that is closest to the plane of the planet's orbit. Of a part
+    of v_infinity across that plane, the cosine of the turn is left.
     """
     mu, lowest = setup.body_mu[body], setup.min_flyby_radius[body]
-    speed_in, speed_planet = norm(v_in), norm(velocity)
-
-    along = velocity / speed_planet  # 8.75
-    to_sun = -position / norm(position)
-    cos_alpha = dot(v_in, velocity) / (speed_in * speed_planet)  # 8.76
-    alpha = math.acos(min(max(cos_alpha, -1.0), 1.0))  # parallel velocities can round to a cosine above 1
-
-    v_infinity = norm(v_in - velocity)  # 8.72
-    circular_speed = math.sqrt(SUN_MU / norm(position))  # 8.79
-    phi_in = math.atan2(speed_in * math.sin(alpha), speed_in * math.cos(alpha) - circular_speed)  # 8.81, 8.84
-    if phi_in < 0:
-        phi_in = 2 * math.pi + phi_in
-
     periapsis = coefficient * (setup.soi_radius[body] - lowest) + lowest
-    excess_speed = abs(speed_in - speed_planet)  # 8.50, 8.51
-    turn = 2 * math.asin(1 / (1 + periapsis * excess_speed**2 / mu))  # 8.54
-    phi_out = phi_in + turn  # 8.85
-    v_out = v_infinity * math.cos(phi_out) * along + v_infinity * math.sin(phi_out) * to_sun  # 8.86
-    return velocity + v_out, periapsis  # 8.87
+    v_infinity = v_in - velocity  # 8.72
+    speed = norm(v_infinity)
+    momentum = cross(position, velocity)
+    left = cross(momentum, v_infinity)  # of v_infinity, in the plane of the orbit
+    if norm(left) <= ROUNDING * norm(momentum) * speed:  # v_infinity is zero or straight across the orbit
+        return v_in.copy(), periapsis  # no direction to turn to. The solvers only get here with zero
+    turn = 2 * math.asin(1 / (1 + periapsis * speed**2 / mu))  # 8.54
+    v_out = math.cos(turn) * v_infinity + math.sin(turn) * speed / norm(left) * left
+    return velocity + v_out, periapsis

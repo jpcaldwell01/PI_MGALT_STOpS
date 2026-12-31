@@ -759,10 +759,12 @@ def flyby_arrival_conditions(mission, jd, body, tof_days, mass, control):
     return {"r": r, "v": v, "polar": np.array(polar), "control": np.array(control), "v_spacecraft": v_spacecraft}
 
 
-def gravity_assist(mission, body, r, v, v_spacecraft, coefficient):
-    v_out, periapsis = flyby.gravity_assist(
-        mission.problem.setup, body, np.array(r), np.array(v), np.array(v_spacecraft), coefficient
-    )
+def gravity_assist(mission, body, r, v, v_spacecraft, coefficient, mu=None):
+    """Velocity after a flyby and its periapsis radius. ``mu`` replaces the gravity of the planet [km^3/s^2]."""
+    setup = mission.problem.setup
+    if mu is not None:
+        setup = setup._replace(body_mu=np.full(len(setup.body_mu), float(mu)))
+    v_out, periapsis = flyby.gravity_assist(setup, body, np.array(r), np.array(v), np.array(v_spacecraft), coefficient)
     return {"v_out": v_out, "periapsis": np.array([periapsis])}
 
 
