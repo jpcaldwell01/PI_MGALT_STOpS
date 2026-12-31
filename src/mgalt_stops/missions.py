@@ -69,7 +69,7 @@ MISSIONS = {
         pso=PSOOptions(10, 3, informants=3),
         mbh=MBHOptions(20, 3, 3, 3, (75, 10), (0.13, 0.09)),
     ),
-    # A small test that does not always give good results: 25 minutes on a Raspberry Pi 5
+    # A small test that does not always give good results: 12 minutes on a Raspberry Pi 5
     "demo_short": _T2_INDIRECT_SHORT,
     "demo_long": _T2_INDIRECT_LONG,
     "custom": replace(_EARTH_MARS, best_leg_tracking=True),
