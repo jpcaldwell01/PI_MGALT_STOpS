@@ -81,17 +81,18 @@ def _search(run, members, name, tries, loop):
 
     starts = np.flatnonzero(feasible)
     spread = options.perturbation_percent[run.migration] / loop
+    # Every basin has its own random numbers, so serial and parallel runs give the same result
+    basin_arguments = [
+        (problem, rng, costs[i], members[i], leg_costs[i], tries, tolerance, spread)
+        for i, rng in zip(starts, run.rng.spawn(len(starts)), strict=True)
+    ]
     if problem.mission.parallel:
         # As a generator, so that the progress of each basin is reported when it is done
         basins = Parallel(n_jobs=problem.mission.workers, return_as="generator")(
-            delayed(explore_basin)(problem, rng, costs[i], members[i], leg_costs[i], tries, tolerance, spread)
-            for i, rng in zip(starts, run.rng.spawn(len(starts)), strict=True)
+            delayed(explore_basin)(*arguments) for arguments in basin_arguments
         )
     else:
-        basins = (
-            explore_basin(problem, run.rng, costs[i], members[i], leg_costs[i], tries, tolerance, spread)
-            for i in starts
-        )
+        basins = (explore_basin(*arguments) for arguments in basin_arguments)
     for step, (i, basin) in enumerate(zip(starts, basins, strict=True)):
         costs[i], members[i], leg_costs[i], evaluations = basin
         run.evaluations += evaluations

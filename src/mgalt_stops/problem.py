@@ -74,16 +74,15 @@ def evaluate(problem: Problem, member: np.ndarray) -> Evaluation:
 def evaluate_all(problem: Problem, members: np.ndarray) -> list[Evaluation]:
     """Evaluate every row, in parallel if the mission says so. The results leave out the trajectories.
 
-    Known issue: only serial runs write the limited flyby controls back to ``members``. The cost
-    is the same either way, but the algorithms continue from different variables.
+    Changes ``members`` to what the costs belong to: with the flyby controls limited to the unit circle.
     """
     mission = problem.mission
     if mission.parallel:
-        return Parallel(n_jobs=mission.workers)(delayed(_summary)(mission.solver, problem.setup, m) for m in members)
-    results = []
-    for member in members:
-        results.append(_summary(mission.solver, problem.setup, member))
-        member[:] = results[-1].member
+        results = Parallel(n_jobs=mission.workers)(delayed(_summary)(mission.solver, problem.setup, m) for m in members)
+    else:
+        results = [_summary(mission.solver, problem.setup, member) for member in members]
+    for member, result in zip(members, results, strict=True):
+        member[:] = result.member
     return results
 
 

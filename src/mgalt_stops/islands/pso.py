@@ -31,23 +31,19 @@ class Swarm:
 def run_pso(run: IslandRun) -> IslandResult:
     problem, options = run.problem, run.problem.mission.pso
     swarm = Swarm(problem, run.rng)
-    members = swarm.positions.copy()
-    if run.migration > 0:
-        members = run.add_shared(members)
-        swarm.positions = members.copy()
-    best = BestSolutions(*members.shape)
+    swarm.positions = run.add_shared(swarm.positions)
+    best = BestSolutions(*swarm.positions.shape)
     for step in range(options.steps):
         costs, leg_costs = run.evaluate(swarm.positions)
         swarm.costs = costs
         run.record(costs, leg_costs)
-        problem.best_legs.remember(members, leg_costs)
+        problem.best_legs.remember(swarm.positions, leg_costs)
         for bee in np.flatnonzero(costs < swarm.own_best_costs):
             swarm.own_best[bee] = swarm.positions[bee]
             swarm.own_best_costs[bee] = int(costs[bee])  # known issue: loses the decimals
         run.report_generation(step + 1, options.steps, costs)
-        best.update(costs, members)
+        best.update(costs, swarm.positions)
         move(problem, run.rng, swarm)
-        members = swarm.positions.copy()
     return run.finish(best)
 
 

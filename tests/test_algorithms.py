@@ -320,3 +320,24 @@ def test_same_seed_gives_the_same_run(mission, name, parallel):
         runs.append(adapter.run_island(m, name))
     np.testing.assert_array_equal(runs[0].costs, runs[1].costs)
     np.testing.assert_array_equal(runs[0].members, runs[1].members)
+
+
+@pytest.mark.parametrize("migration", range(MIGRATIONS))
+@each_island
+def test_serial_and_parallel_runs_give_the_same_result(chain, name, migration):
+    serial, parallel = (chain(mode)[migration, name] for mode in (False, True))
+    np.testing.assert_array_equal(serial.costs, parallel.costs)
+    np.testing.assert_array_equal(serial.members, parallel.members)
+    np.testing.assert_array_equal(serial.all_leg_costs, parallel.all_leg_costs)
+    assert serial.evaluations == parallel.evaluations
+
+
+@in_both_modes
+@each_island
+def test_returned_and_remembered_controls_are_the_limited_ones(chain, name, parallel):
+    """A solver shrinks flyby controls to the unit circle. The member that is kept must hold the ones it used."""
+    result = chain(parallel)[0, name]
+    controls = result.mission.control_indices(0)
+    assert (np.linalg.norm(result.members[:, controls], axis=1) <= 1).all()
+    for members, _ in adapter.best_leg_memory(result.mission):
+        assert (np.linalg.norm(members[:, controls], axis=1) <= 1).all()
