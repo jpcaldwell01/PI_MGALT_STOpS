@@ -16,18 +16,24 @@ class BestLegs:
 
     def remember(self, members, leg_costs):
         for leg, (kept, kept_costs) in enumerate(zip(self.members, self.leg_costs, strict=True)):
+            worst = _most_expensive(kept_costs, leg)
             for member, costs in zip(members, leg_costs, strict=True):
                 if len(kept) < self.size:
                     kept.append(member.copy())
                     kept_costs.append(costs.copy())
-                    continue
-                worst = np.argmax([c[leg] for c in kept_costs])
-                if costs[leg] < kept_costs[worst][leg]:
+                elif costs[leg] < kept_costs[worst][leg]:
                     kept[worst], kept_costs[worst] = member.copy(), costs.copy()
+                else:
+                    continue
+                worst = _most_expensive(kept_costs, leg)
 
     def pick(self, rng, leg):
         """A random remembered member for a leg."""
         return self.members[leg][random_int(rng, 0, len(self.members[leg]) - 1)]
+
+
+def _most_expensive(kept_costs, leg):
+    return max(range(len(kept_costs)), key=lambda i: kept_costs[i][leg], default=None)
 
 
 def substitute_legs(memory: BestLegs, rng, member, layout):

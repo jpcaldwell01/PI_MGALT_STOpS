@@ -72,25 +72,27 @@ def mate(problem, rng, parent1, parent2):
 
 
 def crossover(options, rng, parent1, parent2):
-    """Swap random pieces of the binary strings of both parents."""
+    """Swap random pieces of the binary strings of both parents.
+
+    The string of a parent holds all its variables, one after the other. Both parents use as many
+    bits for a variable as the larger value needs.
+    """
     shift = max(0, -min(parent1.min(), parent2.min()))  # no negative numbers
-    numbers = [[round(x * DIGITS) for x in parent + shift] for parent in (parent1, parent2)]
-    widths = [max(1, a.bit_length(), b.bit_length()) for a, b in zip(*numbers, strict=True)]
-    strings = ["".join(f"{x:0{w}b}" for x, w in zip(row, widths, strict=True)) for row in numbers]
+    numbers = np.rint((np.array([parent1, parent2]) + shift) * DIGITS).astype(np.int64)
+    widths = np.maximum(1, np.frexp(numbers.max(axis=0))[1])  # bits of each variable
+    length = np.sum(widths)
 
-    length = len(strings[0])
-    cuts = list(range(1, length))
+    cuts = np.arange(1, length)
     if options.mating_method == "random_crossover" and options.cross_points < len(cuts):
-        cuts = sorted(rng.choice(cuts, options.cross_points, replace=False))
-
-    kids = [list(string) for string in strings]
-    for start, end in zip([0, *cuts], [*cuts, length], strict=True):
-        for kid, other in zip(kids, reversed(strings), strict=True):
-            if rng.random() <= options.crossover_probability:
-                kid[start:end] = other[start:end]
+        cuts = np.sort(rng.choice(cuts, options.cross_points, replace=False))
+    edges = np.concatenate(([0], cuts, [length]))
+    swaps = rng.random((len(edges) - 1, 2)) <= options.crossover_probability  # of each piece, for both children
 
     ends = np.cumsum(widths)
-    children = [
-        [int("".join(kid[end - width : end]), 2) for end, width in zip(ends, widths, strict=True)] for kid in kids
-    ]
-    return [np.array(child) / DIGITS - shift for child in children]
+    places = np.repeat(ends, widths) - 1 - np.arange(length)  # of each bit in its variable, 0 is the last
+    children = []
+    for child in range(2):
+        bits = np.repeat(swaps[:, child], np.diff(edges)).astype(np.int64) << places
+        swapped = np.add.reduceat(bits, ends - widths)  # bits of each variable that come from the other parent
+        children.append((numbers[child] & ~swapped) | (numbers[1 - child] & swapped))
+    return [child / DIGITS - shift for child in children]

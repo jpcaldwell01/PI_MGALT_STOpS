@@ -407,6 +407,15 @@ def test_ga_elite_is_kept_and_only_the_others_fight(mission, elite):
     assert (np.diff(fighters[elite:]) < 60).all()  # and better members win more often
 
 
+@pytest.mark.parametrize("probability", [0.0, 1.0])
+def test_crossover_keeps_or_swaps_whole_parents(mission, probability):
+    """If no piece or every piece is swapped, the children are the parents. Checks the conversion to bits and back."""
+    m = adapter.set_algorithms(mission("indirect_2"), GA={"pc": probability})
+    parents = [[2459500.125, -0.5, 0.999, 0, 1448.001], [2459154.5, 1, -0.001, 0, 7]]
+    children = adapter.ga_crossover(m, *parents)
+    np.testing.assert_allclose(children, parents[:: -1 if probability else 1], rtol=0, atol=1e-9)
+
+
 @pytest.mark.parametrize("method", ["random_crossover", "uniform_crossover"])
 def test_crossover_treats_every_bit_the_same(mission, method):
     """Each child takes each bit from the other parent with the crossover probability, also the first and last."""
