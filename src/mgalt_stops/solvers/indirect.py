@@ -4,7 +4,8 @@ import numpy as np
 
 from mgalt_stops.numerics.compiled import compiled
 from mgalt_stops.numerics.integrator import integrate, sample
-from mgalt_stops.solvers.eom import indirect_rates
+from mgalt_stops.solvers.costate_limits import find_limit
+from mgalt_stops.solvers.eom import costate_side, indirect_rates
 from mgalt_stops.solvers.setup import MU, TU, force
 from mgalt_stops.solvers.shooting import shoot_all
 
@@ -23,10 +24,20 @@ def _start(setup, member, leg, is_forward, start):
 
 
 @compiled
+def _advance(constants, state, duration, step):
+    """Integrate in pieces that end where a costate reaches its limit, so that each piece is smooth."""
+    solved, rest = True, duration
+    while solved and rest != 0:
+        sides = costate_side(state[0]), costate_side(state[1]), costate_side(state[2])
+        solved, rest, step = integrate(indirect_rates, find_limit, (*constants, sides), state, rest, step, TOLERANCE)
+    return solved, step
+
+
+@compiled
 def fly_indirect(setup, member, leg, is_forward, start, duration):
     """See ``shooting``."""
     state, constants = _start(setup, member, leg, is_forward, start)
-    solved, _ = integrate(indirect_rates, constants, state, duration, FIRST_STEP, TOLERANCE)
+    solved, _ = _advance(constants, state, duration, FIRST_STEP)
     return solved, state[3:]
 
 
@@ -34,7 +45,7 @@ def fly_indirect(setup, member, leg, is_forward, start, duration):
 def sample_indirect(setup, member, leg, is_forward, start, duration, samples):
     """The same arc for plots. ``samples`` (count, 8) receives costates and states at equal time steps."""
     state, constants = _start(setup, member, leg, is_forward, start)
-    sample(indirect_rates, constants, state, duration, FIRST_STEP, TOLERANCE, samples)
+    sample(_advance, constants, state, duration, FIRST_STEP, samples)
 
 
 @compiled

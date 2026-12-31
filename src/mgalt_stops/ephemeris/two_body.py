@@ -4,7 +4,7 @@ import numpy as np
 
 from mgalt_stops.ephemeris.constants import SUN_MU
 from mgalt_stops.numerics.compiled import compiled
-from mgalt_stops.numerics.integrator import integrate, sample
+from mgalt_stops.numerics.integrator import integrate, no_exit, sample
 from mgalt_stops.numerics.vectors import norm
 
 TOLERANCE = 1e-11  # relative
@@ -20,11 +20,17 @@ def two_body_rates(state, mu, derivative):
 
 
 @compiled
+def _advance(mu, state, seconds, step):
+    solved, _, step = integrate(two_body_rates, no_exit, mu, state, seconds, step, TOLERANCE)
+    return solved, step
+
+
+@compiled
 def propagate(state, seconds):
     """State [km, km/s] after a time of two-body motion, which may be negative."""
     state = state.copy()
     # Planets move so little between two samples of the ephemeris that a single step is enough
-    integrate(two_body_rates, SUN_MU, state, seconds, abs(seconds), TOLERANCE)
+    _advance(SUN_MU, state, seconds, abs(seconds))
     return state
 
 
@@ -32,5 +38,5 @@ def propagate(state, seconds):
 def orbit(state, seconds, count):
     """States at ``count`` equal time steps of two-body motion, for plots."""
     samples = np.empty((count, 6))
-    sample(two_body_rates, SUN_MU, state.copy(), seconds, seconds / count, TOLERANCE, samples)
+    sample(_advance, SUN_MU, state.copy(), seconds, seconds / count, samples)
     return samples

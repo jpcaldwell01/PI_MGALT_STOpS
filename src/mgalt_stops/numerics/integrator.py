@@ -19,27 +19,33 @@ SMALLEST_STEP = 1e-14  # share of the duration. The integration fails if it need
 
 
 @generic
-def integrate(rates, constants, state, duration, step, tolerance):
+def integrate(rates, find_exit, constants, state, duration, step, tolerance):
     """Move ``state`` over ``duration``, which is negative to go back in time. Changes ``state``.
 
     ``rates(state, constants, derivative)`` fills in the derivative. The error of each step stays
     below ``tolerance`` * (1 + abs(state)). ``step`` is the size of the first step to try.
 
-    Returns whether the integration succeeded, and a good first step to continue with.
+    ``find_exit(rates, constants, state, step, slopes, new)`` can end the integration early, where
+    the equations change. It gets a step that is accurate enough, and returns the size of the step
+    to take instead, with the state after it in ``new``. Use ``no_exit`` if there is nothing to find.
+
+    Returns whether the integration succeeded, the rest of the duration (0 at the end), and a good
+    first step to continue with.
     """
     if duration == 0:
-        return True, step
-    slopes = np.empty((STAGES, len(state)))
+        return True, duration, step
+    slopes = np.empty((STAGES + 1, len(state)))
     new = np.empty(len(state))
     rates(state, constants, slopes[0])
     time, rejected = 0.0, False
     step = math.copysign(step, duration)
     while True:
+        proposed = step
         is_last = abs(step) >= abs(duration - time)
         if is_last:
-            next_step, step = step, duration - time
+            step = duration - time
         elif not abs(step) >= SMALLEST_STEP * abs(duration):  # also if it is not a number
-            return False, step
+            return False, duration - time, abs(step)
         runge_kutta_step(rates, constants, state, step, slopes, new)
         error = _error(state, new, step, slopes, tolerance)
         if not error < 1:  # also if it is not a number
@@ -47,38 +53,43 @@ def integrate(rates, constants, state, duration, step, tolerance):
             rejected = True
             continue
 
+        rates(new, constants, slopes[STAGES])
+        taken = find_exit(rates, constants, state, step, slopes, new)
         state[:] = new
+        if taken != step:
+            return True, duration - (time + taken), abs(proposed)
         if is_last:
-            return True, abs(next_step)
+            return True, 0.0, abs(proposed)
         time += step
-        rates(state, constants, slopes[0])
+        slopes[0] = slopes[STAGES]
         factor = _step_factor(error)
         step *= min(1.0, factor) if rejected else factor
         rejected = False
 
 
 @generic
-def sample(rates, constants, state, duration, step, tolerance, samples):
-    """Like ``integrate``, but with stops at equal time steps, where the states are stored.
+def no_exit(rates, constants, state, step, slopes, new):
+    return step
 
-    ``samples`` (count, variables) receives them, with the start and the end.
+
+@generic
+def sample(advance, constants, state, duration, step, samples):
+    """States at equal time steps from start to end, for plots. Changes ``state``.
+
+    ``advance(constants, state, duration, step)`` moves the state and returns whether that succeeded
+    and a good first step to continue with. ``samples`` (count, variables) receives the states.
     """
-    solved, count = True, len(samples)
     samples[0] = state
-    for i in range(1, count):
-        solved, step = integrate(rates, constants, state, duration / (count - 1), step, tolerance)
-        if not solved:
-            samples[i:] = np.nan
-            break
-        samples[i] = state
-    return solved, step
+    for i in range(1, len(samples)):
+        solved, step = advance(constants, state, duration / (len(samples) - 1), step)
+        samples[i] = state if solved else np.full(len(state), np.nan)
 
 
 @generic
 def runge_kutta_step(rates, constants, state, step, slopes, new):
     """One step of any size. ``slopes[0]`` must hold the derivative at ``state``.
 
-    Fills in the other slopes, and the state after the step in ``new``.
+    Fills in the slopes of the other stages, and the state after the step in ``new``.
     """
     for stage in range(1, STAGES + 1):
         new[:] = state

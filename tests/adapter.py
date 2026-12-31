@@ -42,7 +42,7 @@ from mgalt_stops.search_space import search_space
 from mgalt_stops.solvers import conditions, flyby
 from mgalt_stops.solvers.cost import match_cost as project_match_cost
 from mgalt_stops.solvers.direct import solve_direct
-from mgalt_stops.solvers.eom import direct_rates, indirect_rates
+from mgalt_stops.solvers.eom import costate_side, direct_rates, indirect_rates
 from mgalt_stops.solvers.indirect import solve_indirect
 from mgalt_stops.solvers.result import Evaluation
 from mgalt_stops.solvers.setup import DIRECT, INDIRECT, MU, TU, force  # noqa: F401  (DIRECT is used by tests)
@@ -547,7 +547,8 @@ def state_derivative(mission, state, thrust=None, angle=None):
     state = np.array(state, dtype=float)
     derivative = np.empty(len(state))
     if mission.config.solver == INDIRECT:
-        indirect_rates(state, (MU, force(options.thrust), flow), derivative)
+        sides = tuple(costate_side(costate) for costate in state[:3])
+        indirect_rates(state, (MU, force(options.thrust), flow, sides), derivative)
         return derivative
     angle = np.radians(angle)
     constants = MU, force(float(thrust)), np.sin(angle), np.cos(angle), flow if thrust else 0.0

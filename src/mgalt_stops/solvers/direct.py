@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from mgalt_stops.numerics.compiled import compiled
-from mgalt_stops.numerics.integrator import integrate, sample
+from mgalt_stops.numerics.integrator import integrate, no_exit, sample
 from mgalt_stops.solvers.eom import direct_rates
 from mgalt_stops.solvers.setup import MU, TU, force
 from mgalt_stops.solvers.shooting import shoot_all
@@ -35,12 +35,18 @@ def _segment(setup, member, leg, is_forward, i):
 
 
 @compiled
+def _advance(constants, state, duration, step):
+    solved, _, step = integrate(direct_rates, no_exit, constants, state, duration, step, TOLERANCE)
+    return solved, step
+
+
+@compiled
 def fly_direct(setup, member, leg, is_forward, start, duration):
     """See ``shooting``."""
     state, half, step = start.copy(), setup.segments // 2, FIRST_STEP
     for i in range(half):
         constants = _segment(setup, member, leg, is_forward, i)
-        solved, step = integrate(direct_rates, constants, state, duration / half, step, TOLERANCE)
+        solved, step = _advance(constants, state, duration / half, step)
         if not solved:
             return False, state
     return True, state
@@ -52,7 +58,7 @@ def sample_direct(setup, member, leg, is_forward, start, duration, samples):
     state, half = start.copy(), setup.segments // 2
     for i in range(half):
         constants = _segment(setup, member, leg, is_forward, i)
-        sample(direct_rates, constants, state, duration / half, FIRST_STEP, TOLERANCE, samples[i])
+        sample(_advance, constants, state, duration / half, FIRST_STEP, samples[i])
 
 
 @compiled

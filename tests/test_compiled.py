@@ -34,8 +34,41 @@ def test_arcs_agree_with_scipy(mission, name):
     m = mission(name)
     for _ in range(2):
         for arc in adapter.arcs(m, random_member(m)):
-            gap = arc.points[-1, -5:] - exact_states(arc, None)[-1]
-            np.testing.assert_allclose(gap / STATE_SCALE, 0, atol=1e-7)
+            exact = exact_states(arc, None)[-1]
+            for end in (arc.points[-1, -5:], arc.match):
+                if end is not None:
+                    np.testing.assert_allclose((end - exact) / STATE_SCALE, 0, atol=1e-7)
+
+
+# Members of an optimization in which a costate passes its limit for only part of an integration step.
+# Before steps ended at the limits, the error estimate missed that, and the costs were off by up to 2e-05.
+# fmt: off
+TOUCHING = [
+    [2459183.050531621, -0.12329439767980609, 0.9726985833908581, 0.44047200452652246, -0.6274000938875071,
+     0.9992532254505615, 0.3644730684750603, 0.0, 0.8679364343857489, -0.3676083477782484, 769.5373964037102,
+     2459952.5879280246, 0.8727539443012634, 0.936076967520892, -0.996728026451733, -0.47381556805474423,
+     -0.9989223745575362, 0.5204416969299164, 1629.4627261387645],
+    [2459168.8777890215, -0.12386331124408795, 0.9732929706523691, 0.43084197497942206, -0.5966905788119146, 1.0,
+     0.3877923318342944, 0.25586013598856955, 0.8149656928736796, -0.4295935614208388, 760.9737502551408,
+     2459929.8515392765, 0.9420635805984139, 0.9850566438346521, -0.9981520368620771, -0.13268204361878433,
+     -0.9768337852249844, 0.7126566652401093, 1646.6744519392792],
+    [2459154.5, -0.14, 1.0, 0.4600000000000001, -0.6759999999999999, 1.0, 0.3770000000000001, 0.602,
+     0.7460000000000001, -0.492, 751.9530000000001, 2459906.453, 1.0, 0.8043390306329006, -0.3619758391121182,
+     -1.0, -0.8733218571237455, 1.0, 1614.4899388478161],
+    [2459170.623560647, -0.4121449599127641, 0.8488671380512489, 0.12270023954562667, -0.8331097999090016,
+     0.63953771269164, 0.13811454143824356, 0.5258724884886192, 0.8422346143630438, -0.5670710638710315,
+     785.0868140339081, 2459955.710374681, 0.6160091214456926, 0.9988540278145079, -0.9506843999834783,
+     -0.2918814993533939, -0.7617824500970184, 0.8995864187666949, 1686.4174235622688],
+]
+# fmt: on
+
+
+@pytest.mark.parametrize("member", TOUCHING)
+def test_costates_that_barely_pass_their_limit(mission, member):
+    m = mission("indirect_2")
+    for arc in adapter.arcs(m, member):
+        gap = arc.match - exact_states(arc, None)[-1]
+        np.testing.assert_allclose(gap / STATE_SCALE, 0, atol=1e-8)
 
 
 @pytest.mark.parametrize("name", ["indirect_2", "direct_2"])

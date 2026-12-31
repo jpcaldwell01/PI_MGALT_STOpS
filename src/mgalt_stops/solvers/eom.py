@@ -14,25 +14,30 @@ SMALLEST_RADIUS = 1e-9
 
 
 @compiled
-def _limited(costate):
-    if costate == 0:
-        return SMALLEST_COSTATE
+def costate_side(costate):
+    """Which limit a costate is beyond: -1, 1, or 0 if it lies between them."""
     if costate > 1:
         return 1.0
-    if costate < -1:
-        return -1.0
-    return costate
+    return -1.0 if costate < -1 else 0.0
+
+
+@compiled
+def _limited(costate, side):
+    if side != 0:
+        return side
+    return SMALLEST_COSTATE if costate == 0 else costate
 
 
 @compiled
 def indirect_rates(state, constants, derivative):
     """Derivative of 3 costates and the trajectory state.
 
-    The first two costates give the thrust direction. ``constants`` are the gravitational
-    parameter, the thrust and the mass flow.
+    The first two costates give the thrust direction. The equations use costates limited to -1 to 1.
+    ``constants`` are the gravitational parameter, the thrust, the mass flow, and the ``costate_side``
+    of each costate, which must not change within an integration step.
     """
-    mu, thrust, mass_flow = constants
-    l1, l2, l3 = _limited(state[0]), _limited(state[1]), _limited(state[2])
+    mu, thrust, mass_flow, (side1, side2, side3) = constants
+    l1, l2, l3 = _limited(state[0], side1), _limited(state[1], side2), _limited(state[2], side3)
     radius, v_rad, v_tan, mass = state[3], state[5], state[6], state[7]
     if radius <= SMALLEST_RADIUS:
         radius = SMALLEST_RADIUS
