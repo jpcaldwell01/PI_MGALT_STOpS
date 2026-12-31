@@ -32,14 +32,16 @@ class _Costates:
     def __init__(self, setup, layout, member):
         self.setup, self.member = setup, member
         self.half_times = [member[layout.time_of_flight(leg)] * 86400 * (1 / TU) / 2 for leg in range(setup.legs)]
-        self.departure_costates, self.arrival_costates = _costate_genes(layout)
-        self.first_match_mass = None
+        # Indices of the departure and the arrival costates of each leg
+        first = [layout.steering_genes(leg).start for leg in range(setup.legs)]
+        self.departure_costates = [slice(i, i + 3) for i in first]
+        self.arrival_costates = [slice(i + 3, i + 6) for i in first]
+        self.match_mass = None  # of the last leg that was integrated
 
     def forward(self, leg, days, state):
         times = np.linspace(0, self.half_times[leg], SAMPLES)
         arc = self._integrate(times, self.departure_costates[leg], state)
-        if leg == 0:
-            self.first_match_mass = arc.end[4]
+        self.match_mass = arc.end[4]
         return arc
 
     def arrival_mass(self, leg, forward):
@@ -50,9 +52,9 @@ class _Costates:
         return self._integrate(np.linspace(self.half_times[leg], 0, SAMPLES), self.arrival_costates[leg], state)
 
     def flyby_engine(self, leg, arrival_mass):
-        """Known issue: every flyby uses the mass at the first match point."""
+        """Takes the mass at the match point as the average of the leg."""
         duty_cycle = 1.0 if self.setup.duty_cycle is None else self.setup.duty_cycle
-        return 2 * self.half_times[leg], self.first_match_mass, duty_cycle
+        return 2 * self.half_times[leg], self.match_mass, duty_cycle
 
     def flight_times(self, leg):
         """Known issue: a single leg only counts half its time."""
@@ -75,20 +77,3 @@ class _Costates:
         if not solution.success:
             raise IntegrationError(solution.message)
         return Arc(times, solution.y.T)
-
-
-def _costate_genes(layout):
-    """Indices of the departure and the arrival costates of each leg.
-
-    Known issues, which the reference values contain: a single leg takes its arrival
-    costates from genes 4, 3, 2, and legs between two flybys take the departure costates of
-    the last leg and the arrival costates of the first.
-    """
-    first = [layout.departure(leg) + 1 for leg in range(layout.legs)]
-    departure = [[i, i + 1, i + 2] for i in first]
-    arrival = [[i + 3, i + 4, i + 5] for i in first]
-    if layout.legs == 1:
-        arrival = [[4, 3, 2]]
-    for leg in range(1, layout.legs - 1):
-        departure[leg], arrival[leg] = departure[-1], arrival[0]
-    return departure, arrival

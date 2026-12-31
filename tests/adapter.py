@@ -421,6 +421,12 @@ def evaluate(mission, member):
     return out
 
 
+def start_costates(mission, member):
+    """Costates at the departure and the arrival of each leg, both (legs, 3)."""
+    legs = problem_module.evaluate(mission.problem, np.array(member, dtype=float)).legs
+    return np.array([leg.forward.states[0, :3] for leg in legs]), np.array([leg.backward.states[0, :3] for leg in legs])
+
+
 def sun_mu_km(mission):
     """Gravitational parameter of the Sun in km^3/s^2."""
     return SUN_MU

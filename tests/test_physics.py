@@ -105,23 +105,9 @@ def dead_genes(m, genes):
 @pytest.mark.parametrize(
     "name, genes",
     [
-        pytest.param(
-            "indirect_1",
-            range(8),
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="MGALT_IN_FBSM_2D.py:184-186 reads the arrival costates from genes 4, 3, 2 instead of 4, 5, 6",
-            ),
-        ),
+        ("indirect_1", range(8)),
         ("indirect_2", range(19)),
-        pytest.param(
-            "indirect_5",
-            range(11, 22),
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason="MGALT_IN_FBSM_2D.py:380-382, 415-417 give middle legs the costates of the last and first leg",
-            ),
-        ),
+        ("indirect_5", range(11, 22)),
         ("direct_1", range(0, 62, 7)),
         ("direct_2", range(0, 127, 14)),
         ("direct_5", range(65, 130, 13)),
@@ -195,3 +181,28 @@ def test_segments_without_thrust_burn_nothing(mission, name):
     burned = m.spec["thrust"]["mdot"] * 86400 * days * thrusting.mean(axis=1)
     np.testing.assert_allclose(t.backward_start[:, 4], m.spec["thrust"]["m0"] - np.cumsum(burned), rtol=1e-9)
     np.testing.assert_allclose(t.backward_end[:, 4], t.forward_end[:, 4], rtol=1e-9)
+
+
+@pytest.mark.parametrize("name", ["indirect_1", "indirect_2", "indirect_5"])
+def test_costates_come_from_the_genes_of_their_leg(mission, name):
+    m = mission(name)
+    x = random_member(m)
+    departure, arrival = adapter.start_costates(m, x)
+    for leg in range(m.legs):
+        first = m.departure_index(leg) + 1
+        np.testing.assert_array_equal(departure[leg], x[first : first + 3])
+        np.testing.assert_array_equal(arrival[leg], x[first + 3 : first + 6])
+
+
+def test_velocity_change_before_each_flyby_uses_the_mass_of_its_leg(mission):
+    """The engine changes the planet's velocity by control * thrust * time / mass, with the mass at the match point."""
+    m = mission("indirect_5")
+    x = random_member(m)
+    for flyby in range(m.legs - 1):
+        x[m.control_indices(flyby)] = [0.6, -0.5]
+    t = adapter.evaluate(m, x)
+    for flyby in range(m.legs - 1):
+        arrival = adapter.flyby_arrival_conditions(
+            m, t.dates[flyby, 1], flyby + 1, x[m.tof_index(flyby)], t.forward_end[flyby, 4], [0.6, -0.5]
+        )
+        np.testing.assert_allclose(t.backward_start[flyby, 2:4], arrival["polar"][2:], rtol=1e-9)

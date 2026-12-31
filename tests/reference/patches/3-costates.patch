@@ -1,0 +1,47 @@
+--- a/Solvers/Indirect/MGALT_IN_FBSM_2D.py
++++ b/Solvers/Indirect/MGALT_IN_FBSM_2D.py
+@@ -182,8 +182,8 @@
+         # ********** BACKWARDS SHOOTING **********
+         # Define the coefficients for backward shooting
+         lam1_bs = member[-4]
+-        lam2_bs = member[-5]
+-        lam3_bs = member[-6]
++        lam2_bs = member[-3]
++        lam3_bs = member[-2]
+         
+         # Assume a constant mass loss for the duration of the transfer
+         mass_bs_Y0 = mass_fs_Y0 - 2*(Ytot_fs[0,-1]-Ytot_fs[-1,-1])
+@@ -377,9 +377,9 @@
+             sc_dep_vel = MGALT_convertHelioLVLH(const,planet_R_trans,sc_vel_helio_exit)[1]
+ 
+             # Define the state varaible for forward shooting
+-            lam1_fs = member[-7]
+-            lam2_fs = member[-6]
+-            lam3_fs = member[-5]
++            lam1_fs = member[i3*11+1]
++            lam2_fs = member[i3*11+2]
++            lam3_fs = member[i3*11+3]
+             mass_fs_Y0 = mass_bs_Y0    # kg
+ 
+             Y0_fs = [lam1_fs,lam2_fs,lam3_fs,sc_trans_pos_rad,sc_trans_pos_ang,sc_dep_vel[0],sc_dep_vel[1],mass_fs_Y0]
+@@ -402,6 +402,7 @@
+             vel_rad_sc_fs[0,cost_count]   	= Ytot_fs[-1,5]
+             vel_tan_sc_fs[0,cost_count]     	= Ytot_fs[-1,6]
+             transfer_time_sc_fs[0,cost_count]	= tspan_fs[-1]
++            mass_sc_fs_end                  = Ytot_fs[-1,7]
+             
+             
+             # Get transfer body position and s/c positions                           
+@@ -412,9 +413,9 @@
+             member[array_member] = [control[0],control[1]]
+ 
+             # Define the state varaible for backwards shooting
+-            lam1_bs = member[4]
+-            lam2_bs = member[5]
+-            lam3_bs = member[6]
++            lam1_bs = member[i3*11+4]
++            lam2_bs = member[i3*11+5]
++            lam3_bs = member[i3*11+6]
+             mass_bs_Y0 = mass_fs_Y0 - 2*(Ytot_fs[0,-1]-Ytot_fs[-1,-1])
+ 
+             Y0_bs = [lam1_bs,lam2_bs,lam3_bs,sc_trans_pos_rad,sc_trans_pos_ang,sc_trans_vel_rad,sc_trans_vel_tan,mass_bs_Y0]
