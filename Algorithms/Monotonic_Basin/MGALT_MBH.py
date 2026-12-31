@@ -173,9 +173,12 @@ def MGALT_MBH(bod,const,opts,var,selected,num_mig,num_isl,count_MBH):
     stagnation_second = 0
     
     
+    Npop_second = np.shape(popn_second)[0]
+    Nkeep_second = min(Nkeep,Npop_second)
+    
     # Make array of 0's for the best solution and cost
-    optimal_soln_second = np.zeros((np.shape(popn_second)[0],np.shape(popn_second)[1]))
-    f_best_second = 999999999999999999999*np.ones((np.shape(popn_second)[0],1))
+    optimal_soln_second = np.zeros((Nkeep_second,np.shape(popn_second)[1]))
+    f_best_second = np.full((Nkeep_second,1),999999999999999999999.)
     
     ## Second Loop
     
@@ -183,7 +186,8 @@ def MGALT_MBH(bod,const,opts,var,selected,num_mig,num_isl,count_MBH):
     print('    Loop #2: Searching Local Basins\n')
     
     # Pass into function
-    [f_second,temp,popn_second,nfeval_second] = MGALT_MBH_function(bod,const,opts,opts['MBH'],var,popn_second,num_mig,count_MBH,2)
+    [f_second,popn_second,is_viable_second,nfeval_second,I,fs_trans_second] = MGALT_MBH_function(bod,const,opts,opts['MBH'],var,popn_second,num_mig,count_MBH,2,Nkeep_second)
+    all_fs_trans = np.vstack((all_fs_trans,fs_trans_second))
       
     # Generate Statistics for Current Generation
     avgcost_second = np.mean(f_second)
@@ -193,7 +197,7 @@ def MGALT_MBH(bod,const,opts,var,selected,num_mig,num_isl,count_MBH):
     ## Solutions
     
     # Organize Best So Far Solutions
-    [f_best_final,optimal_soln_final,stagnation_second] = ISL_bestSoFarCheck(np.vstack(f_first,f_second),np.vstack(popn_first,popn_second),np.vstack(f_best_first,f_best_second),np.vstack(optimal_soln_first,optimal_soln_second),stagnation_second)
+    [f_best_final,optimal_soln_final,stagnation_second] = ISL_bestSoFarCheck(np.vstack((f_first,f_second)),np.vstack((popn_first,popn_second)),np.vstack((f_best_first,f_best_second)),np.vstack((optimal_soln_first,optimal_soln_second)),stagnation_second)
     
     # Selecting Solutions For Sharing
     [selected,sorted_optimal_soln,sorted_f_best] = ISL_modSelection(f_best_final,optimal_soln_final,selected,num_isl,num_mig,opts['island'])
@@ -202,7 +206,7 @@ def MGALT_MBH(bod,const,opts,var,selected,num_mig,num_isl,count_MBH):
     eval_info = {}
     eval_info['optimal_soln'] = sorted_optimal_soln
     eval_info['f_best'] = sorted_f_best
-    eval_info['iterations'] = opts['MBH']['N1_Outer']+np.shape(popn_second)[0]
+    eval_info['iterations'] = opts['MBH']['N1_Outer']+Npop_second
     eval_info['maxcost'] = max([maxcost_first,maxcost_second]) 
     eval_info['mincost'] = min([mincost_first,mincost_second]) 
     eval_info['avgcost'] = np.mean([avgcost_first,avgcost_second])

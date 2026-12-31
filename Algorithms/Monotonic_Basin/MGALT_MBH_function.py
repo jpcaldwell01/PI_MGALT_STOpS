@@ -1,5 +1,5 @@
-# FORM: [f_best_return,x_star_best_return,is_viable,neval] = ...
-#       MGALT_MBH_function(BOD,CONST,OPT,OPT_algo,VAR,x0,num_mig,count_MBH,loop)
+# FORM: [f_best_return,x_star_best_return,is_viable,neval,Ic,all_fs_trans] = ...
+#       MGALT_MBH_function(BOD,CONST,OPT,OPT_algo,VAR,x0,num_mig,count_MBH,loop,Nkeep)
 #
 # |-----------------------------------------------------------------------
 # |
@@ -51,6 +51,9 @@
 # |         The current loop number
 # |         This is if the function is solving an initial set of members 
 # |         or a secondary set of members generated from MGALT_MBH_cluster
+# |     -Nkeep              (1,1)       [int]           [unitless]
+# |         How many of the best members to keep and return. Cannot be
+# |         larger than the number of members in 'x0'
 # |
 # |-----------------------------------------------------------------------
 # |
@@ -92,8 +95,8 @@ def MGALT_MBH_function(bod,const,opts,opt_algo,var,x0,num_mig,count_MBH,loop,Nke
     plot_vars = ()    
     all_fs_trans = np.ndarray((0,var['transfers']))
     f_best_return = np.zeros((Nkeep,1))
-    x_star_best_return = np.zeros((num_iter_global,np.shape(x0)[1]))
-    is_viable = [False for x in range(num_iter_global)]
+    x_star_best_return = np.zeros((Nkeep,np.shape(x0)[1]))
+    is_viable = [False for x in range(Nkeep)]
     
     # Perallocate the plot_vars struct. Need to run 1 execution to get field
     # names
@@ -145,7 +148,7 @@ def MGALT_MBH_function(bod,const,opts,opt_algo,var,x0,num_mig,count_MBH,loop,Nke
             f = np.append(f,np.asarray(f_temp))
             plot_vars = np.append(plot_vars,plot_vars_temp)
             if opts['best_Leg_Tracking'] == 'y':
-                all_fs_trans = np.append(all_fs_trans,np.squeeze(f_trans),axis=0)
+                all_fs_trans = np.append(all_fs_trans,np.reshape(f_trans,(-1,var['transfers'])),axis=0)
 
             
             # Clear Memory
@@ -166,11 +169,12 @@ def MGALT_MBH_function(bod,const,opts,opt_algo,var,x0,num_mig,count_MBH,loop,Nke
             ll_loop1 = print('\r','    Search: ',chunk_whole*chunk_nums+1,'-',chunk_whole*chunk_nums+chunk_rems,' / ',num_iter_global,end='')
     
             # Perform parfeval on remainder
-            f_temp,plot_vars_temp,f_trans = zip(*Parallel(n_jobs=8)(delayed(feval)(x0[Nkeep+chunk_rem,:],bod,const,opts,var) for chunk_rem in range(chunk_rems)))
+            # The first Nkeep rows are only occupied by kept members if a whole chunk has already been run
+            f_temp,plot_vars_temp,f_trans = zip(*Parallel(n_jobs=8)(delayed(feval)(x0[(bool(chunk_whole)*Nkeep)+chunk_rem,:],bod,const,opts,var) for chunk_rem in range(chunk_rems)))
             f = np.append(f,np.asarray(f_temp))
             plot_vars = np.append(plot_vars,plot_vars_temp)
             if opts['best_Leg_Tracking'] == 'y':
-                all_fs_trans = np.append(all_fs_trans,np.squeeze(f_trans),axis=0)
+                all_fs_trans = np.append(all_fs_trans,np.reshape(f_trans,(-1,var['transfers'])),axis=0)
 
             # Clear Memory
             I = np.argsort(f)
@@ -187,7 +191,7 @@ def MGALT_MBH_function(bod,const,opts,opt_algo,var,x0,num_mig,count_MBH,loop,Nke
         # Cost
         i1 = 0
         count = 1
-        while i1 < len(x0[:,0])-1:
+        while i1 < len(x0[:,0]):
     
             # Search Display
             ll_loop = print('\r','    Search: ',count,'/',num_iter_global,end='')
@@ -220,7 +224,6 @@ def MGALT_MBH_function(bod,const,opts,opt_algo,var,x0,num_mig,count_MBH,loop,Nke
     per_feas = opt_algo['per_feas'][num_mig]	# Feasibility percentage for SOI
     
     search_index = []
-    count_index = 0
     
     for i2 in range(len(f)):
         
@@ -229,9 +232,7 @@ def MGALT_MBH_function(bod,const,opts,opt_algo,var,x0,num_mig,count_MBH,loop,Nke
         
         if opt_algo['feas_check'](feasible):
             
-            search_index[count_index] = i2
-            count_index = count_index+1
-            
+            search_index.append(i2)
             is_viable[i2] = True
     
         else:
@@ -256,43 +257,27 @@ def MGALT_MBH_function(bod,const,opts,opt_algo,var,x0,num_mig,count_MBH,loop,Nke
     ll_MBH = print(disp_info)
     
     if opts['parallel'] == 'y':
-        '''
-        # Preallocate
-        fh = @MGALT_MBH_basin
-        b_data(1:size(search_index,2)) = parallel.FevalFuture
         
         # Display info
-        ll_par = fprintf('\n    Parallel Processing   \n')
-        ll_RAM = fprintf(2,'    Watch CPU/RAM usage   \n\n')
+        print('\n    Parallel Processing   \n')
+        print('    Exploring ',len(search_index),' basin(s)')
         
-        # feval
-        for i3 = 1:size(search_index,2)
-            b_data(i3) = parfeval(OPT.ppool,fh,2,BOD,CONST,OPT,OPT_algo,VAR,...
-                f(search_index(i3)),x0(search_index(i3),:),num_mig,count_MBH,loop)
-        end
+        # Each basin is explored independently by its own worker
+        basins = Parallel(n_jobs=8)(delayed(MGALT_MBH_basin)(bod,const,opts,opt_algo,var,f[i3],x0[i3,:],all_fs_trans[i3:i3+1,:],num_mig,count_MBH,loop) for i3 in search_index)
         
-         # Collect results as they become available
-        for i4 = 1:size(search_index,2)
-            [p_index,p_f,p_x] = fetchNext(b_data)
-            p_f_best(p_index) = p_f
-            p_x_best(p_index,:) = p_x
-        end
-        
-        # Put the data into the correct index for func return
-        for i5 = 1:size(search_index,2)
-            f_best_return(search_index(i5)) = p_f_best(i5)
-            x_star_best_return(search_index(i5),:) = p_x_best(i5,:)
-        end
-    
-        # Clear display
-        fprintf(repmat('\b',1,ll_RAM))
-        fprintf(repmat('\b',1,ll_par))
-       ''' 
     else:
         
-        for i3 in range(len(search_index)):
+        basins = [MGALT_MBH_basin(bod,const,opts,opt_algo,var,f[i3],x0[i3,:],all_fs_trans[i3:i3+1,:],num_mig,count_MBH,loop) for i3 in search_index]
     
-            [f_best_return[search_index[i3]],x_star_best_return[search_index[i3],:]] = MGALT_MBH_basin(bod,const,opts,opt_algo,var,f[search_index[i3]],x0[search_index[i3],:],num_mig,count_MBH,loop)
+    # Put the data into the correct index for func return
+    for i4,(f_basin,x_basin,f_trans_basin,neval_basin) in zip(search_index,basins):
+        f_best_return[i4] = f_basin
+        x_star_best_return[i4,:] = x_basin
+        neval = neval+neval_basin
+        
+        # The leg costs have to describe the member being returned
+        if len(all_fs_trans) > 0:
+            all_fs_trans[i4,:] = f_trans_basin
                 
     # Remove "Potential Basin Found"
     # fprintf(repmat('\b',1,ll_MBH))

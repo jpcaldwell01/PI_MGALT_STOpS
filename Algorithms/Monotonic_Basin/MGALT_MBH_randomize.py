@@ -6,6 +6,12 @@
 # |     -This function creates random perturbations within x_current and
 # |     returns it as x_prime
 # |
+# |     -Every variable is perturbed by a percentage of its own value, 
+# |     except for the departure dates. A percentage of a Julian date is 
+# |     thousands of days, which would always throw the member to the edge 
+# |     of the launch window, so those are perturbed by a percentage of 
+# |     the length of their departure window instead.
+# |
 # |-----------------------------------------------------------------------
 # |
 # | INPUTS:
@@ -49,43 +55,37 @@ def MGALT_MBH_randomize(bod,opts,var,x_current,per_rand):
     # Perallocate
     x_prime = np.zeros((len(x_current),1))
     
+    # Largest perturbation allowed for each variable
+    random_gen = np.array(x_current,dtype=float).flatten()*per_rand
+    
+    # Departure dates are scaled by their window instead of their value
+    if opts['solver'] == 'MGALT_DIR_FBSM_2D':
+        stride = 2*opts['thrust']['Nseg']+5     # Number of variables between departure dates
+    else:
+        stride = 11
+    for i0 in range(var['transfers']):
+        random_gen[i0*stride] = (var['high'][i0*stride]-var['low'][i0*stride])*per_rand
+    
     # Randomization
     if opts['solver'] in ['MGALT_DIR_FSM_2D','MGALT_DIR_FBSM_2D']:
-            '''
-            # Apply perturbations on every member
-            for i1 in range(len(x_prime)):
-                random_gen = x_current[i1]*per_rand
-                
-                if var['bin'][i1]:   # Binary variables
-                    x_prime[i1] = randomNum(x_current[i1]-random_gen,x_current[i1]+random_gen, 'int')
-                else:
-                    x_prime[i1] = randomNum(x_current[i1]-random_gen,x_current[i1]+random_gen, 'dec')
+        
+        # Apply perturbations on every member
+        for i1 in range(len(x_prime)):
             
-            # Ensure the first thrust = 1 or 0
-            switch OPT.thrust.thrust_method
-                
-                case {'constant_thrust','equation_thrust'}
-                    
-                    x_prime(2) = 1     # Ensure that always thrusting when leaving departure planet
-                    
-                case {'variable_thrust'}
-                    
-                    # Acts as a pass
-                    
-                otherwise
-                    
-                    errorPathDisplay()
-                    fprintf(2,'Incorrect thrust method selected.\n')
-                    return
-                    
-            end
-            '''
+            if var['bin'][i1]:   # Binary variables
+                x_prime[i1] = randomNum(x_current[i1]-random_gen[i1],x_current[i1]+random_gen[i1],'int')
+            else:
+                x_prime[i1] = randomNum(x_current[i1]-random_gen[i1],x_current[i1]+random_gen[i1],'dec')
+        
+        # Ensure that always thrusting when leaving departure planet
+        if opts['thrust']['thrust_method'] in ['constant','equation']:
+            x_prime[1] = 1
+            
     elif opts['solver'] in ['MGALT_IN_FSM_2D','MGALT_IN_FBSM_2D']:
 
         # Apply perturbations on every member
         for i1 in range(len(x_prime)):
-            random_gen = x_current[i1]*per_rand
-            x_prime[i1] = randomNum(x_current[i1]-random_gen,x_current[i1]+random_gen, 'dec')
+            x_prime[i1] = randomNum(x_current[i1]-random_gen[i1],x_current[i1]+random_gen[i1], 'dec')
         
     else:
         raise Exception("Invalid Solver Selection")

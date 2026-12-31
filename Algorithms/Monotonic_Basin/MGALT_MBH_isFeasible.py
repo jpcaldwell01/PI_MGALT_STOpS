@@ -110,31 +110,31 @@ def MGALT_MBH_isFeasible(bod,const,opts,opt_algo,var,plot_vars,per_feas):
         '''
     elif opts['solver'] in ['MGALT_IN_FBSM_2D','MGALT_DIR_FBSM_2D']:
         
-        # Departure bounds
-        leave[0,0] = plot_vars['JD'][0,0] < low[0]
-        leave[0,1] = plot_vars['JD'][0,0] > high[0]
+        # The integration failed, so there is no trajectory to check
+        if 'JD' not in plot_vars:
+            return feasible,np.append(leave,tof),transfer
         
-        if var['transfers'] == 1:
-        
-            tof[0,0] = plot_vars['JD'][0,1] < (low[0] + low[-1])
-            tof[0,1] = plot_vars['JD'][0,1] > (high[0] + high[-1])
-            
+        # Number of variables between consecutive departure dates in a member
+        if opts['solver'] == 'MGALT_IN_FBSM_2D':
+            stride = 11
         else:
+            stride = 2*opts['thrust']['Nseg']+5
+        
+        # Run through all of the transfers
+        for i1 in range(var['transfers']):
+            dep = i1*stride                     # Index of the departure date
+            if i1 == var['transfers']-1:
+                dur = -1                        # Index of the last ToF
+            else:
+                dur = dep+stride-1              # Index of the ToF
             
-            tof[0,0] = plot_vars['JD'][0,1] < (low[0] + low[10])
-            tof[0,1] = plot_vars['JD'][0,1] > (high[0] + high[10])
+            # Departure bounds
+            leave[i1,0] = plot_vars['JD'][i1,0] < low[dep]
+            leave[i1,1] = plot_vars['JD'][i1,0] > high[dep]
             
-            # Run through all of the transfers
-            for i1 in range(var['transfers']-2):
-                leave[i1+1,0] = plot_vars['JD'][i1+1,0] < (low[i1*11+11])
-                leave[i1+1,1] = plot_vars['JD'][i1+1,0] > (high[i1*11+11])
-                tof[i1+1,0] = plot_vars['JD'][i1+1,1] < (low[i1*11+11] + low[i1*11+21])
-                tof[i1+1,1] = plot_vars['JD'][i1+1,1] > (high[i1*11+11] + high[i1*11+21])
-            
-            leave[-1,0] = plot_vars['JD'][-1,0] < low[-8]
-            leave[-1,1] = plot_vars['JD'][-1,0] > high[-8]
-            tof[-1,0] = plot_vars['JD'][-1,1] < (low[-8] + low[-1])
-            tof[-1,1] = plot_vars['JD'][-1,1] > (high[-8] + high[-1])
+            # TOF bounds
+            tof[i1,0] = plot_vars['JD'][i1,1] < (low[dep] + low[dur])
+            tof[i1,1] = plot_vars['JD'][i1,1] > (high[dep] + high[dur])
             
     else:
         
@@ -257,7 +257,7 @@ def MGALT_MBH_isFeasible(bod,const,opts,opt_algo,var,plot_vars,per_feas):
             
             # Check feasibility of radial velocity
             if abs(vel_rad_fs-vel_rad_bs) <= (tol*per_feas):
-                check[0] = 1
+                check[1] = 1
             
             # Check feasibility of tangential velocity
             if abs(vel_tan_fs-vel_tan_bs) <= (tol*per_feas):

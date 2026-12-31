@@ -1,5 +1,6 @@
-# FORM: [f_best_return,x_star_best_return] = MGALT_MBH_basin(BOD,CONST,OPT,...
-#       OPT_algo,VAR,f_current,x_current,num_mig,count_MBH,loop)
+# FORM: [f_best_return,x_star_best_return,f_trans_best_return,neval] = ...
+#       MGALT_MBH_basin(BOD,CONST,OPT,OPT_algo,VAR,f_current,x_current,...
+#       f_trans_current,num_mig,count_MBH,loop)
 #
 # |-----------------------------------------------------------------------
 # |
@@ -36,6 +37,8 @@
 # |         The respective cost of 'x_current'
 # |     -x_current       	(1,Nvar)    [float]         [unitless]
 # |         The initial population which will be evaluated by the solver
+# |     -f_trans_current 	(1,transfers) [float]       [unitless]
+# |         The cost of each transfer leg of 'x_current'
 # |     -num_mig            (1,1)       [int]           [unitless]
 # |         The current migration number
 # |     -count_MBH          (1,1)       [int]           [unitless]
@@ -52,6 +55,10 @@
 # |         The best respective cost all x_star explored in the basin
 # |     -x_star_best_return	(1,Nvar)    [float]         [unitless]
 # |         The best respective member of all x_star explored in the basin
+# |     -f_trans_best_return (1,transfers) [float]      [unitless]
+# |         The cost of each transfer leg of 'x_star_best_return'
+# |     -neval              (1,1)       [int]           [unitless]
+# |         The number of members evaluated while exploring the basin
 # |
 # |-----------------------------------------------------------------------
 # |
@@ -59,13 +66,12 @@
 # |
 # |-----------------------------------------------------------------------
 
-import numpy as np
-from Solvers.Indirect.MGALT_IN_FBSM_2D import MGALT_IN_FBSM_2D
-from Solvers.Direct.MGALT_DIR_FBSM_2D import MGALT_DIR_FBSM_2D
+from Solvers.Indirect import MGALT_IN_FBSM_2D
+from Solvers.Direct import MGALT_DIR_FBSM_2D
 from Algorithms.Monotonic_Basin.MGALT_MBH_isFeasible import MGALT_MBH_isFeasible
 from Algorithms.Monotonic_Basin.MGALT_MBH_randomize import MGALT_MBH_randomize
 
-def MGALT_MBH_basin(bod,const,opts,opt_algo,var,f_current,x_current,num_mig,count_MBH,loop):
+def MGALT_MBH_basin(bod,const,opts,opt_algo,var,f_current,x_current,f_trans_current,num_mig,count_MBH,loop):
     
     ## Initialize
     
@@ -75,12 +81,14 @@ def MGALT_MBH_basin(bod,const,opts,opt_algo,var,f_current,x_current,num_mig,coun
     if loop == 1:
         num_iter_basin = opt_algo['N1_Inner']     	# Number of iterations for the inner loop
     elif loop == 2:
-        num_iter_basin = opt_algo['N2_Outer']   	# Number of iterations for the inner loop
+        num_iter_basin = opt_algo['N2_Inner']   	# Number of iterations for the inner loop
         per_rand = per_rand/2
     
     # ***1.0 Pre-allocate/Random point***
-    f_best = 1*f_current
-    x_star_best = 1*x_current.reshape(-1,1)
+    # The search is monotonic, so the current member is always the best so far
+    f_current = 1*f_current
+    x_current = 1*x_current
+    f_trans_current = 1*f_trans_current
     
     N_not_improve = 0
     neval = 0
@@ -104,8 +112,9 @@ def MGALT_MBH_basin(bod,const,opts,opt_algo,var,f_current,x_current,num_mig,coun
         
         # ***4.2 Run NLP to find x_star***
         # Run the NLP problem solver to find x_star using the initial guess x0
-        [f_prime,plot_vars_prime] = feval(x_prime,bod,const,opts,var)
-        ll_Basin = print('\r','      Test: ',N_not_improve+1,'/',num_iter_basin,end='')
+        [f_prime,plot_vars_prime,f_trans_prime] = feval(x_prime,bod,const,opts,var)
+        if opts['parallel'] == 'n': # Parallel workers would print over each other
+            ll_Basin = print('\r','      Test: ',N_not_improve+1,'/',num_iter_basin,end='')
     
         # ***4.3 Check x_star feasibility***
         # If x_star is a feasible point AND the cost for x_star is lower than x_current
@@ -119,10 +128,7 @@ def MGALT_MBH_basin(bod,const,opts,opt_algo,var,f_current,x_current,num_mig,coun
                 # The current stuff is now the perturbed stuff
                 f_current = 1*f_prime
                 x_current = 1*x_prime
-    
-                # Add onto the array of the best members and costs
-                x_star_best = np.hstack(x_star_best,x_prime[:,None])
-                f_best = np.hstack(f_best,f_prime)
+                f_trans_current = 1*f_trans_prime
     
                 # Reset the not_improve conditions and change the percent
                 # modifiers
@@ -139,12 +145,5 @@ def MGALT_MBH_basin(bod,const,opts,opt_algo,var,f_current,x_current,num_mig,coun
             N_not_improve = N_not_improve+1    
     
     # ***5.0 Find the problem solution***
-    # Get the index of the best solution
-    index = np.argmin(f_best)
-    
-    # Use the index to pull out the values
-    f_best_return = f_best[index]
-    x_star_best_return = x_star_best[:,index]
-    
-    return f_best_return,x_star_best_return
+    return f_current,x_current,f_trans_current,neval
 
