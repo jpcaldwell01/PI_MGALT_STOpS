@@ -25,9 +25,9 @@ class Progress:
     # second stage after the last island. Then ``island`` is the number of islands
     algorithm: str
     # 'generation', for MBH 'global search', 'global basins', 'local search', 'local basins', or 'trajectory' for
-    # PROPELLANT, which improves one after the other
+    # PROPELLANT, which improves one after the other, or several at the same time
     phase: str
-    step: int  # from 1
+    step: int  # from 1. PROPELLANT also tells when it starts, with 0
     steps: int
     # Of this step. With the goal 'propellant' a closed trajectory counts as what it burns, see ``Problem.scores``,
     # except in the LM, SURROGATE and GENERATIVE islands
@@ -62,6 +62,11 @@ def log_progress(progress: Progress):
     """Write one line for each step to the log. This is what ``optimize`` does if it gets no other function."""
     p = progress
     if p.algorithm == SECOND_STAGE:
+        if p.step == 0:
+            log.info(
+                "Saving propellant of %d trajectories, best %s", p.steps, describe_score("propellant", p.best_score)
+            )
+            return
         this, best = (describe_score("propellant", score) for score in (p.best_cost, p.best_score))
         log.info("Saving propellant: trajectory %d of %d, %s, best %s", p.step, p.steps, this, best)
         return

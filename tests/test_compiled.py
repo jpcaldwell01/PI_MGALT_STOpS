@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 
 import adapter
 import numpy as np
@@ -195,3 +196,20 @@ def test_works_without_a_folder_for_compiled_code(tmp_path):
     force, messages = run_compiled_force(tmp_path, NUMBA_CACHE_LOCATOR_CLASSES="ZipCacheLocator")
     assert force == pytest.approx(run_compiled_force(tmp_path)[0], rel=1e-12)
     assert messages.count("Every run has to compile the solvers again") == 1
+
+
+def test_results_come_as_they_are_finished():
+    """The first item waits until the last one has arrived."""
+    arrived = threading.Event()
+
+    def work(item):
+        assert item != 0 or arrived.wait(10)
+        return item * 10
+
+    results = []
+    for result in adapter.as_finished(work, range(3), 2):
+        results.append(result)
+        if result == (2, 20):
+            arrived.set()
+    assert results == [(1, 10), (2, 20), (0, 0)]
+    assert list(adapter.as_finished(work, range(1, 3), 1)) == [(0, 10), (1, 20)]

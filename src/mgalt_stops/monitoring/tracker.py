@@ -6,6 +6,7 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from mgalt_stops.numerics.threads import thread_count
 from mgalt_stops.progress import SECOND_STAGE, Progress
 from mgalt_stops.solvers.result import Evaluation
 
@@ -126,7 +127,7 @@ class Tracker:
         turn, latest = self.turns[-1], self.latest
         by_steps = turn.seconds * (1 - turn.share) / turn.share if turn.seconds and turn.share else None
         if self.second_stage:
-            return None if by_steps is None else TimeLeft(by_steps, True)
+            return self._second_stage_left()
         took = {done.island: done.seconds for done in self.turns[:-1]}  # the last time
         if turn.island in took:
             left = took[turn.island] * (1 - turn.share)
@@ -140,6 +141,17 @@ class Tracker:
         durations = [took.get(island, typical) for island in range(latest.islands)]
         left += sum(durations[latest.island + 1 :]) + (latest.migrations - latest.migration) * sum(durations)
         return TimeLeft(left, rough)
+
+    def _second_stage_left(self):
+        """From how long the trajectories took so far. Unknown until each thread could finish one."""
+        turn, latest = self.turns[-1], self.latest
+        mission = latest.problem.mission if latest.problem else None
+        threads = thread_count(mission.workers) if mission and mission.parallel else 1
+        if latest.step < threads and latest.step < latest.steps or not turn.seconds:
+            return None
+        half_done = max(0, min(threads, latest.steps - latest.step) - 1) / 2  # the others that are at work, on average
+        done = latest.step + half_done
+        return TimeLeft(turn.seconds / done * (latest.steps - done), True)
 
     def trajectory(self) -> Evaluation | None:
         """The best trajectory so far, calculated at the first call after it was found."""

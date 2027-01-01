@@ -66,9 +66,14 @@ class TerminalView(Monitor):
         self.stream.flush()
 
     def _draw(self, line):
-        """Replace what is in the line, and cover the rest of a longer one."""
+        """Replace what is in the line, and cover the rest of a longer one.
+
+        Never writes more than fits, as the terminal may have become narrower since the last time.
+        """
+        room = self._width() - 1
+        line = line[:room]
         if line != self.line:
-            self.stream.write("\r" + line.ljust(len(self.line)) + ("" if line else "\r"))
+            self.stream.write("\r" + line.ljust(min(len(self.line), room)) + ("" if line else "\r"))
             self.stream.flush()
             self.line = line
 

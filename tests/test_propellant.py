@@ -143,7 +143,8 @@ def test_run_returns_the_least_propellant_and_faster_choices(mission):
     assert result.evaluations > sum(island.evaluations for migration in result.islands for island in migration)
 
     second = [event for event in events if event.algorithm == "PROPELLANT"]
-    assert second == events[-2:] and [(event.step, event.steps) for event in second] == [(1, 2), (2, 2)]
+    assert second == events[-3:] and [(event.step, event.steps) for event in second] == [(0, 2), (1, 2), (2, 2)]
+    assert second[0].best_score == found and second[0].evaluations == 0
     assert second[-1].evaluations == result.second_stage_evaluations
     assert second[-1].best_score == second[-1].best_trajectory().propellant >= burned[0]
 
@@ -154,8 +155,11 @@ def test_serial_and_parallel_runs_give_the_same_trajectories(mission):
     results = []
     for m in (serial, parallel):
         np.random.seed(1)
-        results.append(adapter.run_with_progress(m)[0])
-    one, other = results
+        results.append(adapter.run_with_progress(m))
+    (one, _), (other, events) = results
+    second = [event for event in events if event.algorithm == "PROPELLANT"]
+    assert [event.step for event in second] == list(range(len(second))) and len(second) > 2
+    assert second[-1].evaluations == other.second_stage_evaluations
     assert [c.member.tolist() for c in one.choices] == [c.member.tolist() for c in other.choices]
     assert one.choices and one.evaluations == other.evaluations
 

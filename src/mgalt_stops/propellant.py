@@ -26,7 +26,7 @@ from scipy.optimize import minimize
 
 from mgalt_stops.islands.island import IslandResult
 from mgalt_stops.islands.lm import IN_THE_CIRCLE, Probes, bounded_step, find_angles, match_ends
-from mgalt_stops.numerics.threads import map_threads
+from mgalt_stops.numerics.threads import map_as_finished
 from mgalt_stops.problem import Problem, evaluate_with_trajectory
 from mgalt_stops.progress import SECOND_STAGE, Progress, ProgressCallback, log_progress
 from mgalt_stops.solvers.cost import scaled_gaps
@@ -107,17 +107,22 @@ def save_propellant(
     """Improve every row of ``members``, each on its own. Returns the results and the number of evaluations.
 
     Members that are not closed are closed first. If that fails, they come back closer to it, or as they were.
-    The result does not depend on ``workers``, the number of threads.
+    The result does not depend on ``workers``, the number of threads. Only the order of the progress does.
     """
-    results, evaluations = [], 0
-    for result, count in map_threads(lambda member: _improve(problem, member), members, workers):
-        results.append(result)
+    results, finished, evaluations = [None] * len(members), [], 0
+    start = evaluate_with_trajectory(problem, members[0].copy())  # the best of the islands
+    on_progress(_progress(problem, [start], 0, len(members), 0))
+    for i, (result, count) in map_as_finished(lambda member: _improve(problem, member), members, workers):
+        results[i] = result
+        finished.append(result)
         evaluations += count
-        on_progress(_progress(problem, results, len(members), evaluations))
+        on_progress(_progress(problem, [start, *finished], len(finished), len(members), evaluations))
     return results, evaluations
 
 
-def _progress(problem, results, steps, evaluations):
+def _progress(problem, results, step, steps, evaluations):
+    """The state of the second stage for ``on_progress`` after ``step`` trajectories. The newest of ``results`` is last,
+    and the best score is that of all of them."""
     options = problem.mission.islands
     scores, _ = problem.scores(results)
     best = int(np.argmin(scores))
@@ -128,7 +133,7 @@ def _progress(problem, results, steps, evaluations):
         len(options.algorithms),
         SECOND_STAGE,
         "trajectory",
-        len(results),
+        step,
         steps,
         float(scores[-1]),
         float(scores[-1]),

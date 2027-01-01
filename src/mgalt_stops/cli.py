@@ -17,6 +17,7 @@ from mgalt_stops.report import format_report
 log = logging.getLogger(__name__)
 
 WITHOUT_WINDOWS = ("agg", "cairo", "pdf", "pgf", "ps", "svg", "template")  # backends of Matplotlib that only save
+INTERRUPTED = 130  # exit code that shells use for Ctrl+C
 NO_DISPLAY = "There is no display, so the plots cannot be shown. --save-plots FOLDER saves them instead."
 
 
@@ -30,9 +31,10 @@ def main(arguments=None):
         return
     try:  # before the run, which can take hours
         _check_folder(options.save_plots)
-        _check_folder(options.live_page and options.live_page.parent)
+        if options.live_page:
+            LivePage(options.live_page, get_mission(options.mission))  # the run does the same again
     except OSError as error:
-        parser.error(f"cannot write to {error.filename}: {error.strerror}")
+        parser.error(f"cannot write to {error.filename2 or error.filename}: {error.strerror}")
     live = options.progress == "live" or (options.progress == "auto" and can_rewrite_lines(sys.stderr))
     view = TerminalView(sys.stderr) if live and not options.quiet else None
     logging.basicConfig(
@@ -41,18 +43,22 @@ def main(arguments=None):
         datefmt="%H:%M:%S",
         stream=view or sys.stderr,
     )
-    run_mission(
-        options.mission,
-        options.seed,
-        options.parallel,
-        options.workers,
-        options.plots,
-        options.save_plots,
-        options.goal,
-        options.plot_format,
-        view or log_progress,
-        options.live_page,
-    )
+    try:
+        run_mission(
+            options.mission,
+            options.seed,
+            options.parallel,
+            options.workers,
+            options.plots,
+            options.save_plots,
+            options.goal,
+            options.plot_format,
+            view or log_progress,
+            options.live_page,
+        )
+    except KeyboardInterrupt:  # the monitors have shown their last state already
+        print("Stopped with Ctrl+C. There is no result.", file=sys.stderr)
+        sys.exit(INTERRUPTED)
 
 
 def _check_folder(folder):

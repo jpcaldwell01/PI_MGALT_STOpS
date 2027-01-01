@@ -3,6 +3,7 @@
 import io
 import logging
 import os
+import re
 import subprocess
 import sys
 from html.parser import HTMLParser
@@ -158,6 +159,25 @@ def test_line_is_not_rewritten_for_every_step():
     assert terminal.getvalue().count("\r") == 2
 
 
+def test_line_fits_after_the_window_got_narrower(monkeypatch):
+    terminal, width = Terminal(), [120]
+    monkeypatch.setattr(TerminalView, "_width", lambda self: width[0])
+    view = TerminalView(terminal, interval=0)
+    view(island_step(0, 0, 1, score=3e5, evaluations=100, model_quality=0.5))
+    view.tracker.now += 5
+    view(island_step(0, 0, 2, score=3e5, evaluations=100, model_quality=0.5))
+    for action in (
+        lambda: view.write("a message\n"),
+        lambda: view(island_step(0, 0, 3, score=3e5, evaluations=100)),
+        lambda: view.close(False),
+    ):
+        width[0] -= 30
+        start = len(terminal.getvalue())
+        action()
+        written = terminal.getvalue()[start:].replace("\n", "\r").split("\r")
+        assert max(map(len, written)) < width[0]
+
+
 def test_propellant_in_the_line(mission):
     """In the second stage too, and there is room for it in 80 characters."""
     terminal, problem = Terminal(), adapter.problem_with_goal(mission("direct_2"), "propellant")
@@ -170,6 +190,22 @@ def test_propellant_in_the_line(mission):
     assert "best 34.10 % burned, closed" in line and "stage 2 left" in line and "DE 2/10" in line
     view(island_step(2, 2, 3, score=0.195, evaluations=100, phase="trajectory", problem=problem))
     assert "second stage 3/10" in terminal.screen()[0] and "19.50 %" in terminal.screen()[0]
+
+
+@pytest.mark.parametrize("workers, known_from, left", [(1, 1, 90), (4, 4, 10 / 5.5 * 4.5), (16, 10, 0)])
+def test_time_left_in_the_second_stage(mission, workers, known_from, left):
+    """Each trajectory takes 10 s in its thread. Too early nobody can know that."""
+    problem = adapter.problem_with_threads(mission("direct_2"), workers)
+    clock = Clock()
+    tracker = Tracker(clock)
+    tracker.update(island_step(2, 1, 10, score=0.3, evaluations=100, problem=problem))
+    for step in range(11):
+        clock.now += 10 if step and (step - 1) % workers == 0 else 0
+        tracker.update(island_step(2, 2, step, score=0.2, evaluations=100, phase="trajectory", problem=problem))
+        assert (tracker.time_left is None) == (step < known_from)
+        if step == known_from:
+            assert tracker.time_left.seconds == pytest.approx(left)
+    assert tracker.time_left.seconds == 0
 
 
 @pytest.mark.parametrize(
@@ -327,6 +363,70 @@ def test_live_page_waits_if_the_file_is_in_use(tmp_path, monkeypatch, caplog):
     page(island_step(0, 0, 2, score=3e5, evaluations=200))  # works at the fourth
     assert "generation 2 of 10" in Page(tmp_path / "run.html").text
     assert not page.failed and len(caplog.records) == 1
+
+
+@pytest.mark.parametrize("busy_for, works", [(1.5, True), (60, False)])
+def test_last_page_waits_longer(tmp_path, monkeypatch, caplog, busy_for, works):
+    """A program that holds the file for a second must not leave a page behind that says 'Running' for good."""
+    file, slept, replace = tmp_path / "run.html", [], os.replace
+
+    def busy(*files):
+        if sum(slept) < busy_for:
+            raise PermissionError("in use")
+        replace(*files)
+
+    page = LivePage(file, interval=0)
+    with page:
+        page(island_step(0, 0, 1, score=3e5, evaluations=100))
+        monkeypatch.setattr(os, "replace", busy)
+        monkeypatch.setattr("time.sleep", slept.append)
+    assert sum(slept) <= 3
+    assert ("Finished" in Page(file).text) == works
+    assert ("The run is over" in caplog.text) != works
+    assert os.listdir(tmp_path) == ["run.html"]
+
+
+def test_command_line_says_if_the_page_is_in_use(tmp_path, monkeypatch, capsys):
+    def busy(*files):
+        raise PermissionError(13, "in use", str(files[0]), None, str(files[1]))
+
+    monkeypatch.setattr(os, "replace", busy)
+    with pytest.raises(SystemExit) as stop:
+        adapter.command_line(["run", "demo_long", "--live-page", str(tmp_path / "run.html")])
+    message = capsys.readouterr().err
+    assert stop.value.code == 2 and "run.html: in use" in message and ".new" not in message
+    assert not os.listdir(tmp_path)
+
+
+def test_ctrl_c_ends_the_command_with_one_line(tmp_path, monkeypatch, capsys):
+    def interrupted(mission, seed, on_progress):
+        on_progress(island_step(0, 0, 1, score=3e5, evaluations=100))
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(adapter.cli, "optimize", interrupted)
+    page = tmp_path / "run.html"
+    with pytest.raises(SystemExit) as stop:
+        adapter.command_line(["run", "tiny", "--no-plots", "--live-page", str(page)])
+    assert stop.value.code == 130
+    assert capsys.readouterr().err.count("Stopped with Ctrl+C") == 1
+    assert "Stopped" in Page(page).text
+    with pytest.raises(KeyboardInterrupt):  # programs that call the function decide themselves
+        adapter.cli.run_mission("tiny", plots=False)
+
+
+def test_numbers_do_not_cover_the_name_of_the_axis(mission, tmp_path):
+    page, problem = (
+        LivePage(tmp_path / "run.html", interval=0),
+        adapter.problem_with_goal(mission("direct_2"), "propellant"),
+    )
+    page._trajectory = lambda *_: ""
+    for step, score in enumerate((0.373, 0.33), 1):
+        page._next = 0
+        page(island_step(0, 0, step, score=score, evaluations=100 * step, problem=problem))
+    svg = (tmp_path / "run.html").read_text(encoding="utf-8")
+    places = {text: float(y) for y, text in re.findall(r"<text x='[^']*' y='([^']*)'[^>]*>([^<]*)</text>", svg)}
+    ticks = [y for text, y in places.items() if text.endswith(" %")]
+    assert len(ticks) > 2 and min(ticks) - places["Propellant"] >= 12  # the height of the letters
 
 
 @pytest.mark.parametrize("cost, wait", [(0.001, 1), (0.1, 10), (5, 30)])

@@ -9,6 +9,7 @@ import logging
 import math
 import os
 import time
+from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 
@@ -27,7 +28,9 @@ log = logging.getLogger(__name__)
 INTERVAL = 5.0  # [s]
 MOST_TIME = 0.01  # share of the run time that the page may take. It is written less often, if it needs more
 LONGEST = 30.0  # between two pages [s], however slow they are
-RETRIES, PAUSE = 5, 0.02  # [s] on Windows nobody can replace a file while a browser reads it
+# On Windows nobody can replace a file while another program reads it. How often to try, and the time in between [s]
+TRIES, PAUSE = 5, 0.02
+LAST_TRIES, LAST_PAUSE = 25, 0.1  # for the last page, which has no second chance
 LOWEST, HIGHEST = 1e-12, 1e12  # costs in the chart
 
 
@@ -68,28 +71,35 @@ class LivePage(Monitor):
     def _write(self, state, result=None):
         """Make the page and replace the file, and plan the next time."""
         start = time.perf_counter()
-        text = self._page(state, result)
+        text, last = self._page(state, result), state != "Running"
         try:
-            self._replace(text)
+            self._replace(text, *((LAST_TRIES, LAST_PAUSE) if last else (TRIES, PAUSE)))
         except OSError as error:  # for example a network drive that is away for a moment: try again the next time
-            if not self._told:
+            if last:
+                old = "The run is over, but the live page %s could not be written and still shows an old state: %s"
+                log.warning(old, self.file, error)
+            elif not self._told:
                 log.warning("The live page could not be written, and the run goes on: %s", error)
             self._told = True
         cost = time.perf_counter() - start
         self._next = self.tracker.clock() + max(self.interval, min(cost / MOST_TIME, LONGEST))
 
-    def _replace(self, text):
+    def _replace(self, text, tries=TRIES, pause=PAUSE):
         """Replace the file in one step, so that a browser never sees half a page."""
         new = self.file.with_name(self.file.name + ".new")
-        new.write_text(text, encoding="utf-8")
-        for attempt in range(RETRIES):
-            try:
-                os.replace(new, self.file)
-                return
-            except PermissionError:
-                if attempt == RETRIES - 1:
-                    raise
-                time.sleep(PAUSE)
+        try:
+            new.write_text(text, encoding="utf-8")
+            for attempt in range(tries):
+                try:
+                    os.replace(new, self.file)
+                    return
+                except PermissionError:
+                    if attempt == tries - 1:
+                        raise
+                    time.sleep(pause)
+        finally:
+            with suppress(OSError):  # it is only still there if something went wrong
+                new.unlink(missing_ok=True)
 
     def _page(self, state, result=None):
         """The whole page as HTML. ``state`` is 'Starting', 'Running', 'Finished' or 'Stopped'."""
@@ -190,8 +200,8 @@ def _turn_time(seconds):
 
 # ---- Convergence -------------------------------------------------------------------------------- #
 
-WIDTH, HEIGHT = 940, 300
-LEFT, RIGHT, TOP, BOTTOM = 62, 30, 22, 40  # around the axes
+WIDTH, HEIGHT = 940, 314
+LEFT, RIGHT, TOP, BOTTOM = 62, 30, 36, 40  # around the axes
 
 
 def _convergence(tracker):
@@ -233,7 +243,7 @@ def _chart(tracker, title, label, low, high):
         across = LEFT + (WIDTH - LEFT - RIGHT) * x / total
         return across, HEIGHT - BOTTOM - (HEIGHT - TOP - BOTTOM) * (place(y) - first) / (last - first)
 
-    parts = [_text(0, TOP - 6, label)]
+    parts = [_text(0, 12, label)]  # above the number of the highest tick
     for tick in ticks:
         y = at(0, tick)[1]
         parts.append(_line(LEFT, y, WIDTH - RIGHT, y, GRID))

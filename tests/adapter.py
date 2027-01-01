@@ -44,6 +44,7 @@ from mgalt_stops.learning.flow import Flow
 from mgalt_stops.missions import MISSIONS, get_mission
 from mgalt_stops.monitoring import LivePage, TerminalView, can_rewrite_lines, combine  # noqa: F401
 from mgalt_stops.monitoring.tracker import Tracker, clock_time  # noqa: F401
+from mgalt_stops.numerics.threads import map_as_finished
 from mgalt_stops.optimizer import ALGORITHMS, RunResult, optimize
 from mgalt_stops.options import (
     CostOptions,
@@ -1472,8 +1473,16 @@ def run_monitored(mission, *monitors, seed=1):
     return optimize(mission.config, seed, combine(*monitors))
 
 
+def as_finished(function, items, workers):
+    return map_as_finished(function, items, workers)
+
+
 def problem_with_goal(mission, goal):
     return replace(mission.problem, goal=goal)
+
+
+def problem_with_threads(mission, workers):
+    return replace(mission.problem, mission=replace(mission.config, parallel=workers > 1, workers=workers))
 
 
 def island_step(
