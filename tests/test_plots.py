@@ -310,9 +310,9 @@ def test_windows_fit_on_the_screen_and_have_names(mission, monkeypatch, tmp_path
             assert high <= height + 1e-6 and wide <= 1260 + 1e-6 and figure.dpi <= as_saved.dpi
         else:
             assert figure.dpi == as_saved.dpi
-    if isinstance(window, TkWindow):  # all at the top, and none past the right edge of the screen
+    if isinstance(window, TkWindow):  # all at the top, and none past the right edge, with a frame of 23 pixels
         left = [int(place.removeprefix("+").removesuffix("+0")) for place in window.places]
-        widths = [1.5 * figure.get_figwidth() * figure.dpi for figure in figures.values()]
+        widths = [1.5 * figure.get_figwidth() * figure.dpi + 23 for figure in figures.values()]
         assert len(set(left)) > 1
         assert all(x >= 0 and x + width <= 1920 for x, width in zip(left, widths, strict=True))
     plt.close("all")

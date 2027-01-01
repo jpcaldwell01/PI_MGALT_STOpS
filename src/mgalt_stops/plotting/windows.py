@@ -39,7 +39,7 @@ def _move_to_top(figure):
     if not hasattr(window, "wm_geometry"):
         return  # Qt finds a place where the window fits
     try:
-        width = figure.get_figwidth() * figure.dpi * _scale(window)
+        width = (figure.get_figwidth() * figure.dpi + TK_MARGIN[0]) * _scale(window)  # with the frame
         room = max(0, int(window.winfo_screenwidth() - width))
         window.wm_geometry(f"+{min(CASCADE * (len(plt.get_fignums()) - 1), room)}+0")
     except Exception as error:  # every toolkit has its own. The plots matter more than their place
