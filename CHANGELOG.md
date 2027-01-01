@@ -34,7 +34,7 @@ costs, dates and propellant in the thesis come from the old physics. Do not comp
 
 ### Search: these change what a run finds
 
-- LM takes the place of MBH in the included missions. They close in 148 of 180 short runs instead of 58. For the old set
+- LM takes the place of MBH in the included missions. They close in 178 of 180 short runs instead of 83. For the old set
   use `islands=ISLANDS["2M-all"]`.
 - PSO: bees share the best position that they have found. Before, they shared where they were at the moment.
 - PSO: the share of its velocity that a bee keeps falls from 0.9 to 0.4 in each round. `final_own_confidence=None` keeps
