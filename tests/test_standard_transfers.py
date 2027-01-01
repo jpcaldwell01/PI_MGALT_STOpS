@@ -64,7 +64,7 @@ def test_largest_final_mass_of_a_transfer_around_the_earth():
     """
     problem = tops.published()["mee P8"]
     for seed in range(4010, 4040):
-        mass, gap = tops.maximum_mass(problem, 10, np.random.default_rng(seed))
+        (mass, *_), gap = tops.maximum_mass(problem, tops.random_start(10, np.random.default_rng(seed)))
         if gap > tops.LARGEST_GAP:
             continue
         assert mass < problem["mass"]["10"] + 1e-7

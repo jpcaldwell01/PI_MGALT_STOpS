@@ -12,6 +12,10 @@ results can be compared exactly. In the 'twobody' problems it keeps its directio
 differ, and less so the more segments there are. The published masses are the best of 128 starts for each of
 several solvers and settings.
 
+With many segments the random starts end in local optima: for 'twobody P4' the best of 64 falls from 20 to 40
+segments, though 40 can fly everything that 20 can. So each seed also refines its solution: every segment is cut
+into two equal ones, and the search goes on from there. This was added after the first results. Both are reported.
+
 The definitions and the published masses are in ``tests/reference/standard/tops.json``, with their source.
 """
 
@@ -79,9 +83,21 @@ def _from_equinoctial(state, gravity):
     return p / share, math.degrees(longitude), v_rad, speed * share
 
 
-def maximum_mass(problem, segments, rng):
-    """Final mass and gap in the middle from one random start."""
+def random_start(segments, rng):
+    """The final mass, then throttle and thrust angle of each segment."""
+    controls = np.column_stack((rng.random(segments), rng.uniform(-math.pi, math.pi, segments)))
+    return np.concatenate(([rng.uniform(0.5, 1)], controls.ravel()))
+
+
+def refined(unknowns):
+    """The same flight with twice as many segments."""
+    return np.concatenate((unknowns[:1], np.repeat(unknowns[1:].reshape(-1, 2), 2, axis=0).ravel()))
+
+
+def maximum_mass(problem, start):
+    """The unknowns with the largest final mass near ``start``, and the gap in the middle."""
     problem = scaled(problem)
+    segments = len(start) // 2
     half, step = segments // 2, problem.time / segments
 
     def fly(start, controls, time):
@@ -100,49 +116,60 @@ def maximum_mass(problem, segments, rng):
         difference[1] = math.radians(difference[1])
         return difference
 
-    controls = np.column_stack((rng.random(segments), rng.uniform(-math.pi, math.pi, segments)))
     gradient = np.zeros(1 + 2 * segments)
     gradient[0] = -1
     result = minimize(
         lambda unknowns: -unknowns[0],
-        np.concatenate(([rng.uniform(0.5, 1)], controls.ravel())),
+        start,
         jac=lambda unknowns: gradient,
         method="SLSQP",
         bounds=[(0.2, 1), *[(0, 1), (-10, 10)] * segments],
         constraints={"type": "eq", "fun": gap},
         options={"maxiter": 500, "ftol": 1e-9},
     )
-    return float(result.x[0]), float(np.max(np.abs(gap(result.x))))
+    return result.x, float(np.max(np.abs(gap(result.x))))
 
 
 def run(level):
     counts, seeds = LEVELS[level]
-    cases = [
-        (name, segments, seed)
-        for name in published()
-        for segments in counts
-        for seed in range(FIRST_SEED, FIRST_SEED + seeds)
-    ]
-    return side_by_side(run_one, cases)
+    cases = [(name, counts, seed) for name in published() for seed in range(FIRST_SEED, FIRST_SEED + seeds)]
+    return [row for rows in side_by_side(run_one, cases) for row in rows]
 
 
 def run_one(case):
-    name, segments, seed = case
-    mass, gap = maximum_mass(published()[name], segments, np.random.default_rng(seed))
-    return {"problem": name, "segments": segments, "seed": seed, "mass": mass, "gap": gap}
+    """One seed, for each number of segments from a random start and from the solution with half as many."""
+    name, counts, seed = case
+    problem = published()[name]
+    rows, best = [], None
+    for segments in counts:
+        starts = {"random": random_start(segments, np.random.default_rng(seed))}
+        if best is not None:
+            starts["refined"] = refined(best)
+        best = None
+        for kind, start in starts.items():
+            unknowns, gap = maximum_mass(problem, start)
+            mass = float(unknowns[0])
+            rows.append({"problem": name, "segments": segments, "seed": seed, "start": kind, "mass": mass, "gap": gap})
+            if gap <= LARGEST_GAP and (best is None or mass > best[0]):
+                best = unknowns
+    return rows
 
 
 def report(rows):
     lines = []
     for name, problem in published().items():
         for segments in dict.fromkeys(row["segments"] for row in rows):
-            chosen = [row for row in rows if (row["problem"], row["segments"]) == (name, segments)]
-            masses = [row["mass"] for row in chosen if row["gap"] <= LARGEST_GAP]
-            best = f"{max(masses):.5f}" if masses else "-"
-            closed = f"{len(masses)} of {len(chosen)}"
-            target = problem["mass"][str(segments)]
-            lines.append([name, segments, f"{target:.5f}", best, spread(masses, "{:.5f}"), closed])
-    return markdown(["Problem", "segments", "published best", "best", "median", "closed the gap"], lines)
+            line = [name, segments, f"{problem['mass'][str(segments)]:.5f}"]
+            for kind in ("random", "refined"):
+                key = (name, segments, kind)
+                chosen = [row for row in rows if (row["problem"], row["segments"], row["start"]) == key]
+                masses = [row["mass"] for row in chosen if row["gap"] <= LARGEST_GAP]
+                line += [f"{max(masses):.5f}", spread(masses, "{:.5f}")] if masses else ["-", "-"]
+                line.append(f"{len(masses)} of {len(chosen)}" if chosen else "-")
+            lines.append(line)
+    found = ["best", "median", "closed the gap"]
+    header = [*(f"random start: {name}" for name in found), *(f"refined: {name}" for name in found)]
+    return markdown(["Problem", "segments", "published best", *header], lines)
 
 
 if __name__ == "__main__":
