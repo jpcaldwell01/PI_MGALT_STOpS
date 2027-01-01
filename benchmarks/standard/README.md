@@ -21,6 +21,8 @@ COCO needs `pip install -e ".[benchmarks]"` and Python 3.12 or newer. Without it
 | `tops.py` | the three planar problems with an engine of ESA's TOPS | the best published masses | one of them |
 | `optimizers.py` | GA, DE, PSO, MBH and all four on the 24 functions of COCO/BBOB | random search, SciPy's differential evolution | a tiny run |
 | `earth_mars_jupiter.py` | Test Case 2 of the thesis | GALLOP, STOUR-LTGA, earlier versions of STOpS | no |
+| `island_settings.py` | six missions with other settings of GA and MBH | the present settings | no |
+| `cluster_pruning.py` | the dates of 33 runs, and made-up ones that are hard | DBSCAN of scikit-learn | the clusters |
 
 The tests also check that coast arcs conserve energy and angular momentum. `arcs.py` is the only file that calls the
 propagators of the package, and `plain_functions.py` the only one that calls its islands without a mission.
@@ -119,7 +121,44 @@ DE is the strongest island. In 10 and 20 dimensions it beats SciPy's at its defa
 MBH do hardly better than random search on these functions. It is not the adapter: in a separate trial with 5
 dimensions GA went from 11% to 22% with its own option `mating_method="blending"`, and MBH from 10% to 20% with steps
 in proportion to the range of a variable instead of its value, and without halving the step after each success.
-Functions are not missions, so this does not say that those settings are better for trajectories.
+Functions are not missions, so this does not say that those settings are better for trajectories. The next part does.
+
+**Settings of GA and MBH on missions.** Commit c4b51c6, 30 seeds for each mission, compared seed by seed. The table has
+the median ratio of the final cost to that of the present setting, so below 1 is better. In bold: p < 0.05 by a
+signed-rank test, corrected for all 54 comparisons of its budget (Holm). EVMVEJ_IN has the island settings of demo_short.
+
+| Mission | GA alone, blending: equal evaluations | equal time | all four, blending: equal evaluations | equal time |
+| --- | ---: | ---: | ---: | ---: |
+| custom | **0.55** | **0.52** | 0.94 | 0.82 |
+| demo_short | **0.20** | **0.20** | 0.75 | 0.85 |
+| MGALT_STOpS_T2_DIR_SHORT | **0.18** | **0.09** | 1.04 | 0.67 |
+| EVMVEJ_IN | **0.94** | **0.92** | 1.00 | 1.00 |
+| LT_STOpS_IN_SHORT | 0.32 | **0.25** | 0.99 | 0.99 |
+| LT_STOpS_DIR_SHORT | **3.70** | 2.96 | 0.84 | 1.00 |
+
+Blending helps GA alone on five missions and hurts it on LT_STOpS_DIR_SHORT. With all four islands no single mission
+shows a difference. Over all missions together it was better in 117 of 180 pairs at equal time (p = 0.002) and in 109
+at equal evaluations (p = 0.19). That test was added after the results were seen.
+
+MBH only searches around members whose arcs meet within its tolerance. On the four missions whose arcs meet half-way
+that never happened in 30 seeds, so its steps changed nothing. It did not happen in six long runs of Test Case 2 either
+(three seeds each, direct and indirect), not even in one that ended with a cost of 0.005. The tolerance shrinks from
+7.5e-4 to 1.3e-5 in four rounds. In the four runs looked at closely, the best member was 2 to 4,000 times further off,
+even on its better leg. The two missions with forward shooting, where passing near the target is enough, do start basins:
+
+| Mission | Steps | MBH alone: equal evaluations | equal time | all four: equal evaluations | equal time |
+| --- | --- | ---: | ---: | ---: | ---: |
+| LT_STOpS_IN_SHORT | by value, not halved | 0.96 | 0.78 | 0.99 | 0.99 |
+| LT_STOpS_IN_SHORT | by range | 0.76 | 0.66 | **0.99** | 0.99 |
+| LT_STOpS_IN_SHORT | by range, not halved | 0.88 | 0.77 | **0.99** | **0.98** |
+| LT_STOpS_DIR_SHORT | by value, not halved | **6.18** | **4.60** | 1.84 | 3.00 |
+| LT_STOpS_DIR_SHORT | by range | 0.84 | 2.13 | 0.99 | 1.66 |
+| LT_STOpS_DIR_SHORT | by range, not halved | **6.17** | **5.62** | 2.03 | 1.59 |
+
+So halving the step should stay, unlike on the functions of COCO, and steps by range are no clear gain.
+
+**Clusters for the pruning.** A list of all pairs of neighbours takes 7 to 23 GB with the long presets and five legs.
+`find_clusters` of the package finds the same clusters with less than 20 MB there, in 0.04 to 0.8 s.
 
 **Earth, Mars, Jupiter.** Test Case 2 of the thesis with the long presets and 10 seeds:
 
