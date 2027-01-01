@@ -75,7 +75,7 @@ def _solve(setup, members, states, leg_costs, solved):
 SOLVERS[SOLVER] = _solve
 
 
-def plain_problem(function, low, high, islands, budget):
+def plain_problem(function, low, high, islands, budget, pso):
     """What the package makes of a mission, for a function with limits. ``budget`` sets the generations."""
     layout = GeneLayout(1, len(low) - 2)
     space = SearchSpace(
@@ -94,12 +94,12 @@ def plain_problem(function, low, high, islands, budget):
         best_leg_tracking=False,
         cluster_pruning=False,
         islands=islands,
-        **island_options(budget // len(islands.algorithms) // (islands.migrations + 1)),
+        **island_options(budget // len(islands.algorithms) // (islands.migrations + 1), pso),
     )
     return Problem(mission, setup, space, BestLegs(1))
 
 
-def island_options(budget):
+def island_options(budget, pso):
     """Those of the presets for short missions, with as many generations as the budget allows.
 
     MBH has no generations. Its numbers of members and tries keep the shares they have in the presets, so that
@@ -108,7 +108,7 @@ def island_options(budget):
     return {
         "ga": GAOptions(75, max(1, budget // 75), tournament_size=10),
         "de": DEOptions(75, max(1, budget // 75 - 1), tournament_size=3),
-        "pso": PSOOptions(50, max(1, budget // 50), informants=5),
+        "pso": PSOOptions(50, max(1, budget // 50), informants=5, **pso),
         "mbh": MBHOptions(
             global_members=max(10, budget // 10),
             global_tries=max(5, budget // 500),
@@ -120,12 +120,15 @@ def island_options(budget):
     }
 
 
-def search(function, low, high, algorithms, budget, rng):
-    """Spend ``budget`` calls of ``function``, a ``Counted``, on one island or several that share solutions."""
+def search(function, low, high, algorithms, budget, rng, pso=None):
+    """Spend ``budget`` calls of ``function``, a ``Counted``, on one island or several that share solutions.
+
+    ``pso`` are options of PSO that differ from the default.
+    """
     options = IslandOptions(MIGRATIONS if len(algorithms) > 1 else 0, algorithms=list(algorithms))
     try:
         while True:  # an island that is done starts again
-            _run_islands(plain_problem(function, low, high, options, budget), rng)
+            _run_islands(plain_problem(function, low, high, options, budget, pso or {}), rng)
     except BudgetSpent:
         return function
 

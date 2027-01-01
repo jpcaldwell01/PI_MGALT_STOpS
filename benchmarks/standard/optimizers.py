@@ -44,6 +44,10 @@ METHODS = {
     **{name: (name,) for name in ISLANDS},
     "all four": ("DE", "GA", "PSO", "MBH"),
 }
+# With the confidence of PSO in its own velocity kept at 0.9, as it was until 2026-12-31. By default it falls to 0.4.
+# Added after the first results. The seeds are those of the same method with the default.
+CONSTANT = {f"{name}, constant confidence": name for name in ("PSO", "all four")}
+METHODS |= {name: METHODS[base] for name, base in CONSTANT.items()}
 # Dimensions, and function calls for each dimension
 LEVELS = {"quick": ((5,), 200), "standard": ((5, 10, 20), 1000), "full": ((5, 10, 20), 10_000)}
 
@@ -63,14 +67,17 @@ def run_one(calls, case):
     problem = BareProblem("bbob", function, dimension, instance)
     lowest, budget = problem.best_value(), calls * dimension
     counted = Counted(lambda x: problem(x) - lowest, budget, checkpoints=(budget // 10, budget))
-    rng = np.random.default_rng([SEED, dimension, function, instance, list(METHODS).index(method)])
+    rng = np.random.default_rng(
+        [SEED, dimension, function, instance, list(METHODS).index(CONSTANT.get(method, method))]
+    )
     low, high = np.full(dimension, -5.0), np.full(dimension, 5.0)
     if method == "random search":
         random_search(counted, low, high, rng)
     elif method == "SciPy DE":
         scipy_search(counted, low, high, rng)
     else:
-        search(counted, low, high, METHODS[method], budget, rng)
+        pso = {"final_own_confidence": None} if method in CONSTANT else {}
+        search(counted, low, high, METHODS[method], budget, rng, pso)
     return {
         "dimension": dimension,
         "function": function,
@@ -126,6 +133,14 @@ def report(results):
         for method in METHODS:
             if method != "SciPy DE":
                 lines.append([f"{dimension}-D, {method}", *_compare(rows, dimension, method, "SciPy DE")])
+    parts.append(markdown(["Method", "better", "worse"], lines))
+
+    parts.append("The same for a confidence of PSO that falls, compared with a constant one:")
+    lines = [
+        [f"{dimension}-D, {method}", *_compare(rows, dimension, method, constant)]
+        for dimension in dimensions
+        for constant, method in CONSTANT.items()
+    ]
     parts.append(markdown(["Method", "better", "worse"], lines))
 
     parts.append("Median distance from the lowest value, with quartiles over the instances:")
