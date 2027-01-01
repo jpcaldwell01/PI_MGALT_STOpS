@@ -47,9 +47,9 @@ involved.
 | TOPS twobody P3, 40 segments | final mass | 0.6903 | 0.6914 |
 | TOPS twobody P4, 40 segments | final mass | 0.6139 | 0.6139 |
 | TOPS mee P8, 40 segments | final mass | 0.7064 | 0.7056 |
-| COCO/BBOB, 5-D, 5,000 calls | targets reached | random search 10%, SciPy DE 38% | GA 11%, DE 39%, PSO 24%, MBH 10%, all four 17% |
-| COCO/BBOB, 10-D, 10,000 calls | targets reached | random search 5%, SciPy DE 17% | GA 6%, DE 30%, PSO 19%, MBH 5%, all four 10% |
-| COCO/BBOB, 20-D, 20,000 calls | targets reached | random search 3%, SciPy DE 9% | GA 3%, DE 24%, PSO 13%, MBH 3%, all four 7% |
+| COCO/BBOB, 5-D, 5,000 calls | targets reached | random search 10%, SciPy DE 38% | GA 11%, DE 39%, PSO 34%, MBH 10%, all four 18%, PSO, constant confidence 24%, all four, constant confidence 17% |
+| COCO/BBOB, 10-D, 10,000 calls | targets reached | random search 5%, SciPy DE 17% | GA 6%, DE 30%, PSO 21%, MBH 5%, all four 11%, PSO, constant confidence 19%, all four, constant confidence 10% |
+| COCO/BBOB, 20-D, 20,000 calls | targets reached | random search 3%, SciPy DE 9% | GA 3%, DE 24%, PSO 11%, MBH 3%, all four 8%, PSO, constant confidence 13%, all four, constant confidence 7% |
 | Earth-Mars-Jupiter, direct | launch, years, propellant | 2021-11-16, 6.02, 19.9% (GALLOP) | 2021-08-18, 6.27, 36.0% |
 | Earth-Mars-Jupiter, direct, flow follows thrust | launch, years, propellant | 2021-11-16, 6.02, 19.9% (GALLOP) | 2021-09-01, 6.24, 24.0% |
 | Earth-Mars-Jupiter, indirect | launch, years, propellant | 2021-11-16, 6.02, 19.9% (GALLOP) | 2021-11-02, 6.62, 40.1% |
@@ -96,26 +96,43 @@ Refining was added after that result. P8 agrees to 5 digits with 10 and 20 segme
 **Optimizers.** Share of the 51 targets from 100 to 1e-8 that were reached, over 24 functions and 10 instances, after
 1000 function calls for each dimension:
 
-| Functions | random search | SciPy DE | GA | DE | PSO | MBH | all four |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 5-D, separable | 8% | 51% | 12% | 62% | 36% | 7% | 28% |
-| 5-D, moderate condition | 6% | 53% | 8% | 53% | 24% | 5% | 12% |
-| 5-D, high condition | 6% | 28% | 6% | 23% | 13% | 6% | 8% |
-| 5-D, many minima | 14% | 25% | 14% | 25% | 21% | 16% | 18% |
-| 5-D, weak structure | 16% | 37% | 15% | 35% | 27% | 15% | 19% |
-| 5-D, all | 10% | 38% | 11% | 39% | 24% | 10% | 17% |
-| 10-D, separable | 3% | 25% | 5% | 58% | 35% | 2% | 15% |
-| 10-D, moderate condition | 1% | 16% | 2% | 32% | 14% | 1% | 4% |
-| 10-D, high condition | 3% | 12% | 4% | 19% | 11% | 4% | 5% |
-| 10-D, many minima | 9% | 15% | 9% | 20% | 16% | 11% | 13% |
-| 10-D, weak structure | 7% | 17% | 8% | 21% | 18% | 7% | 13% |
-| 10-D, all | 5% | 17% | 6% | 30% | 19% | 5% | 10% |
-| 20-D, separable | 1% | 8% | 2% | 56% | 27% | 1% | 8% |
-| 20-D, moderate condition | 0% | 5% | 0% | 17% | 5% | 0% | 2% |
-| 20-D, high condition | 2% | 6% | 2% | 19% | 7% | 2% | 3% |
-| 20-D, many minima | 7% | 11% | 8% | 16% | 12% | 8% | 11% |
-| 20-D, weak structure | 4% | 14% | 5% | 13% | 13% | 5% | 12% |
-| 20-D, all | 3% | 9% | 3% | 24% | 13% | 3% | 7% |
+| Functions | random search | SciPy DE | GA | DE | PSO | MBH | all four | PSO, constant confidence | all four, constant confidence |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 5-D, separable | 8% | 51% | 12% | 62% | 49% | 7% | 29% | 36% | 28% |
+| 5-D, moderate condition | 6% | 53% | 8% | 53% | 41% | 5% | 14% | 24% | 12% |
+| 5-D, high condition | 6% | 28% | 6% | 23% | 22% | 6% | 8% | 13% | 8% |
+| 5-D, many minima | 14% | 25% | 14% | 25% | 29% | 16% | 19% | 21% | 18% |
+| 5-D, weak structure | 16% | 37% | 15% | 35% | 31% | 15% | 20% | 27% | 19% |
+| 5-D, all | 10% | 38% | 11% | 39% | 34% | 10% | 18% | 24% | 17% |
+| 10-D, separable | 3% | 25% | 5% | 58% | 37% | 2% | 14% | 35% | 15% |
+| 10-D, moderate condition | 1% | 16% | 2% | 32% | 15% | 1% | 7% | 14% | 4% |
+| 10-D, high condition | 3% | 12% | 4% | 19% | 16% | 4% | 6% | 11% | 5% |
+| 10-D, many minima | 9% | 15% | 9% | 20% | 19% | 11% | 14% | 16% | 13% |
+| 10-D, weak structure | 7% | 17% | 8% | 21% | 18% | 7% | 15% | 18% | 13% |
+| 10-D, all | 5% | 17% | 6% | 30% | 21% | 5% | 11% | 19% | 10% |
+| 20-D, separable | 1% | 8% | 2% | 56% | 16% | 1% | 7% | 27% | 8% |
+| 20-D, moderate condition | 0% | 5% | 0% | 17% | 4% | 0% | 3% | 5% | 2% |
+| 20-D, high condition | 2% | 6% | 2% | 19% | 6% | 2% | 4% | 7% | 3% |
+| 20-D, many minima | 7% | 11% | 8% | 16% | 12% | 8% | 11% | 12% | 11% |
+| 20-D, weak structure | 4% | 14% | 5% | 13% | 14% | 5% | 13% | 13% | 12% |
+| 20-D, all | 3% | 9% | 3% | 24% | 11% | 3% | 8% | 13% | 7% |
+
+"PSO" and "all four" have the default since 2026-12-31: the confidence of PSO in its own velocity falls from 0.9 to 0.4
+(`final_own_confidence=0.4`). "Constant confidence" is the default before that (`final_own_confidence=None`), with the
+same seeds. Functions on which the falling one has a lower median, and a higher one. In brackets those with p < 0.05 by a
+signed-rank test over the instances, not corrected for the number of functions:
+
+| Method | better | worse |
+| --- | ---: | ---: |
+| 5-D, PSO | 22 (14) | 1 (0) |
+| 5-D, all four | 15 (0) | 7 (0) |
+| 10-D, PSO | 15 (9) | 8 (2) |
+| 10-D, all four | 21 (12) | 3 (0) |
+| 20-D, PSO | 7 (2) | 17 (8) |
+| 20-D, all four | 23 (14) | 1 (0) |
+
+So it helps PSO with 5 and 10 variables and hurts it with 20, where it loses most on separable functions. All four
+together gain a little in every dimension.
 
 DE is the strongest island. In 10 and 20 dimensions it beats SciPy's at its default settings and this budget. GA and
 MBH do hardly better than random search on these functions. It is not the adapter: in a separate trial with 5
@@ -126,6 +143,7 @@ Functions are not missions, so this does not say that those settings are better 
 **Settings of GA and MBH on missions.** Commit c4b51c6, 30 seeds for each mission, compared seed by seed. The table has
 the median ratio of the final cost to that of the present setting, so below 1 is better. In bold: p < 0.05 by a
 signed-rank test, corrected for all 54 comparisons of its budget (Holm). EVMVEJ_IN has the island settings of demo_short.
+PSO still had its constant confidence.
 
 | Mission | GA alone, blending: equal evaluations | equal time | all four, blending: equal evaluations | equal time |
 | --- | ---: | ---: | ---: | ---: |
