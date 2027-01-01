@@ -15,9 +15,8 @@ def random_members(problem, rng, count):
     return members
 
 
-def members_with_best_legs(problem, rng, count):
-    """Random members, some with remembered legs."""
-    members = random_members(problem, rng, count)
+def put_best_legs(problem, rng, members):
+    """Replace some legs of ``members`` by remembered ones."""
     if problem.mission.best_leg_tracking:
         for member in members:
             substitute_legs(problem.best_legs, rng, member, problem.space.layout)

@@ -233,6 +233,9 @@ class LMOptions:
     searches: int  # side by side
     steps: int  # of every search. One that ends makes room for a new one
     candidates: int = 10  # random members for each new search, which starts from the best of them
+    # How fast the thrust may turn in random members, as a share of how fast the planet moves around the Sun. Only for
+    # the indirect solvers. None for costates that are drawn one by one
+    turn_rate: float | None = 1.0
     damping: float = 1e-3  # at the start. Larger values for shorter and safer first steps
     patience: int = 6  # steps without progress before a descent ends
     least_progress: float = 0.05  # of a step or a hop, as a share of the cost
@@ -249,6 +252,8 @@ class LMOptions:
             value = getattr(self, name)
             if not isinstance(value, int) or value < 1:
                 raise ValueError(f"{name} of LM must be a whole number of at least 1, not {value!r}")
+        if self.turn_rate is not None and self.turn_rate < 0:
+            raise ValueError("turn_rate of LM cannot be negative")
         if not self.damping > 0:
             raise ValueError("damping of LM must be positive")
         if not 0 <= self.least_progress < 1:

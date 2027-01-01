@@ -197,7 +197,7 @@ def test_starting_population(mission, name, solver_mission):
         DE={"Npop": 40},
         PSO={"Npop": 40},
         MBH={"N1_Outer": 40},
-        LM={"Npop": 40, "candidates": 1},
+        LM={"Npop": 40, "candidates": 1, "turn_rate": None},  # aimed costates do not fill their range, see test_lm.py
         SURROGATE={"Npop": 40},
     )
     population = adapter.generate_population(m, name)

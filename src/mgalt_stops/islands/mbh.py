@@ -10,7 +10,7 @@ import numpy as np
 
 from mgalt_stops.ephemeris.constants import AU
 from mgalt_stops.islands.island import IslandResult, IslandRun
-from mgalt_stops.islands.population import members_with_best_legs
+from mgalt_stops.islands.population import put_best_legs, random_members
 from mgalt_stops.islands.random import random_float
 from mgalt_stops.islands.repair import repair_dates
 from mgalt_stops.islands.sharing import BestSolutions
@@ -28,7 +28,8 @@ PATH_POINTS = 400  # of a trajectory, to see whether it passes its target
 
 def run_mbh(run: IslandRun) -> IslandResult:
     problem, options = run.problem, run.problem.mission.mbh
-    members = run.add_shared(members_with_best_legs(problem, run.rng, options.global_members))
+    members = random_members(problem, run.rng, options.global_members)
+    members = run.add_shared(put_best_legs(problem, run.rng, members))
 
     costs, members, leg_costs, feasible = _search(run, members, "global", options.global_tries, 1)
     problem.best_legs.remember(members, leg_costs)

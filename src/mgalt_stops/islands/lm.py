@@ -28,13 +28,14 @@ differ between searches.
 
 import numpy as np
 
+from mgalt_stops.ephemeris.constants import AU
 from mgalt_stops.islands.island import IslandResult, IslandRun
-from mgalt_stops.islands.population import members_with_best_legs
+from mgalt_stops.islands.population import put_best_legs, random_members
 from mgalt_stops.islands.repair import repair_members
 from mgalt_stops.islands.sharing import BestSolutions
 from mgalt_stops.problem import costs_of, evaluate_all
 from mgalt_stops.solvers.cost import flight_time_slope, scaled_gaps
-from mgalt_stops.solvers.setup import FORWARD_ONLY, SEGMENTED
+from mgalt_stops.solvers.setup import FORWARD_ONLY, INDIRECT, LT_INDIRECT, SEGMENTED
 
 KEEP = 100  # best members, for the other islands and the result
 # Changes of the variables that measure the derivatives
@@ -44,6 +45,10 @@ PROBE = 1e-6  # share of the range
 PROBE_DAYS = 0.25
 IN_THE_CIRCLE = 1 - 1e-9  # longest controls of a flyby. The solver shrinks those on the wrong side by a jump
 LEAST_DAMPING = 1e-12
+STEERED_BY_COSTATES = (INDIRECT, LT_INDIRECT)
+# Of the first two costates together, before all three are made smaller to fit between their limits of -1 and 1
+COSTATE_SIZES = 0.2, 0.7
+SMALLEST_TANGENTIAL = 0.05  # costate, which the third one is divided by
 TRIES = 10  # to find the variables that stop at their limits
 
 
@@ -154,7 +159,7 @@ class _Searches:
         self.home_costs[places], self.failures[places] = np.inf, 0
 
     def _candidates(self, searches):
-        return members_with_best_legs(self.problem, self.run.rng, searches * self.options.candidates)
+        return random_candidates(self.problem, self.run.rng, searches * self.options.candidates)
 
     def _start(self, places, candidates):
         """Begin a new search in each place, from the best of every ``len(places)``-th candidate."""
@@ -215,6 +220,42 @@ def find_angles(problem):
     return angles
 
 
+def random_candidates(problem, rng, count):
+    """Random members, some with remembered legs."""
+    members, turn_rate = random_members(problem, rng, count), problem.mission.lm.turn_rate
+    if turn_rate is not None and problem.mission.solver in STEERED_BY_COSTATES:
+        aim_costates(problem, rng, members, turn_rate)
+    return put_best_legs(problem, rng, members)
+
+
+def aim_costates(problem, rng, members, turn_rate):
+    """Give the arcs of ``members`` thrust in a random direction, which turns slowly.
+
+    It turns by up to ``turn_rate`` times the angle that the planet of the arc moves in the same time.
+
+    Costates drawn one by one mostly mean thrust that turns fast and so cancels itself. This draws the angle of the
+    thrust and how fast it turns, and derives the costates from them: the adjoint control transformation of L. C. W.
+    Dixon and M. C. Biggs (1972), as J. Graebner and R. Beeson describe it (arXiv 2501.07005). The third costate
+    follows from the equations of motion, with the planet of the arc on a circle at its first distance.
+    """
+    layout, low, high = problem.space.layout, *problem.space.limits
+    count, planets = len(members), problem.setup.ephemeris.positions[:, 0].reshape(-1, 3)
+    for leg in range(layout.legs):
+        first = layout.steering_genes(leg).start
+        for arc in range(layout.steering // 3):
+            genes = slice(first + 3 * arc, first + 3 * arc + 3)
+            turning = (np.linalg.norm(planets[leg + arc]) / AU) ** -1.5  # of the planet [rad/TU]
+            size, angle = rng.uniform(*COSTATE_SIZES, count), rng.uniform(-np.pi, np.pi, count)
+            rate = rng.uniform(-turn_rate, turn_rate, count) * turning
+            radial, tangential = -size * np.sin(angle), -size * np.cos(angle)
+            tangential = np.copysign(np.maximum(np.abs(tangential), SMALLEST_TANGENTIAL), tangential)
+            squares = radial**2 + tangential**2
+            third = turning * tangential - (rate * squares - 2 * turning * radial**2) / tangential
+            costates = np.stack((radial, tangential, third), axis=1)
+            costates /= np.maximum(1, np.abs(third))[:, None]  # only their ratios matter
+            members[:, genes] = np.clip(costates, low[genes], high[genes])
+
+
 def match_ends(evaluations, legs):
     """States of both arcs at the match points, without the mass (members, legs, 2, 4). nan for failed integrations."""
     ends = np.full((len(evaluations), legs, 2, 4), np.nan)
@@ -260,7 +301,8 @@ def probe_groups(layout, forward_only, free):
     and (leg, 1) for the backward one. The solvers return both ends at the match point, so one evaluation shows the
     effect of one variable of every arc. The controls of a flyby move the arcs before and after it, and its
     periapsis the one after it. This holds as long as the steering does not change the mass. If the mass flow
-    follows the thrust or the distance from the Sun it does, but too little to spoil the steps.
+    follows the thrust or the distance from the Sun it does, and some derivatives are off by up to a quarter. Searches
+    still end as low as with one variable at a time and the same number of evaluations.
     """
     groups = [[(0, None)], *([(layout.time_of_flight(leg), None)] for leg in range(layout.legs))]
     legs, flybys = range(layout.legs), range(layout.legs - 1)

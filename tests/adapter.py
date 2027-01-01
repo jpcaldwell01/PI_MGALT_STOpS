@@ -31,7 +31,7 @@ from mgalt_stops.ephemeris.tables import Ephemeris, load_ephemeris
 from mgalt_stops.ephemeris.two_body import propagate
 from mgalt_stops.islands import best_legs, de, ga, lm, mbh, pso, surrogate
 from mgalt_stops.islands.island import IslandRun
-from mgalt_stops.islands.population import members_with_best_legs, random_members
+from mgalt_stops.islands.population import put_best_legs, random_members
 from mgalt_stops.islands.pruning import prune_to_clusters
 from mgalt_stops.islands.random import roulette as roulette_wheel
 from mgalt_stops.islands.repair import repair_dates, repair_member, repair_members
@@ -181,6 +181,7 @@ _ALGORITHMS = {
             "patience": "patience",
             "least_progress": "least_progress",
             "longest": "longest",
+            "turn_rate": "turn_rate",
             "hops": "hops",
             "hop_size": "hop_size",
             "good_enough": "good_enough",
@@ -931,7 +932,7 @@ def generate_population(mission, algorithm):
         return pso.Swarm(mission.problem, new_rng()).positions
     options = getattr(mission.config, algorithm.lower())
     if algorithm == "LM":
-        return members_with_best_legs(mission.problem, new_rng(), options.searches * options.candidates)
+        return lm.random_candidates(mission.problem, new_rng(), options.searches * options.candidates)
     count = options.global_members if algorithm == "MBH" else options.population
     return random_members(mission.problem, new_rng(), count)
 
@@ -1025,7 +1026,8 @@ def pso_moved(mission):
 
 
 def mbh_starting_members(mission):
-    return members_with_best_legs(mission.problem, new_rng(), mission.config.mbh.global_members)
+    rng = new_rng()
+    return put_best_legs(mission.problem, rng, random_members(mission.problem, rng, mission.config.mbh.global_members))
 
 
 def mbh_perturb(mission, member, percent):
@@ -1059,6 +1061,15 @@ def _lm_searches(mission):
     index = mission.config.islands.algorithms.index("LM")
     run = IslandRun(mission.problem, new_rng(), empty_selection(mission), 0, index, lambda progress: None)
     return lm._Searches(run)
+
+
+def costate_rates_on_a_circle(mission, costates):
+    """How costates change on a circle at the distance of the first planet, and the angular speed there, per TU."""
+    radius = np.linalg.norm(mission.problem.setup.ephemeris.positions[:3, 0]) / AU
+    rates, constants = np.zeros((len(costates), 8)), (1.0, 0.0, 0.0, (0.0, 0.0, 0.0))
+    for costate, rate in zip(costates, rates, strict=True):
+        eom.indirect_rates(np.array([*costate, radius, 0, 0, radius**-0.5, 1]), constants, rate)
+    return rates[:, :3], radius**-1.5
 
 
 def lm_hops(mission, homes):
