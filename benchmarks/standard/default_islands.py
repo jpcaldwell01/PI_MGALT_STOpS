@@ -11,9 +11,13 @@ is ``new`` with the larger LM, only for the short missions on which ``new`` leav
 Runs go one after the other, and the sets take turns, so that their times can be compared. A mission that is parallel
 gets four threads.
 
-Decided before the first run: seeds, missions, sets and tests. A cost of at most 1 counts as closed: the arcs meet
-within the tolerances. Below that, the cost is noise. So the sets are compared seed by seed in two ways: by the seeds
-that only one of them closes (exact McNemar test), and by the cost where costs below 1 count as 1 (signed-rank test).
+Decided before the first run: seeds, missions, sets and tests. A run is closed if its arcs meet within the tolerances,
+see ``Problem.is_closed``. Below that, the cost is noise. So the sets are compared seed by seed in two ways: by the
+seeds that only one of them closes (exact McNemar test), and by the cost where that of closed runs counts as 1
+(signed-rank test).
+
+At first a run counted as closed at a cost of at most 1. That is the same for most missions, but the cost of the LT
+missions also counts the difference from the wanted flight time. This was corrected after the results were seen.
 
 The results of 2027-01-01 are in ``README.md``.
 """
@@ -31,10 +35,10 @@ from tables import markdown, spread
 from mgalt_stops.missions import get_mission
 from mgalt_stops.optimizer import optimize
 from mgalt_stops.presets import LM
+from mgalt_stops.problem import evaluate_with_trajectory
 
 RESULTS = Path(__file__).parents[2] / "results" / "default_islands.jsonl"
 THREADS = 4
-CLOSED = 1
 OLD, NEW, BLEND, LARGE = "old", "new", "blend", "large"
 SHORT = (
     "custom",
@@ -66,15 +70,18 @@ def run_once(name, islands, seed):
     until_closed, used = None, 0
     for island in (island for migration in result.islands for island in migration):
         used += island.evaluations
-        if until_closed is None and island.costs[0] <= CLOSED:
+        if until_closed is None and result.problem.is_closed(
+            evaluate_with_trajectory(result.problem, island.members[0])
+        ):
             until_closed = used
     last = result.islands[-1]
     return {
         "cost": float(result.best.cost),
+        "closed": result.problem.is_closed(result.best),
         "evaluations": result.evaluations,
         "seconds": result.seconds,
         "propellant": float(result.best.propellant),
-        "until_closed": until_closed,  # evaluations up to the end of the first island with a closed member
+        "until_closed": until_closed,  # evaluations up to the end of the first island whose best member is closed
         "winner": mission.islands.algorithms[int(np.argmin([island.costs[0] for island in last]))],
     }
 
@@ -90,7 +97,7 @@ def run(length, missions):
         sets = [OLD, NEW, BLEND]
         run_all(name, sets, seeds)
         if length == "short" and any(
-            row["cost"] > CLOSED for row in read() if (row["mission"], row["islands"]) == (name, NEW)
+            not row["closed"] for row in read() if (row["mission"], row["islands"]) == (name, NEW)
         ):
             run_all(name, [LARGE], seeds)
 
@@ -112,9 +119,9 @@ def compare(runs, reference):
     """Both sets as {seed: row}: seeds that only one of them closes, and the p-values of both tests."""
     seeds = sorted(runs.keys() & reference.keys())
     costs = np.array([[of[seed]["cost"] for of in (runs, reference)] for seed in seeds])
-    closed = costs <= CLOSED
+    closed = np.array([[of[seed]["closed"] for of in (runs, reference)] for seed in seeds])
     gained, lost = int(np.sum(closed[:, 0] & ~closed[:, 1])), int(np.sum(closed[:, 1] & ~closed[:, 0]))
-    difference = np.diff(np.log(np.maximum(costs, CLOSED)), axis=1)
+    difference = np.diff(np.log(np.where(closed, 1, np.maximum(costs, 1))), axis=1)
     return (
         gained,
         lost,
@@ -131,7 +138,7 @@ def report():
     for name, sets in by_key.items():
         for islands, runs in sets.items():
             rows = list(runs.values())
-            closed = [row for row in rows if row["cost"] <= CLOSED]
+            closed = [row for row in rows if row["closed"]]
             winners = [row["winner"] for row in rows]
             table.append(
                 [

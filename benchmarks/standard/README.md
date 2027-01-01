@@ -23,6 +23,7 @@ COCO needs `pip install -e ".[benchmarks]"` and Python 3.12 or newer. Without it
 | `earth_mars_jupiter.py` | Test Case 2 of the thesis | GALLOP, STOUR-LTGA, earlier versions of STOpS | no |
 | `island_settings.py` | six missions with other settings of GA and MBH | the settings of that time | no |
 | `default_islands.py` | nine missions with LM in place of MBH | the islands until version 1.3 | no |
+| `flight_times.py` | EVMVEJ_IN and LT_STOpS_IN_SHORT with other flight times and masses | their own limits | no |
 | `cluster_pruning.py` | the dates of 33 runs, and made-up ones that are hard | DBSCAN of scikit-learn | the clusters |
 
 The tests also check that coast arcs conserve energy and angular momentum. `arcs.py` is the only file that calls the
@@ -178,14 +179,15 @@ So halving the step should stay, unlike on the functions of COCO, and steps by r
 
 **LM in place of MBH.** Commit 071d112, every mission with its own settings, 30 seeds for the short missions and 8 for
 the last three. "Old" are the islands DE, GA, PSO and MBH, "new" are DE, GA, PSO and LM, and "blend" is new with the
-mating method 'blending' in GA. A mission is closed at a cost of at most 1. Medians, one run at a time with 4 threads:
+mating method 'blending' in GA. A run is closed if its arcs meet within the tolerances (`Problem.is_closed`). Medians,
+one run at a time with 4 threads:
 
 | Mission | closed: old | new | blend | cost: old | new | evaluations: old | new | time [s]: old | new |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | custom | 0 | 30 | 30 | 3,100 | 5e-11 | 25,575 | 32,724 | 2.5 | 3.0 |
 | demo_short | 0 | 28 | 29 | 27,000 | 2e-08 | 25,575 | 40,266 | 2.9 | 3.8 |
 | MGALT_STOpS_T2_DIR_SHORT | 0 | 30 | 30 | 660 | 6e-10 | 23,475 | 82,437 | 2.6 | 4.5 |
-| LT_STOpS_IN_SHORT | 0 | 0 | 0 | 1.21 | 1.21 | 70,560 | 33,523 | 7.3 | 2.5 |
+| LT_STOpS_IN_SHORT | 25 | 30 | 30 | 1.21 | 1.21 | 70,560 | 33,523 | 7.3 | 2.5 |
 | LT_STOpS_DIR_SHORT | 29 | 30 | 30 | 0.09 | 6e-07 | 77,108 | 56,536 | 7.9 | 3.3 |
 | LT_STOpS_DIR_SOLAR | 29 | 30 | 30 | 0.12 | 3e-07 | 78,110 | 56,484 | 8.1 | 3.4 |
 | MGALT_STOpS_T2_IN_LONG | 2 | 8 | 8 | 3,800 | 1e-14 | 1,149,750 | 1,379,815 | 128 | 132 |
@@ -193,16 +195,45 @@ mating method 'blending' in GA. A mission is closed at a cost of at most 1. Medi
 | EVMVEJ_IN | 0 | 0 | 0 | 9.8e6 | 9.8e6 | 1,149,750 | 1,353,928 | 145 | 163 |
 
 No seed closed with the old islands only. The gain in closed seeds has p < 0.001 on the first three missions and
-p = 0.03 on MGALT_STOpS_T2_IN_LONG (exact McNemar test). Blending adds nothing that can be measured once LM is there.
-The larger LM ("40_200") closes demo_short for all 30 seeds, in 13 s.
+p = 0.03 on MGALT_STOpS_T2_IN_LONG (exact McNemar test). On LT_STOpS_IN_SHORT it is five seeds, with p = 0.06. Blending
+adds nothing that can be measured once LM is there. The larger LM ("40_200") closes demo_short for all 30 seeds, in 13 s.
 
-- **Two missions cannot close with any islands here.** LT_STOpS_IN_SHORT stops at its limit of 700 days. With time
-  margins of 300 days it reaches 0.38 after 724 days. In EVMVEJ_IN 95% of the cost is the last leg, which stops at its
-  limit of 820 days with a gap of 3 AU. With four times the margins the cost falls by 60%, and is still far from closed.
-  These were a few trial runs after the results, two or three seeds each.
+An earlier version of this table had 0 closed seeds for LT_STOpS_IN_SHORT. It counted costs of at most 1, but the cost of
+the three LT missions also has a part for the difference from the wanted flight time, which says nothing about the arcs.
+
+- **EVMVEJ_IN does not close with any islands here.** 95% of its cost is the last leg, which stops at its limit of 820
+  days with a gap of 3 AU. The next part shows what it takes to close it.
 - **Propellant.** The cost does not see it. On LT_STOpS_DIR_SHORT and LT_STOpS_DIR_SOLAR the closed trajectories of the
   new islands burn more, by 3.5 and 7.6 percentage points in the median over the seeds (p = 0.003 and 0.014 by a
   signed-rank test, added after the results were seen). The goal 'propellant' of a mission is made for that.
+
+**Flight times.** Commit d9d6a2d, the settings of the missions, seeds that no trial run had used. The cost of the gaps
+leaves out the part for the wanted flight time, and a run is closed if it is at most 1. Medians with quartiles, the last
+three columns over the closed runs only:
+
+| Mission | flight times allowed [days] | closed | cost of the gaps | flight times if closed | years | propellant |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LT_STOpS_IN_SHORT, own limits | 500 to 700 | 30 of 30 | 0.96 (0.96 to 0.96) | 700 | 1.92 (1.92 to 1.92) | 11.6% (11.6% to 11.6%) |
+| LT_STOpS_IN_SHORT | 500 to 750 | 30 of 30 | 0.0077 (0.0077 to 0.0077) | 724 | 1.98 (1.98 to 1.98) | 12.0% (12.0% to 12.0%) |
+| EVMVEJ_IN | 540 to 680, 500 to 620, 480 to 580, 360 to 450, 900 to 990 | 8 of 10 | 7.4e-08 (4.2e-09 to 0.00011) | 677, 539, 545, 425, 980 | 8.67 (8.65 to 8.68) | 52.6% (52.4% to 52.6%) |
+| EVMVEJ_IN, both sides | 540 to 680, 500 to 620, 480 to 580, 360 to 450, 900 to 990 | 8 of 10 | 1.6e-08 (1.1e-09 to 1.9e-07) | 657, 543, 554, 433, 976 | 8.65 (8.61 to 8.66) | 52.4% (52.2% to 52.5%) |
+| EVMVEJ_IN, launch 360 days earlier | 450 to 620, 500 to 660, 450 to 650, 300 to 550, 800 to 1200 | 5 of 10 | 0.57 (6.1e-08 to 1.1e+02) | 619, 547, 627, 505, 977 | 8.83 (8.82 to 9.39) | 53.5% (53.5% to 56.9%) |
+| EVMVEJ_IN, launch 360 days earlier, both sides | 450 to 620, 500 to 660, 450 to 650, 300 to 550, 800 to 1200 | 5 of 10 | 41 (2.3e-07 to 1.3e+02) | 620, 614, 526, 415, 976 | 9.05 (8.62 to 9.20) | 54.9% (52.2% to 55.8%) |
+| EVMVEJ_IN, shortest | 550 to 665, 450 to 561, 440 to 543, 330 to 438, 870 to 983 | 10 of 10 | 3e-08 (6.5e-10 to 1.4e-06) | 656, 549, 537, 428, 980 | 8.61 (8.61 to 8.62) | 52.2% (52.2% to 52.3%) |
+| EVMVEJ_IN, own limits, 6,500 kg | 100 to 200, 78 to 178, 280 to 380, 43 to 108, 720 to 820 | 10 of 10 | 1.3e-09 (5.2e-10 to 1.7e-09) | 190, 150, 315, 99, 775 | 4.18 (4.11 to 4.23) | 77.9% (76.5% to 78.9%) |
+| EVMVEJ_IN, own limits, 6,900 kg | 100 to 200, 78 to 178, 280 to 380, 43 to 108, 720 to 820 | 5 of 10 | 0.94 (0.55 to 1.4) | 199, 178, 280, 107, 807 | 4.28 (4.27 to 4.33) | 75.1% (74.9% to 76.0%) |
+| EVMVEJ_IN, own limits, 7,000 kg | 100 to 200, 78 to 178, 280 to 380, 43 to 108, 720 to 820 | 0 of 10 | 15 (13 to 16) |  | - | - |
+
+- **LT_STOpS_IN_SHORT** closes with its own limit of 700 days, but just so. It always uses all of them. With 50 days more
+  it takes 724, and the gaps are less than a hundredth as costly.
+- **EVMVEJ_IN with its 20,000 kg** needs about twice the flight time. Its own limits allow 1,686 days at most. The
+  shortest closed flight found with its own flyby setting takes 3,114 days (650, 546, 528, 423 and 968), and 3,090 if the
+  planets may be passed on either side. Every leg needs more than its limit, 1,404 to 1,458 days in total. Eight searches
+  that shortened closed flights step by step ended there. All of them started from similar flights, so this is no proof
+  that a different one cannot be shorter. Launching 360 days earlier did not help.
+- **EVMVEJ_IN with its own flight times** closes up to about 6,900 kg at launch: all seeds with 6,500 kg, half with
+  6,900, none with 7,000. The engine stays the same. With 6,900 kg the first two legs use all of their 200 and 178 days.
+  The flights burn about three quarters of the mass.
 
 **Clusters for the pruning.** A list of all pairs of neighbours takes 7 to 23 GB with the long presets and five legs.
 `find_clusters` of the package finds the same clusters with less than 20 MB there, in 0.04 to 0.8 s.
