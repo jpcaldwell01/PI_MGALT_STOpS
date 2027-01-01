@@ -218,6 +218,11 @@ class _Neighbourhood:
         self.low, self.range = low[self.free], (high - low)[self.free]
         self.turns = (find_angles(problem) & (high - low == 360))[self.free]
         self.probes = Probes(problem, low, high, self.free)
+        # Which arcs every variable that is probed moves on its own (variables, arcs), none for dates
+        arcs_of = [arcs or () for group in self.probes.groups for _, arcs in group]
+        self.own_arcs = np.zeros((len(arcs_of), 2 * layout.legs), dtype=bool)
+        for own, arcs in zip(self.own_arcs, arcs_of, strict=True):
+            own[[2 * leg + side for leg, side in arcs]] = True
         places = np.cumsum(self.free) - 1
         self.circles = [places[layout.controls(leg)] for leg in range(layout.legs - 1)]
         self.evaluations, self.last = 0, None
@@ -283,19 +288,17 @@ class _Neighbourhood:
         by_mass, kept = moved[1] / before[1][:, None], after[1] / before[1]
 
         slopes, mass_slopes = np.zeros((2 * legs, 4, count)), np.zeros(count)
+        groups, genes = self.probes.changed[0] + 2, self.probes.changed[1]
+        change = np.zeros(len(genes))  # of the mass that reaches an arc, for each variable
+        for arc in range(2 * legs):
+            own, by_group = self.own_arcs[:, arc], before[groups, arc]
+            slopes[arc][:, genes] = np.outer(by_mass[arc], change - own * by_group) + own * moved[groups, arc].T
+            change = kept[arc] * (change - own * by_group) + own * after[groups, arc]
+        mass_slopes[genes] = change
         for i, group in enumerate(self.probes.groups, 2):
             for gene, arcs in group:
-                if arcs is None:
+                if arcs is None:  # a date, which moves everything
                     slopes[:, :, gene], mass_slopes[gene] = moved[i], after[i, -1]
-                    continue
-                change, own = 0.0, [2 * leg + side for leg, side in arcs]
-                for arc in range(own[0], 2 * legs):
-                    slopes[arc, :, gene] = by_mass[arc] * change
-                    change *= kept[arc]
-                    if arc in own:
-                        slopes[arc, :, gene] += moved[i, arc] - by_mass[arc] * before[i, arc]
-                        change += after[i, arc] - kept[arc] * before[i, arc]
-                mass_slopes[gene] = change
         changes = np.where(changes[0] == 0, 1, changes[0])  # of variables that are fixed, and have slopes of zero
         slopes = (slopes[::2] + slopes[1::2]).reshape(4 * legs, count) / changes
         return slopes, -mass_slopes / changes / setup.mass

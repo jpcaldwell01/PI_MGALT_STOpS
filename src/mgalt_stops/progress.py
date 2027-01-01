@@ -17,7 +17,9 @@ class Progress:
     phase: str  # 'generation', or for MBH 'global search', 'global basins', 'local search', 'local basins'
     step: int  # from 1
     steps: int
-    best_cost: float  # of this step
+    # Of this step. With the goal 'propellant' a closed trajectory counts as what it burns, see ``Problem.scores``,
+    # except in the LM and SURROGATE islands
+    best_cost: float
     mean_cost: float
     evaluations: int  # by this island in this migration so far
     # Only from SURROGATE: rank correlation of the costs that its model predicted with the real ones, for the

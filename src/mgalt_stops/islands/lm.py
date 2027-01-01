@@ -332,6 +332,8 @@ class Probes:
         layout = problem.space.layout
         self.problem = problem
         self.groups = probe_groups(layout, problem.mission.solver in FORWARD_ONLY, free)
+        self.changed = np.array([(i, gene) for i, group in enumerate(self.groups) for gene, _ in group], dtype=int)
+        self.changed = self.changed.reshape(-1, 2).T  # numbers of the groups, and of their variables
         self.sizes = PROBE * (high - low)
         self.sizes[[0, *problem.setup.genes.time_of_flight]] = PROBE_DAYS
         self.turning = high.copy()  # above this a variable is probed downwards
@@ -344,9 +346,7 @@ class Probes:
         count, tries, genes = len(members), len(self.groups), self.problem.setup.genes
         changes = np.where(members > self.turning, -self.sizes, self.sizes)
         probes = np.repeat(members[:, None], tries, axis=1)
-        for i, group in enumerate(self.groups):
-            changed = [gene for gene, _ in group]
-            probes[:, i, changed] += changes[:, changed]
+        probes[:, *self.changed] += changes[:, self.changed[1]]
         probes = probes.reshape(count * tries, members.shape[1])
         probes[:, genes.departure[1:]] = probes[:, :1] + np.cumsum(probes[:, genes.time_of_flight][:, :-1], axis=1)
         return probes, changes
