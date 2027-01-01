@@ -15,7 +15,7 @@ from mgalt_stops.islands.random import random_float
 from mgalt_stops.islands.repair import repair_dates
 from mgalt_stops.islands.sharing import BestSolutions
 from mgalt_stops.numerics.threads import map_threads
-from mgalt_stops.problem import costs_of, evaluate, evaluate_all
+from mgalt_stops.problem import evaluate, evaluate_all
 from mgalt_stops.solvers.cost import angle_gap
 from mgalt_stops.solvers.encounter import enters_sphere
 from mgalt_stops.solvers.evaluation import with_trajectory
@@ -63,9 +63,9 @@ def _search(run, members, name, tries, loop):
         chunk = members[step * CHUNK : (step + 1) * CHUNK]
         results += evaluate_all(problem, chunk)
         run.evaluations += len(chunk)
-        run.report(f"{name} search", step + 1, steps, [r.cost for r in results[step * CHUNK :]])
+        run.report(f"{name} search", step + 1, steps, problem.scores(results[step * CHUNK :])[0])
 
-    costs, leg_costs = costs_of(results)
+    costs, leg_costs = problem.scores(results)
     kept = np.sort(np.argsort(costs)[:KEEP])
     costs, leg_costs, members = costs[kept], leg_costs[kept], members[kept]
     results = [results[i] for i in kept]
@@ -105,8 +105,9 @@ def explore_basin(problem, rng, cost, member, leg_costs, tries, tolerance, sprea
     while failures < tries:
         evaluations += 1
         result = evaluate(problem, perturb(problem, rng, member, spread))
-        if result.cost < cost and _is_feasible(problem, result, tolerance):
-            cost, member, leg_costs = result.cost, result.member, result.leg_costs
+        (new_cost,), (new_leg_costs,) = problem.scores([result])
+        if new_cost < cost and _is_feasible(problem, result, tolerance):
+            cost, member, leg_costs = new_cost, result.member, new_leg_costs
             failures = 0
             tolerance, spread = tolerance / 2, spread / 2
         else:

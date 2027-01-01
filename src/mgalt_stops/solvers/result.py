@@ -70,3 +70,13 @@ class Evaluation:
     forward_start: np.ndarray | None = None  # (legs, 5) states at the departures
     backward_start: np.ndarray | None = None  # (legs, 5) states at the arrivals
     legs: tuple[Leg, ...] = ()  # the trajectory itself, only from ``evaluation.with_trajectory``
+
+    @property
+    def propellant(self) -> float:
+        """What is burned until the arrival, as a share of the mass at launch. nan if the integration failed."""
+        return np.nan if self.dates is None else float(1 - self.backward_start[-1, 4] / self.forward_start[0, 4])
+
+    @property
+    def flight_time(self) -> float:
+        """From the launch to the last arrival [days]. nan if the integration failed."""
+        return np.nan if self.dates is None else float(self.dates[-1, 1] - self.dates[0, 0])

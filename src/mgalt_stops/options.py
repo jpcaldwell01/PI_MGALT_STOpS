@@ -264,6 +264,25 @@ class LMOptions:
 
 
 @dataclass
+class PropellantOptions:
+    """The second stage of a run with the goal 'propellant'."""
+
+    starts: int = 10  # best trajectories of the islands that it improves, each on its own
+    choices: int = 5  # most trajectories in the result, which trade propellant for flight time
+
+    def __post_init__(self):
+        self.validate()
+
+    def validate(self):
+        for name in ("starts", "choices"):
+            value = getattr(self, name)
+            if not isinstance(value, int) or value < 1:
+                raise ValueError(
+                    f"{name} of the propellant options must be a whole number of at least 1, not {value!r}"
+                )
+
+
+@dataclass
 class SurrogateOptions:
     """Search with a model of the solver, a small neural network that learns from all evaluations so far.
 

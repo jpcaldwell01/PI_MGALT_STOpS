@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -16,6 +16,7 @@ from mgalt_stops.options import (
     IslandOptions,
     LMOptions,
     MBHOptions,
+    PropellantOptions,
     PSOOptions,
     SurrogateOptions,
     ThrustOptions,
@@ -54,6 +55,12 @@ class Mission:
     best_leg_tracking: bool = True  # lets algorithms reuse the best legs found so far
     parallel: bool = True
     workers: int = -1  # threads of a parallel run, -1 for one per core
+    # What makes a trajectory better than another. 'cost': its arcs meet more closely. 'propellant': closed ones, whose
+    # arcs meet within the tolerances, win against all others, and among them the one that burns least. See
+    # ``Problem.scores``. A second stage then lowers the propellant of the best, see the module ``propellant``. The
+    # direct solvers can save much. With the indirect ones the engine never stops, so only a shorter flight helps
+    goal: str = "cost"
+    propellant: PropellantOptions = field(default_factory=PropellantOptions)  # for that goal
 
     def __post_init__(self):
         if self.cost is None:
@@ -96,7 +103,16 @@ class Mission:
         for name in ("both_flyby_sides", "constraint_pruning", "cluster_pruning", "best_leg_tracking", "parallel"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be True or False, not {getattr(self, name)!r}")
-        for options in (self.thrust, self.islands, self.ga, self.de, self.pso, self.lm, self.surrogate):
+        for options in (
+            self.thrust,
+            self.islands,
+            self.ga,
+            self.de,
+            self.pso,
+            self.lm,
+            self.surrogate,
+            self.propellant,
+        ):
             if options is not None:
                 options.validate()
         for name in self.islands.algorithms:
@@ -106,6 +122,9 @@ class Mission:
             self.thrust.validate_for_flybys()
         if self.solver not in SEGMENTED and self.thrust.method == "variable":
             raise ValueError("the indirect solvers do not support variable thrust")
+        check_choice("goal", self.goal, ("cost", "propellant"))
+        if self.goal == "propellant":
+            self._check_propellant_can_change()
         if "MBH" in self.islands.algorithms:
             self._check_mbh_percentages()
         self._check_dates()
@@ -114,6 +133,20 @@ class Mission:
             self.best_leg_tracking = False
         if self.best_leg_tracking:
             self._move_mbh_back()
+
+    def _check_propellant_can_change(self):
+        thrust = self.thrust
+        if not (thrust.full_thrust > 0 and thrust.full_mass_flow > 0):
+            raise ValueError("the goal 'propellant' needs an engine with a thrust and a mass flow above zero")
+        runs_evenly = self.solver not in SEGMENTED or (
+            thrust.method == "variable" and min(thrust.thrust) > 0 and thrust.mass_flow_method == "constant"
+        )
+        by_sun = thrust.method == "equation" and thrust.mass_flow_method == "equation"
+        if runs_evenly and not by_sun and not any(less or more for less, more in self.time_margins):
+            raise ValueError(
+                "the goal 'propellant' cannot work here: the engine never stops and always burns the same, and the "
+                "flight times are fixed. Give them margins, or use a direct solver with an engine that can stop"
+            )
 
     def _move_mbh_back(self):
         """Put MBH islands at the front behind the others, together with their options."""

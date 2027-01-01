@@ -7,7 +7,8 @@ LOW_MASS = 1  # [kg], a trajectory that burns almost everything has not converge
 
 
 def format_report(result: RunResult) -> str:
-    return "\n".join([*_optimization(result), "", *_trajectory(result), "", *_inputs(result.problem.mission)])
+    parts = _optimization(result), _trajectory(result), _choices(result), _inputs(result.problem.mission)
+    return "\n\n".join("\n".join(part) for part in parts if part)
 
 
 def _title(text):
@@ -36,6 +37,9 @@ def _optimization(result):
         f"Total Evaluations:   {result.evaluations}",
         f"Best Total Cost: {best.cost:.2f}",
     ]
+    if mission.goal == "propellant":
+        closed = "closed, least propellant" if result.choices else "NOT CLOSED within the tolerances, lowest cost"
+        lines.append(f"  Goal Propellant: {closed}")
     if mission.legs > 1:
         lines += [
             f"  Cost from {start} to {end}: {cost:.6f}"
@@ -94,6 +98,27 @@ def _trajectory(result):
         f"Total Flight Time: {days:.2f} days ({days / 365.25:.2f} years)",
         f"Propellant Mass Fraction: {burned / mission.thrust.mass * 100:.2f} percent",
     ]
+
+
+def _choices(result):
+    """Other closed trajectories, which trade propellant for flight time."""
+    if len(result.choices) < 2:
+        return []
+    bodies = result.problem.mission.bodies
+    lines = _title("Choices between propellant and flight time")
+    lines.append("  ".join(["Propellant", "    Flight Time", *(f"{body:10}" for body in bodies)]).rstrip())
+    for choice in result.choices:
+        dates = [choice.dates[0, 0], *choice.dates[:, 1]]
+        lines.append(
+            "  ".join(
+                [
+                    f"{100 * choice.propellant:8.2f} %",
+                    f"{choice.flight_time:10.1f} days",
+                    *(f"{from_jd(date):%d/%m/%Y}" for date in dates),
+                ]
+            )
+        )
+    return lines
 
 
 def _inputs(mission):

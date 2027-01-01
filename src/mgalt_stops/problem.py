@@ -12,6 +12,7 @@ from mgalt_stops.ephemeris.tables import Ephemeris, load_ephemeris
 from mgalt_stops.islands.best_legs import BestLegs
 from mgalt_stops.learning.archive import Archive
 from mgalt_stops.search_space import SearchSpace, search_space
+from mgalt_stops.solvers.cost import scaled_gaps
 from mgalt_stops.solvers.evaluation import solve, with_trajectory
 from mgalt_stops.solvers.layout import GeneLayout
 from mgalt_stops.solvers.result import Evaluation
@@ -28,6 +29,38 @@ class Problem:
     best_legs: BestLegs
     clusters_found: bool | None = None  # by cluster pruning, None if it has not run
     archive: Archive | None = None  # evaluated members, if an island learns from them
+    goal: str = "cost"  # see ``Mission``
+
+    def is_closed(self, evaluation: Evaluation) -> bool:
+        """Whether the arcs of a trajectory meet within the tolerances: their gaps cost at most 1, whatever the
+        difference from the wanted flight times costs. If it burns more than its mass, it does not count either."""
+        return bool(_gap_costs(self.setup, [evaluation])[0].sum() <= 1 and evaluation.propellant < 1)
+
+    def scores(self, results: Sequence[Evaluation]) -> tuple[np.ndarray, np.ndarray]:
+        """What decides which trajectory is better: scores (members,) and leg scores (members, legs), best is lowest.
+
+        With the goal 'cost' they are the costs. With the goal 'propellant', the score of a closed trajectory, see
+        ``is_closed``, is the share of the mass at launch that it burns. It is below 1, and every open trajectory
+        costs more than 1. So closed ones come first, those that burn least in front, and then open ones by their cost.
+
+        In the same way, a leg is closed if its gaps cost no more than an equal part of 1. Its score is then the
+        same part of the share that it burns.
+        """
+        costs, leg_costs = costs_of(results)
+        if self.goal == "cost":
+            return costs, leg_costs
+        gap_costs, legs = _gap_costs(self.setup, results), self.setup.legs
+        burned, leg_burned = np.full(len(results), np.inf), np.full((len(results), legs), np.inf)
+        for i, result in enumerate(results):
+            if result.dates is not None:
+                burned[i] = result.propellant
+                leg_burned[i] = (result.forward_start[:, 4] - result.backward_start[:, 4]) / self.setup.mass
+        # A flight that burns more than its mass is as bad as an open one
+        burned[burned >= 1], leg_burned[leg_burned >= 1] = np.inf, np.inf
+        return (
+            np.where(gap_costs.sum(axis=1) <= 1, np.minimum(burned, 1 + costs), costs),
+            np.where(gap_costs <= 1 / legs, np.minimum(leg_burned, 1 + leg_costs) / legs, leg_costs),
+        )
 
 
 def build_problem(mission: Mission) -> Problem:
@@ -38,7 +71,7 @@ def build_problem(mission: Mission) -> Problem:
     space = search_space(mission, ephemeris)
     setup = solver_setup(mission, ephemeris, space.layout)
     archive = Archive(setup, space.layout.size, ARCHIVE_SIZE) if "SURROGATE" in mission.islands.algorithms else None
-    return Problem(mission, setup, space, BestLegs(mission.legs), archive=archive)
+    return Problem(mission, setup, space, BestLegs(mission.legs), archive=archive, goal=mission.goal)
 
 
 def solver_setup(mission: Mission, ephemeris: Ephemeris, layout: GeneLayout) -> SolverSetup:
@@ -115,3 +148,14 @@ def evaluate_all(problem: Problem, members: np.ndarray, learn: bool = True) -> l
 def costs_of(results: Sequence[Evaluation]) -> tuple[np.ndarray, np.ndarray]:
     """Costs (members,) and leg costs (members, legs)."""
     return np.array([r.cost for r in results], dtype=float), np.array([r.leg_costs for r in results], dtype=float)
+
+
+def _gap_costs(setup, results):
+    """Costs of the legs (members, legs) without the part for the flight time."""
+    leg_costs = costs_of(results)[1]
+    if setup.time_weight:
+        for i, result in enumerate(results):
+            if result.dates is not None:
+                gaps = scaled_gaps(setup, result.forward_end[:, :4] - result.backward_end[:, :4])
+                leg_costs[i] = np.sum(gaps**2, axis=1)
+    return leg_costs

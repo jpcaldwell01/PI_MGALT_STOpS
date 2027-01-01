@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from mgalt_stops import cli
+from mgalt_stops import cli, propellant
 from mgalt_stops import problem as problem_module
 from mgalt_stops.config import Mission as Config
 from mgalt_stops.ephemeris.constants import AU, BODIES, SUN_MU, SUN_RADIUS, TU_DAYS
@@ -46,6 +46,7 @@ from mgalt_stops.options import (
     IslandOptions,
     LMOptions,
     MBHOptions,
+    PropellantOptions,
     PSOOptions,
     SurrogateOptions,
     ThrustOptions,
@@ -1053,7 +1054,7 @@ def lm_slopes(mission, members):
     """Derivatives of the gaps (members, gaps, variables) as the LM island measures them, the variables that it
     may change, and the number of evaluations."""
     searches = _lm_searches(mission)
-    members, _, _, ends = searches._evaluate(np.array(members, dtype=float))
+    members, *_, ends = searches._evaluate(np.array(members, dtype=float))
     return *searches.probes.slopes(members, ends), searches.free, members
 
 
@@ -1259,18 +1260,20 @@ def new_gap_model(mission, hidden=(8, 8), workers=1, seed=1):
 @contextlib.contextmanager
 def failing_integrations(fails):
     """Let the integration fail for the members whose number in a batch gives True."""
-    original = problem_module.solve
+    original, owners = problem_module.solve, (problem_module, propellant)
 
     def solve(solver, setup, members, *workers):
         results = original(solver, setup, members, *workers)
         failed = np.full(setup.legs, FAILED_COST / setup.legs)
         return [Evaluation(FAILED_COST, failed, r.member) if fails(i) else r for i, r in enumerate(results)]
 
-    problem_module.solve = solve
+    for owner in owners:
+        owner.solve = solve
     try:
         yield
     finally:
-        problem_module.solve = original
+        for owner in owners:
+            owner.solve = original
 
 
 def surrogate_steps(mission, members, reach, hidden=()):
@@ -1289,3 +1292,104 @@ def surrogate_steps(mission, members, reach, hidden=()):
     errors = gaps - model.gaps(members)
     moved, predicted = surrogate.model_steps(problem, model, population, np.arange(len(members)), errors)
     return costs, problem_module.costs_of(problem_module.evaluate_all(problem, moved))[0], predicted
+
+
+# --------------------------------------------------------------------------- #
+# Goal propellant
+# --------------------------------------------------------------------------- #
+
+
+def with_segments(spec, segments):
+    """Copy of a mission spec with another number of segments per leg."""
+    return {**spec, "thrust": {**spec["thrust"], "Nseg": segments}}
+
+
+def change_goal(mission, goal, **options):
+    """Copy of the mission with another goal. ``options`` are those of the second stage."""
+    config = copy.deepcopy(mission.config)
+    config.goal, config.propellant = goal, PropellantOptions(**options)
+    return replace(mission, config=config, problem=replace(mission.problem, mission=config, goal=goal))
+
+
+def set_parallel(mission, parallel):
+    config = replace(mission.config, parallel=parallel)
+    return replace(mission, config=config, problem=replace(mission.problem, mission=config))
+
+
+def loosen_tolerances(mission, factor):
+    """Copy of the mission with larger tolerances between the arcs."""
+    setup = mission.problem.setup
+    return replace(
+        mission, problem=replace(mission.problem, setup=setup._replace(tolerances=setup.tolerances * factor))
+    )
+
+
+def mission_with(mission, *, goal, thrust, time_margins):
+    """Create a mission again with other options."""
+    config = copy.deepcopy(mission.config)
+    changes = {} if time_margins is None else {"time_margins": time_margins}
+    return replace(config, goal=goal, thrust=replace(config.thrust, **thrust), **changes)
+
+
+def thrust_preset(name):
+    return THRUST[name]
+
+
+def _made_up(mission, gaps, burned, cost):
+    """An evaluation whose arcs miss each other by ``gaps`` tolerances in each leg, which burns shares of the mass."""
+    setup, legs = mission.problem.setup, mission.legs
+    ends, starts, arrivals = np.ones((legs, 5)), np.ones((legs, 5)), np.ones((legs, 5))
+    missed = ends.copy()
+    missed[:, 0] += np.array(gaps) * setup.tolerances[0] / np.sqrt(setup.weights[0])
+    masses = setup.mass * (1 - np.concatenate(([0], np.cumsum(burned))))
+    starts[:, 4], arrivals[:, 4] = masses[:-1], masses[1:]
+    leg_costs = np.square(gaps, dtype=float)
+    if cost is not None:
+        leg_costs[:] = cost / legs
+    return Evaluation(float(leg_costs.sum()), leg_costs, None, np.zeros((legs, 2)), ends, missed, starts, arrivals)
+
+
+def scores_of(mission, gaps, burned, cost=None):
+    """Scores of trajectories whose first leg misses by ``gaps`` and burns ``burned``, and whose others do nothing."""
+    rest = [0.0] * (mission.legs - 1)
+    results = [_made_up(mission, [g, *rest], [b, *rest], cost) for g, b in zip(gaps, burned, strict=True)]
+    return mission.problem.scores(results)[0]
+
+
+def leg_scores_of(mission, gaps, burned):
+    return mission.problem.scores([_made_up(mission, of_legs, burned, None) for of_legs in gaps])[1]
+
+
+def scores(mission, members):
+    return mission.problem.scores([problem_module.evaluate(mission.problem, member) for member in members])[0]
+
+
+def save_propellant(mission, members):
+    """Members after the second stage, and its evaluations."""
+    results, evaluations = propellant.save_propellant(mission.problem, members)
+    return np.array([result.member for result in results]), evaluations
+
+
+def steering_genes(mission):
+    layout = mission.problem.space.layout
+    return [layout.steering_genes(leg) for leg in range(layout.legs)]
+
+
+def propellant_slopes(mission):
+    """Derivatives of every gap and, in the last row, of the propellant, by shares of the ranges at a random place.
+
+    Returns them as the second stage measures them and by central differences of one variable at a time, and which
+    variables are dates."""
+    problem = mission.problem
+    member = random_members(problem, new_rng(), 1)[0]
+    near = propellant._Neighbourhood(problem, problem.setup, *problem.space.limits, member)
+    values = np.clip(near.point.values, 0.1, 0.9)
+    point = near.measured(near.look(values))
+    layout = problem.space.layout
+    dates = np.isin(np.flatnonzero(near.free), [0, *(layout.time_of_flight(leg) for leg in range(layout.legs))])
+    sizes = np.where(dates, lm.PROBE_DAYS / near.range, 1e-5)
+    differences = []
+    for change in np.diag(sizes):
+        after, before = near.look(values + change), near.look(values - change)
+        differences.append([*(after.gaps - before.gaps), after.propellant - before.propellant])
+    return np.vstack((point.slopes, point.propellant_slopes)), np.array(differences).T / sizes / 2, dates

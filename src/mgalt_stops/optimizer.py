@@ -3,7 +3,7 @@
 import copy
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -18,6 +18,7 @@ from mgalt_stops.islands.sharing import empty_offers
 from mgalt_stops.islands.surrogate import run_surrogate
 from mgalt_stops.problem import Problem, build_problem, evaluate_with_trajectory
 from mgalt_stops.progress import ProgressCallback, log_progress
+from mgalt_stops.propellant import least_propellant
 from mgalt_stops.solvers.result import Evaluation
 
 log = logging.getLogger(__name__)
@@ -35,19 +36,26 @@ ALGORITHMS = {
 @dataclass(frozen=True)
 class RunResult:
     problem: Problem
-    best: Evaluation  # the cheapest trajectory of the last migration
+    # The cheapest trajectory of the last migration. With the goal 'propellant', the closed one that burns least of all
+    # that were found, or the cheapest if none is closed
+    best: Evaluation
     islands: list[list[IslandResult]]  # by [migration][island]
     seconds: float
+    # Only with the goal 'propellant': ``best`` and a few other closed trajectories. Each burns more than the one
+    # before, and arrives sooner. See ``Evaluation.propellant``, ``flight_time`` and ``dates``
+    choices: list[Evaluation] = field(default_factory=list)
+    second_stage_evaluations: int = 0  # only with the goal 'propellant'
 
     @property
     def evaluations(self) -> int:
-        return sum(island.evaluations for migration in self.islands for island in migration)
+        by_islands = sum(island.evaluations for migration in self.islands for island in migration)
+        return by_islands + self.second_stage_evaluations
 
 
 def optimize(
     mission: Mission, seed: int | np.random.Generator | None = None, on_progress: ProgressCallback = log_progress
 ) -> RunResult:
-    """Search for the cheapest trajectory of a mission. The same seed gives the same result."""
+    """Search for the best trajectory of a mission, see ``Mission.goal``. The same seed gives the same result."""
     start = time.perf_counter()
     mission = copy.deepcopy(mission)
     mission.validate()
@@ -65,14 +73,24 @@ def optimize(
             ]
         )
         log.info(
-            "Migration %d of %d done, best cost %.2f",
+            "Migration %d of %d done, best %s",
             migration,
             mission.islands.migrations,
-            min(island.costs[0] for island in results[-1]),
+            _describe(mission, min(island.costs[0] for island in results[-1])),
         )
 
+    closed = evaluations = 0
     last = results[-1]
     winner = last[np.argmin([island.costs[0] for island in last])]
-    return RunResult(
-        problem, evaluate_with_trajectory(problem, winner.members[0]), results, time.perf_counter() - start
-    )
+    members = winner.members[:1]
+    if mission.goal == "propellant":
+        everything = [island for migration in results for island in migration]
+        members, closed, evaluations = least_propellant(problem, everything)
+    found = [evaluate_with_trajectory(problem, member) for member in members]
+    return RunResult(problem, found[0], results, time.perf_counter() - start, found[:closed], evaluations)
+
+
+def _describe(mission, score):
+    if mission.goal == "propellant" and score < 1:
+        return f"propellant {100 * score:.2f} percent"
+    return f"cost {score:.2f}"

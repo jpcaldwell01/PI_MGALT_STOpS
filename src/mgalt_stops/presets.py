@@ -25,6 +25,11 @@ THRUST = {
     "Rauwolf-solar": replace(_RAUWOLF, method="equation", mass_flow_method="equation", thrust=None, mass_flow=None),
     "Yam-STOUR": _YAM,
     "Yam-GALLOP": replace(_YAM, method="variable", thrust=(0, 2.26), launch_dv_tangential=0),
+    # The same engines, but less thrust also takes less propellant, at the same isp. Yam-GALLOP burns the full mass flow
+    # at any thrust above zero. At full thrust the equation gives 3.84e-5 kg/s too
+    "Yam-GALLOP-throttled": replace(
+        _YAM, method="variable", thrust=(0, 2.26), launch_dv_tangential=0, mass_flow_method="equation", mass_flow=None
+    ),
 }
 
 # For the solvers with that prefix

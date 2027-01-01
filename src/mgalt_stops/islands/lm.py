@@ -74,18 +74,20 @@ class _Searches:
         self.free[[layout.departure(leg) for leg in range(1, layout.legs)]] = False  # follow from the flight times
         self.low, self.range = low[self.free], (high - low)[self.free]
         self.turns = (find_angles(problem) & (high - low == 360))[self.free]
-        self.probes = _Probes(problem, low, high, self.free)
+        self.probes = Probes(problem, low, high, self.free)
         self.best = BestSolutions(KEEP, layout.size, layout.legs)
 
         count = options.searches
         self.members, self.costs = np.zeros((count, layout.size)), np.zeros(count)
-        self.leg_costs, self.ends = np.zeros((count, layout.legs)), np.zeros((count, layout.legs, 2, 4))
+        self.scores, self.leg_scores = np.zeros(count), np.zeros((count, layout.legs))  # for the other islands
+        self.ends = np.zeros((count, layout.legs, 2, 4))
         self.gaps = self.slopes = None  # slopes: derivatives of the gaps (searches, gaps, free variables)
         self.damping, self.growth = np.zeros(count), np.zeros(count)
         self.steps, self.stalled = np.zeros(count, int), np.zeros(count, int)
         # Where each search hops from, and how often that has failed
         self.homes, self.home_costs = np.zeros((count, layout.size)), np.full(count, np.inf)
-        self.home_leg_costs, self.failures = np.zeros((count, layout.legs)), np.zeros(count, int)
+        self.home_scores, self.home_leg_scores = np.zeros(count), np.zeros((count, layout.legs))
+        self.failures = np.zeros(count, int)
         self._start(np.arange(count), run.add_shared(self._candidates(count)))
 
     def step(self):
@@ -97,7 +99,7 @@ class _Searches:
         values += change
         values[:, self.turns] %= 1
         members[:, self.free] = self.low + values * self.range
-        members, costs, leg_costs, ends = self._evaluate(members)
+        members, costs, scores, leg_scores, ends = self._evaluate(members)
 
         gain = self.costs - costs
         better = gain > 0
@@ -110,7 +112,8 @@ class _Searches:
         for kept, new in (
             (self.members, members),
             (self.costs, costs),
-            (self.leg_costs, leg_costs),
+            (self.scores, scores),
+            (self.leg_scores, leg_scores),
             (self.ends, ends),
         ):
             kept[better] = new[better]
@@ -139,7 +142,7 @@ class _Searches:
     def _settle(self, places):
         """Make the members of some searches the ones to hop from."""
         self.homes[places], self.home_costs[places] = self.members[places], self.costs[places]
-        self.home_leg_costs[places] = self.leg_costs[places]
+        self.home_scores[places], self.home_leg_scores[places] = self.scores[places], self.leg_scores[places]
 
     def _hop(self, homes):
         """Change every variable at random, and mirror those that leave their limits."""
@@ -153,7 +156,7 @@ class _Searches:
     def close(self, places):
         """Keep the results of searches, and forget where they were."""
         self._settle(places[self.costs[places] < self.home_costs[places]])
-        found = self.home_costs[places], self.homes[places], self.home_leg_costs[places]
+        found = self.home_scores[places], self.homes[places], self.home_leg_scores[places]
         self.best.update(*found)
         self.problem.best_legs.remember(found[1], found[2])
         self.home_costs[places], self.failures[places] = np.inf, 0
@@ -165,14 +168,15 @@ class _Searches:
         """Begin a new search in each place, from the best of every ``len(places)``-th candidate."""
         found = self._evaluate(candidates)
         picked = np.argmin(found[1].reshape(-1, len(places)), axis=0) * len(places) + np.arange(len(places))
-        for kept, new in zip((self.members, self.costs, self.leg_costs, self.ends), found, strict=True):
+        kept_by_search = self.members, self.costs, self.scores, self.leg_scores, self.ends
+        for kept, new in zip(kept_by_search, found, strict=True):
             kept[places] = new[picked]
         self.growth[places], self.steps[places], self.stalled[places] = 2, 0, 0
         self._measure(places)
         self.damping[places] = self.options.damping * np.max(np.sum(self.slopes[places] ** 2, axis=2), axis=1)
 
     def _evaluate(self, members):
-        """Members as the solver used them, costs, leg costs and both ends of each leg at the match point."""
+        """Members as the solver used them, costs, scores, leg scores and both ends of each leg at the match point."""
         members = repair_members(self.problem, members)
         layout = self.problem.space.layout
         for leg in range(layout.legs - 1):
@@ -181,9 +185,10 @@ class _Searches:
             members[:, layout.controls(leg)] = np.where(length > IN_THE_CIRCLE, controls * IN_THE_CIRCLE, controls)
         results = evaluate_all(self.problem, members)
         self.run.evaluations += len(members)
-        costs, leg_costs = costs_of(results)
-        self.run.record(costs, leg_costs)
-        return members, costs, leg_costs, match_ends(results, layout.legs)
+        costs, _ = costs_of(results)
+        scores, leg_scores = self.problem.scores(results)
+        self.run.record(scores, leg_scores)
+        return members, costs, scores, leg_scores, match_ends(results, layout.legs)
 
     def _measure(self, places):
         """Gaps and their derivatives for the members of some searches."""
@@ -320,7 +325,7 @@ def probe_groups(layout, forward_only, free):
     return [group for group in groups if group]
 
 
-class _Probes:
+class Probes:
     """Derivatives of the gaps by finite differences."""
 
     def __init__(self, problem, low, high, free):
@@ -334,18 +339,23 @@ class _Probes:
             self.turning[layout.controls(leg)] = 0  # towards the middle of the circle
         self.turning -= self.sizes
 
+    def members(self, members):
+        """Every member with one group changed at a time (members * groups, genes), and the changes (members, genes)."""
+        count, tries, genes = len(members), len(self.groups), self.problem.setup.genes
+        changes = np.where(members > self.turning, -self.sizes, self.sizes)
+        probes = np.repeat(members[:, None], tries, axis=1)
+        for i, group in enumerate(self.groups):
+            changed = [gene for gene, _ in group]
+            probes[:, i, changed] += changes[:, changed]
+        probes = probes.reshape(count * tries, members.shape[1])
+        probes[:, genes.departure[1:]] = probes[:, :1] + np.cumsum(probes[:, genes.time_of_flight][:, :-1], axis=1)
+        return probes, changes
+
     def slopes(self, members, ends):
         """Derivatives of the scaled gaps (members, 4 * legs, genes), and the number of evaluations."""
         problem, layout = self.problem, self.problem.space.layout
         count, tries = len(members), len(self.groups)
-        changes = np.where(members > self.turning, -self.sizes, self.sizes)
-        probes = np.repeat(members[:, None], tries, axis=1)
-        for i, group in enumerate(self.groups):
-            genes = [gene for gene, _ in group]
-            probes[:, i, genes] += changes[:, genes]
-        probes = probes.reshape(count * tries, layout.size)
-        flights = probes[:, problem.setup.genes.time_of_flight]
-        probes[:, problem.setup.genes.departure[1:]] = probes[:, :1] + np.cumsum(flights[:, :-1], axis=1)
+        probes, changes = self.members(members)
 
         results = evaluate_all(problem, probes, learn=False)
         moved = match_ends(results, layout.legs).reshape(count, tries, layout.legs, 2, 4) - ends[:, None]

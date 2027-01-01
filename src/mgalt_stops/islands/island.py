@@ -5,12 +5,14 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from mgalt_stops.islands.sharing import BestSolutions, Offer, choose_offer, receive_offers
-from mgalt_stops.problem import Problem, costs_of, evaluate_all
+from mgalt_stops.problem import Problem, evaluate_all
 from mgalt_stops.progress import Progress, ProgressCallback
 
 
 @dataclass
 class IslandResult:
+    """What an island has found. With the goal 'propellant' the costs are scores, see ``Problem.scores``."""
+
     costs: np.ndarray  # best costs found, sorted
     members: np.ndarray  # with those costs
     evaluations: int
@@ -48,9 +50,9 @@ class IslandRun:
         return receive_offers(self.options, self.rng, self.offers, self.migration - 1, self.island, members)
 
     def evaluate(self, members):
-        """Costs and leg costs of all members, counted."""
+        """Scores and leg scores of all members, counted. They are costs, unless the mission has another goal."""
         self.evaluations += len(members)
-        return costs_of(evaluate_all(self.problem, members))
+        return self.problem.scores(evaluate_all(self.problem, members))
 
     def record(self, costs, leg_costs):
         self.all_costs.append(np.array(costs))

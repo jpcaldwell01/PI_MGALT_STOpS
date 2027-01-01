@@ -64,9 +64,10 @@ def run_surrogate(run: IslandRun) -> IslandResult:
     workers = problem.mission.workers if problem.mission.parallel else 1
     model = GapModel(problem, run.rng, options.hidden, workers=workers) if options.model else None
     members = run.add_shared(random_members(problem, run.rng, options.population))
-    population = _Population(members, *_evaluate(run, members))
+    costs, leg_costs, gaps, *scores = _evaluate(run, members)
+    population = _Population(members, costs, leg_costs, gaps)
     best = BestSolutions(*members.shape, problem.setup.legs)
-    best.update(population.costs, members, population.leg_costs)
+    best.update(scores[0], members, scores[1])
 
     qualities, trained = [], False
     for generation in range(options.generations):
@@ -77,27 +78,28 @@ def run_surrogate(run: IslandRun) -> IslandResult:
             model.fit(archive.members[:count], archive.gaps[:count], epochs, LINEAR_EXAMPLES)
             trained = True
         chosen, targets, steps, predicted = propose(problem, run.rng, population, model if usable else None)
-        costs, leg_costs, gaps = _evaluate(run, chosen)
+        costs, leg_costs, gaps, *scores = _evaluate(run, chosen)
         quality = rank_correlation(predicted, costs) if usable else None
         qualities.append(np.nan if quality is None else quality)
         run.report_generation(generation + 1, options.generations, costs, quality)
 
         population.adapt_reach(targets[:steps], costs[:steps])
         population.replace(targets, chosen, costs, leg_costs, gaps)
-        best.update(costs, chosen, leg_costs)
+        best.update(scores[0], chosen, scores[1])
     result = run.finish(best)
     result.model_quality = np.array(qualities)
     return result
 
 
 def _evaluate(run, members):
-    """Costs, leg costs and gaps of all members from the solver, counted and remembered."""
+    """Costs, leg costs, gaps, scores and leg scores of all members from the solver, counted and remembered."""
     results = evaluate_all(run.problem, members)
     run.evaluations += len(members)
     costs, leg_costs = costs_of(results)
-    run.record(costs, leg_costs)
-    run.problem.best_legs.remember(members, leg_costs)
-    return costs, leg_costs, match_gaps(run.problem.setup, results)
+    scores, leg_scores = run.problem.scores(results)
+    run.record(scores, leg_scores)
+    run.problem.best_legs.remember(members, leg_scores)
+    return costs, leg_costs, match_gaps(run.problem.setup, results), scores, leg_scores
 
 
 def propose(problem, rng, population, model):

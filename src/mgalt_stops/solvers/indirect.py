@@ -1,4 +1,9 @@
-"""Indirect solvers: three costates per arc steer a constant thrust."""
+"""Indirect solvers: three costates per arc steer a constant thrust.
+
+The engine never stops, so these solvers have no coast arcs. What a trajectory burns depends on its flight time alone,
+or with solar power also on its distances from the Sun. So with the goal 'propellant' they find shorter flights, not
+better use of the engine. The direct solvers can switch it off.
+"""
 
 import numpy as np
 
