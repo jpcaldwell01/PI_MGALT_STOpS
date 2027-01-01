@@ -113,7 +113,7 @@ def draw_thrust(axes, flight, unit="Thrust (N)"):
                 axes.plot(days, track.available, color=INK, linewidth=0.9, dashes=(4, 2), zorder=2.5)
     text = f"Thrust, engine on for {100 * share:.0f} % of the time"
     on = [track.thrust[track.thrust > 0] / track.available[track.thrust > 0] for track in tracks]
-    if any(np.any(throttle < 1) for throttle in on):
+    if any(np.any(throttle < 0.999) for throttle in on):  # less than that cannot be seen
         text += ", not always at full thrust"
     if limited or solar:
         text += "; dashed: the most that " + ("the solar power allows" if solar else "the engine can give")

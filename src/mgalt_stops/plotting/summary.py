@@ -71,7 +71,7 @@ def _convergence(figure, place, result):
         names = dict.fromkeys(result.problem.mission.islands.algorithms)
         marks = [plt.Line2D([], [], color=ISLANDS[name], linewidth=2.2, label=name) for name in names]
         if not row:
-            axes.legend(handles=marks, loc="upper right", fontsize=7.5, bbox_to_anchor=(1, 0.97))
+            axes.legend(handles=marks, loc="best", fontsize=7.5, bbox_to_anchor=(0, 0, 1, 0.95))  # below the rounds
     axes.set_xlabel("Evaluations")
 
 

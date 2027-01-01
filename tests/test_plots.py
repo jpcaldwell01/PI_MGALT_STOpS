@@ -237,3 +237,13 @@ def test_display_is_known_before_the_run(monkeypatch, platform, environment, win
         monkeypatch.setenv(name, value)
     monkeypatch.setattr("sys.platform", platform)
     assert adapter.cli.has_display() == windows
+
+
+def test_windows_open_with_a_display(mission, monkeypatch):
+    m, shown = mission("lt_direct"), []
+    monkeypatch.setattr(plt, "get_backend", lambda: "TkAgg")
+    monkeypatch.setattr(plt, "show", lambda: shown.extend(plt.get_fignums()))
+    plt.close("all")
+    adapter.cli.report(adapter.result_of(m, random_member(m)))
+    plt.close("all")
+    assert len(shown) >= 3

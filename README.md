@@ -21,6 +21,35 @@ Needs Python 3.11 to 3.15.
 
 `examples/own_mission.py` shows how to define a mission of your own.
 
+### Plots and monitoring
+
+    mgalt-stops run demo_short --seed 1 --save-plots plots --live-page run.html
+
+In a terminal, one line shows the state of the run: the round, the island, the best cost so far, and about how long it
+still takes. If the output goes to a file, there is a line for each step instead. `--progress log` does the same by hand.
+
+`--live-page run.html` also writes a page for the browser, which shows the best trajectory so far and loads itself
+again until the run ends. For a run on another computer, start `python -m http.server --bind 127.0.0.1` there in the
+folder of the page, connect with `ssh -L 8000:127.0.0.1:8000`, and open `http://127.0.0.1:8000/run.html`.
+
+Without `--save-plots` the plots open in windows at the end. With it they go to a folder, as PNG or with
+`--plot-format pdf` or `svg`:
+
+| File | Shows |
+|---|---|
+| `summary` | the most important things on one page |
+| `trajectory` | the path around the Sun, where the engine is on and where it pushes, dates, and gaps if it is not closed |
+| `time_history` | thrust, its angle, mass, distance from the Sun and speed |
+| `flybys` | height, turn and speed at each flyby |
+| `convergence`, `leg_costs` | how each island came to its result |
+| `propellant` | propellant against flight time of all closed trajectories |
+
+![Summary of the short demo](docs/images/summary.png)
+
+More images are in [docs/images](docs/images): a [live page](docs/images/live_page.png), a
+[flight in time](docs/images/time_history.png) and the [choices](docs/images/propellant.png) of the goal `propellant`.
+`examples/live_progress.py` follows a run with a function of your own.
+
 | Solver | Legs | Steering |
 |---|---|---|
 | `MGALT_IN_FBSM_2D` | any number, with flybys | costates, the engine is always on |
