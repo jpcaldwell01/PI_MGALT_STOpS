@@ -310,7 +310,7 @@ goal `propellant`, twelve runs out of twelve end at 19.5 percent of propellant, 
 19.9 percent. That is **not** a comparison on equal terms: the launch speed behind the published number is not known, and
 the model here is planar. It shows that the results are in the right region, not that they are better.
 
-To run the benchmarks yourself: `python benchmarks/standard/run.py quick`.
+To repeat the first ones: `python benchmarks/standard/run.py quick --only propagators transfers flybys`.
 
 ## What the model leaves out
 
@@ -332,7 +332,7 @@ Check a promising flight with a tool that has the full dynamics before you rely 
 
 ```bash
 pip install -e ".[test,lint]"
-python -m pytest -m "not slow"    # 5 minutes on a Raspberry Pi 5
+python -m pytest -m "not slow"    # 3 to 5 minutes on a Raspberry Pi 5
 python -m pytest -m slow
 ruff check .
 ruff format --check .
