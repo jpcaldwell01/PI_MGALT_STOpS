@@ -118,6 +118,7 @@ def save_propellant(
 
 
 def _progress(problem, results, steps, evaluations):
+    """The state of the second stage for ``on_progress``. The best score is that of all trajectories so far."""
     options = problem.mission.islands
     scores, _ = problem.scores(results)
     best = int(np.argmin(scores))
@@ -222,10 +223,12 @@ class _Point:
 
     @property
     def gap_cost(self):
+        """Cost of the gaps, as in ``Problem.is_closed``: at most 1 if it closes."""
         return np.sum(self.gaps**2)
 
     @property
     def propellant(self):
+        """Share of the mass at launch that it burns, 1 if it could not be integrated."""
         return 1.0 if self.evaluation.dates is None else self.evaluation.propellant
 
 
@@ -276,6 +279,7 @@ class _Neighbourhood:
         return self.last
 
     def _solve(self, members, setup=None):
+        """Evaluate members (members, genes), and count them."""
         self.evaluations += len(members)
         return solve(self.problem.mission.solver, setup or self.setup, members)
 
@@ -395,6 +399,7 @@ class _Neighbourhood:
         return np.array([0.9999 - np.sum((2 * values[circle] - 1) ** 2) for circle in self.circles])
 
     def _inside_slopes(self, values):
+        """Derivatives of ``_inside``, one row for each flyby."""
         slopes = np.zeros((len(self.circles), len(values)))
         for row, circle in zip(slopes, self.circles, strict=True):
             row[circle] = -4 * (2 * values[circle] - 1)

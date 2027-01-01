@@ -128,6 +128,7 @@ def _duty_cycle(mission):
 
 
 def _floats(values):
+    """Values as an array of floats, as the compiled solvers expect them."""
     return np.array(list(values), dtype=float)
 
 
