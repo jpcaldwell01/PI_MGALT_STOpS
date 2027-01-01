@@ -205,6 +205,8 @@ def main():
                     print(f"round {round_number}: {done * MISSIONS_PER_FILE} of {missions} missions", flush=True)
         examples.append(read(folder))
         circumstances, choices = (np.vstack(parts) for parts in zip(*examples, strict=True))
+        if len(choices) == 0:
+            parser.error("no mission has closed, so there is nothing to learn from: use more --missions")
         flow = Flow(CIRCUMSTANCES, CHOICES, arguments.hidden, np.random.default_rng(1))
         error = flow.fit(circumstances, choices, arguments.steps, np.random.default_rng(2))
         network = arguments.folder / f"network-{round_number}.npz"

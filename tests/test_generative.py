@@ -112,9 +112,9 @@ def test_options_that_cannot_work_are_rejected(mission, changes):
 
 @pytest.mark.slow
 def test_trained_network_can_be_made_again(tmp_path):
-    """The script with very few missions."""
+    """The script with few missions. About one in eight closes, and without any there is nothing to learn from."""
     script, output = adapter.REPO_ROOT / "tools" / "train_generator.py", tmp_path / "new.npz"
-    sizes = ["--missions", "20", "20", "--hidden", "8", "--steps", "20", "--jobs", "1"]
+    sizes = ["--missions", "40", "20", "--hidden", "8", "--steps", "20", "--jobs", "2"]
     done = subprocess.run(
         [sys.executable, script, tmp_path, *sizes, "--output", output],
         env=adapter.command_environment(),
