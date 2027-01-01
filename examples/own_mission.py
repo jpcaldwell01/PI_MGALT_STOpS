@@ -1,7 +1,7 @@
 """Define a mission and run it: Earth to Mars with small populations. Takes seconds, but the first run compiles.
 
-The search is so small that it does not always succeed. Of the seeds 1 to 20, 17 find a closed trajectory, and seed 1
-is not one of them. Try another seed, or more generations and steps.
+The search is so small that it does not always succeed. Of the seeds 1 to 20, 17 find a closed trajectory. If one
+does not, try another seed, or more generations and steps.
 """
 
 import logging
@@ -30,4 +30,4 @@ MISSION = Mission(
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    report(optimize(MISSION, seed=1))
+    report(optimize(MISSION, seed=2))

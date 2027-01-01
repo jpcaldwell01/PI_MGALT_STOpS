@@ -1,6 +1,7 @@
 """Input validation before a run (errorMain)."""
 
 import threading
+from dataclasses import replace
 from datetime import datetime
 
 import adapter
@@ -219,4 +220,16 @@ def test_duty_cycle_is_only_required_for_mgalt_solvers(mission):
 def test_solvers_without_flybys_need_a_single_leg(valid):
     adapter.change_input(valid, "solver", "LT_IN_FSM_2D")
     with pytest.raises(ValueError, match="cannot fly by"):
+        adapter.check_inputs(valid)
+
+
+@pytest.mark.parametrize(
+    "option, value",
+    [("global_members", 0), ("local_tries", 2.5), ("feasibility_percent", (5, -1)), ("feasibility_tolerance", -1e-5)],
+)
+def test_impossible_options_of_mbh_are_rejected(valid, option, value):
+    with pytest.raises(ValueError, match=f"{option} of MBH"):
+        replace(valid.config.mbh, **{option: value})
+    setattr(valid.config.mbh, option, value)
+    with pytest.raises(ValueError, match=f"{option} of MBH"):
         adapter.check_inputs(valid)

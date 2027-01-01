@@ -247,6 +247,20 @@ class MBHOptions:
     feasibility_tolerance: float = 1e-5  # largest gap at the match point [DU, DU/TU], not for forward shooting
     all_legs_feasible: bool = False  # otherwise one feasible leg is enough
 
+    island = "MBH"  # in error messages
+
+    def __post_init__(self):
+        self.validate()
+
+    def validate(self):
+        """Raise ValueError for settings that cannot work."""
+        for name in ("global_members", "global_tries", "local_members", "local_tries", "max_clusters"):
+            _check_positive(self, name)
+        for name in ("feasibility_percent", "perturbation_percent", "feasibility_tolerance"):
+            values = getattr(self, name)
+            if any(value < 0 for value in (values if isinstance(values, Sequence) else [values])):
+                raise ValueError(f"{name} of MBH cannot be negative")
+
 
 @dataclass
 class LMOptions:

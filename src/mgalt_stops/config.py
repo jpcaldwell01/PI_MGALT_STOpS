@@ -121,6 +121,7 @@ class Mission:
             self.ga,
             self.de,
             self.pso,
+            self.mbh,
             self.lm,
             self.surrogate,
             self.generative,
