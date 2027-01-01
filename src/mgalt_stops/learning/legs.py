@@ -21,6 +21,7 @@ from typing import NamedTuple
 import numpy as np
 
 from mgalt_stops.ephemeris.constants import AU, SECONDS_PER_DAY, TU_DAYS
+from mgalt_stops.numerics.compiled import compiled
 from mgalt_stops.solvers.engine import power_share
 from mgalt_stops.solvers.setup import FORWARD_ONLY, INDIRECT, LT_INDIRECT, MU, SEGMENTED, TU, force
 
@@ -128,39 +129,54 @@ def thrust_directions(costates, place: Place, mass, thrust, mass_flow, days, bac
     Integrates the equations of the indirect solver with the classic Runge-Kutta method and fixed steps, for all arcs
     at once. That is not exact, but these arcs are only a start for a search.
     """
-    push, flow = force(thrust), np.asarray(mass_flow * TU)
-    step = ((-1 if backward else 1) * days / TU_DAYS / ARC_STEPS)[:, None]
+    count = len(days)
+    state = np.column_stack((costates, place.radius, place.velocity, mass))
+    step = (-1 if backward else 1) * days / TU_DAYS / ARC_STEPS
+    push, flow = (np.broadcast_to(value, count).astype(float) for value in (force(thrust), mass_flow * TU))
+    directions = np.empty((count, ARC_STEPS + 1, 2))
+    _fly(state, step, push, flow, directions)
+    return directions
 
-    def rates(state):
-        l1, l2, l3 = np.clip(state[:, :3], -1, 1).T
-        radius, radial, tangential, mass = np.maximum(state[:, 3:], (0.05, -np.inf, -np.inf, 1)).T
-        size = np.hypot(l1, l2) + 1e-15
-        return np.stack(
-            (
-                -l3 + tangential * l2 / radius,
-                (-2 * tangential * l1 + radial * l2) / radius,
-                (tangential**2 * l1 - radial * tangential * l2) / radius**2 - 2 * MU * l1 / radius**3,
-                radial,
-                tangential**2 / radius - MU / radius**2 - push * l1 / size / mass,
-                -radial * tangential / radius - push * l2 / size / mass,
-                np.broadcast_to(-flow, len(state)),
-            ),
-            axis=1,
+
+@compiled
+def _fly(states, steps, pushes, flows, directions):
+    """Fill in ``directions`` (n, times, 2), one arc after the other."""
+    for arc in range(len(states)):
+        state, step = states[arc], steps[arc]
+        for i in range(directions.shape[1]):
+            l1, l2 = _limited(state[0], -1.0, 1.0), _limited(state[1], -1.0, 1.0)
+            size = np.hypot(l1, l2) + 1e-15
+            directions[arc, i, 0], directions[arc, i, 1] = -l2 / size, -l1 / size
+            k1 = _rates(state, pushes[arc], flows[arc])
+            k2 = _rates(state + step / 2 * k1, pushes[arc], flows[arc])
+            k3 = _rates(state + step / 2 * k2, pushes[arc], flows[arc])
+            k4 = _rates(state + step * k3, pushes[arc], flows[arc])
+            state = state + step / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+            for k in range(len(state)):  # an arc that runs into the Sun is useless, but must stay a number
+                state[k] = 0.0 if np.isnan(state[k]) else _limited(state[k], -1e4, 1e6)
+
+
+@compiled
+def _rates(state, push, flow):
+    l1, l2, l3 = _limited(state[0], -1.0, 1.0), _limited(state[1], -1.0, 1.0), _limited(state[2], -1.0, 1.0)
+    radius, radial, tangential, mass = max(state[3], 0.05), state[4], state[5], max(state[6], 1.0)
+    size = np.hypot(l1, l2) + 1e-15
+    return np.array(
+        (
+            -l3 + tangential * l2 / radius,
+            (-2 * tangential * l1 + radial * l2) / radius,
+            (tangential**2 * l1 - radial * tangential * l2) / radius**2 - 2 * MU * l1 / radius**3.0,
+            radial,
+            tangential**2 / radius - MU / radius**2 - push * l1 / size / mass,
+            -radial * tangential / radius - push * l2 / size / mass,
+            -flow,
         )
+    )
 
-    state, directions = np.column_stack((costates, place.radius, place.velocity, mass)), []
-    for i in range(ARC_STEPS + 1):
-        l1, l2 = np.clip(state[:, :2], -1, 1).T
-        size = np.hypot(l1, l2) + 1e-15
-        directions.append(np.stack((-l2 / size, -l1 / size), axis=1))
-        if i < ARC_STEPS:
-            k1 = rates(state)
-            k2 = rates(state + step / 2 * k1)
-            k3 = rates(state + step / 2 * k2)
-            k4 = rates(state + step * k3)
-            # An arc that runs into the Sun is useless, but must not disturb the others
-            state = np.clip(np.nan_to_num(state + step / 6 * (k1 + 2 * k2 + 2 * k3 + k4)), -1e4, 1e6)
-    return np.stack(directions, axis=1)
+
+@compiled
+def _limited(value, low, high):
+    return min(max(value, low), high)
 
 
 def leg_examples(problem, evaluations) -> tuple[np.ndarray, np.ndarray]:
