@@ -99,6 +99,21 @@ def test_second_stage_burns_less_and_stays_closed(mission, name):
     assert np.isin(improved[:, adapter.switches(m)], (0, 1)).all()
 
 
+@pytest.mark.parametrize("name", ["indirect_1", "lt_indirect", "direct_2_flow"])
+def test_second_stage_never_burns_more(mission, name):
+    """Also from members that are only just closed, which burn more or less when their gaps are closed further."""
+    m = propellant_mission(mission, name, Npop=10, Ngen=60)
+    closed = adapter.run_island(m, "LM").members[0]
+    members = []
+    for size in (1e-6, 1e-5, 1e-4):
+        for _ in range(3):
+            members.append(
+                np.clip(closed + size * (m.high - m.low) * np.random.uniform(-1, 1, len(closed)), m.low, m.high)
+            )
+    improved, _ = adapter.save_propellant(m, np.array(members))
+    assert (adapter.scores(m, improved) <= adapter.scores(m, np.array(members)) + 1e-12).all()
+
+
 def test_engine_with_full_flow_stops_in_some_segments(mission):
     m = propellant_mission(mission, "direct_2", Npop=10, Ngen=60)
     improved, _ = adapter.save_propellant(m, adapter.run_island(m, "LM").members[:1])

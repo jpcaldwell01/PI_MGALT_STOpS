@@ -126,10 +126,13 @@ def _improve(problem, member):
     throttles = _throttles(problem)
     follows = setup.variable_thrust and setup.flow_follows_thrust
     if follows or not np.any(limits[0][throttles] == 0):
+        original = start.point.evaluation
         start.close()
         if start.is_closed:
             start.save_propellant()
-        return start.point.evaluation, start.evaluations
+        # Closing the gaps further can burn a little more, and an engine that never stops may not win that back
+        results = (start.point.evaluation, original)
+        return results[int(np.argmin(problem.scores(results)[0]))], start.evaluations
 
     unit = 1 if setup.variable_thrust else setup.thrust  # of the variables: thrust [N], or a switch
     low, high, member = (values.copy() for values in (*limits, member))
