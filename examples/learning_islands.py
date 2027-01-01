@@ -1,8 +1,9 @@
 """The islands with neural networks: Earth to Mars to Jupiter, once with each of them and once with LM alone.
 
-All three follow the derivatives of the gaps between the arcs and differ only in where their searches start. LM takes
-random members, SURROGATE those that a model expects to close, and GENERATIVE those that a generative model
-makes up. The table shows how many trajectories each of them closes. Takes about a minute.
+All three follow the derivatives of the gaps between the arcs, and differ in where their searches start. LM takes
+random members and also hops from where it got stuck. SURROGATE takes those that a model expects to close, and
+GENERATIVE those that a generative model makes up. The table shows how many trajectories each of them closes, among the
+100 best that an island returns. Takes about a minute.
 """
 
 from dataclasses import replace
