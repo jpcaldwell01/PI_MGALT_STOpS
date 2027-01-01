@@ -1,0 +1,174 @@
+# Standard benchmarks
+
+Published problems with known answers, from the integrator up to whole missions. Every definition and every
+published number was taken from a source that is cited next to it, in `tests/reference/standard/*.json` or at the
+top of the script.
+
+```
+python benchmarks/standard/run.py quick                              # minutes
+python benchmarks/standard/run.py standard --output results.json     # 45 minutes, the numbers below
+python benchmarks/standard/run.py full --only optimizers missions    # hours
+python benchmarks/standard/run.py --report results.json              # tables of an earlier run
+```
+
+COCO needs `pip install -e ".[benchmarks]"` and Python 3.12 or newer. Without it, leave out `optimizers` with `--only`.
+
+| Script | Problems | Compared with | Also a test |
+| --- | --- | --- | --- |
+| `propagators.py` | 25 DETEST problems, the Arenstorf orbit, a Kepler orbit with e = 0.99 | published end states, DOP853 and LSODA of SciPy | yes |
+| `transfers.py` | fastest and largest transfers between circular orbits | Quarta 2024, Bryson and Ho by Muresan 2015, Ahrens and others 2025 | yes |
+| `flybys.py` | Pioneer 10 at Jupiter, a probe at Mars, a transfer to Jupiter | Van Allen 2003 and two textbook problems | yes |
+| `tops.py` | the three planar problems with an engine of ESA's TOPS | the best published masses | one of them |
+| `optimizers.py` | GA, DE, PSO, MBH and all four on the 24 functions of COCO/BBOB | random search, SciPy's differential evolution | a tiny run |
+| `earth_mars_jupiter.py` | Test Case 2 of the thesis | GALLOP, STOUR-LTGA, earlier versions of STOpS | no |
+
+The tests also check that coast arcs conserve energy and angular momentum. `arcs.py` is the only file that calls the
+propagators of the package, and `plain_functions.py` the only one that calls its islands without a mission.
+Seeds, instances, budgets and settings were chosen before the first results, except where it says so.
+
+## Results
+
+One laptop, 8 cores (Intel i7-11800H), Windows 11, Python 3.13, version 1.3.0. Medians with quartiles where chance is
+involved.
+
+| Benchmark | measure | published or reference | this package |
+| --- | ---: | ---: | ---: |
+| 25 DETEST problems | largest error, median function calls | 7e-10, 686 (SciPy DOP853) | 8e-10, 716 |
+| Arenstorf | error | 2e-08 (SciPy DOP853) | 1e-07 |
+| Kepler e=0.99 | error | 7e-10 (SciPy DOP853) | 1e-09 |
+| 80 fastest transfers (Quarta) | largest error of the time | 4 decimals | 5e-05 |
+| Largest radius (Bryson and Ho, by Muresan) | radius | 1.54228 | 1.54228 |
+| Pioneer 10 at Jupiter | speed after it [km/s] | 22.4 | 22.12 |
+| Pioneer 10 | direction after it [deg] | 83 | 83.16 |
+| Probe at Mars | turn [deg] | 22.744 | 22.75 |
+| From Earth to Jupiter | turn at its surface [deg], 'about' | 160 | 158.6 |
+| TOPS twobody P3, 40 segments | final mass | 0.6903 | 0.6914 |
+| TOPS twobody P4, 40 segments | final mass | 0.6139 | 0.6139 |
+| TOPS mee P8, 40 segments | final mass | 0.7064 | 0.7056 |
+| COCO/BBOB, 5-D, 5,000 calls | targets reached | random search 10%, SciPy DE 38% | GA 11%, DE 39%, PSO 24%, MBH 10%, all four 17% |
+| COCO/BBOB, 10-D, 10,000 calls | targets reached | random search 5%, SciPy DE 17% | GA 6%, DE 30%, PSO 19%, MBH 5%, all four 10% |
+| COCO/BBOB, 20-D, 20,000 calls | targets reached | random search 3%, SciPy DE 9% | GA 3%, DE 24%, PSO 13%, MBH 3%, all four 7% |
+| Earth-Mars-Jupiter, direct | launch, years, propellant | 2021-11-16, 6.02, 19.9% (GALLOP) | 2021-08-18, 6.27, 36.0% |
+| Earth-Mars-Jupiter, direct, flow follows thrust | launch, years, propellant | 2021-11-16, 6.02, 19.9% (GALLOP) | 2021-09-01, 6.24, 24.0% |
+| Earth-Mars-Jupiter, indirect | launch, years, propellant | 2021-11-16, 6.02, 19.9% (GALLOP) | 2021-11-02, 6.62, 40.1% |
+
+**Propagators.** At the same tolerance the integrator of the package is as accurate as SciPy's DOP853 and needs as
+many function calls. It takes about a sixtieth of the time, because the equations are compiled. Median over 27 problems:
+
+| tolerance | package: error | largest | calls | time [ms] | DOP853: error | largest | calls | time [ms] | LSODA: error | largest | calls | time [ms] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1e-03 | 4.6e-04 | 6.9e-01 | 202 | 0.0193 | 4.4e-04 | 8.7e-01 | 206 | 1.32 | 8.0e-03 | 1.9e+08 | 149 | 0.664 |
+| 1e-05 | 1.0e-05 | 7.3e-02 | 274 | 0.0247 | 1.2e-05 | 3.2e-02 | 290 | 1.86 | 9.4e-05 | 4.2e-01 | 247 | 0.959 |
+| 1e-07 | 1.2e-07 | 1.1e-03 | 432 | 0.0378 | 1.1e-07 | 6.7e-04 | 434 | 2.88 | 1.4e-06 | 1.4e-03 | 379 | 1.42 |
+| 1e-09 | 1.5e-09 | 8.4e-06 | 569 | 0.0595 | 1.7e-09 | 7.3e-06 | 566 | 3.82 | 7.2e-09 | 6.3e-05 | 529 | 2.02 |
+| 1e-11 | 1.6e-11 | 1.4e-07 | 805 | 0.098 | 1.4e-11 | 2.3e-08 | 830 | 5.73 | 2.7e-10 | 7.4e-07 | 759 | 2.86 |
+| 1e-13 | 1.3e-13 | 1.4e-09 | 1428 | 0.16 | 1.1e-13 | 7.6e-10 | 1454 | 9.83 | 3.2e-12 | 1.9e-08 | 1095 | 4.09 |
+
+**Transfers and flybys.** The 80 transfers agree with every published digit, and so does the largest radius of Bryson
+and Ho. Three differences stood out:
+
+- Ahrens and others limit how fast the thrust may turn. Without the limit the transfer is 0.0017 faster.
+  In a separate trial with the limit, the time differs from theirs by less than 0.0001.
+- Quarta's Table 4 (LEO to GEO) was computed with a radius ratio of 6.4, not 6.41 as in the text.
+- Van Allen gives Pioneer 10 a turn of 116 degrees. His own periapsis and speed give 125 degrees with the formula for a
+  hyperbola. That is not explained. The speed after the flyby differs by 1.3%, the direction by 0.2 degrees.
+
+**TOPS.** Largest final mass, 64 seeds:
+
+| Problem | segments | published best | best, random start | best, refined | median, refined |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| twobody P3 | 10 | 0.65681 | 0.67948 | - | - |
+| twobody P3 | 20 | 0.68213 | 0.68752 | 0.68752 | 0.68596 (0.67319 to 0.68681) |
+| twobody P3 | 40 | 0.69032 | 0.69141 | 0.69144 | 0.68935 (0.68126 to 0.69100) |
+| twobody P4 | 10 | 0.61028 | 0.61057 | - | - |
+| twobody P4 | 20 | 0.61343 | 0.61351 | 0.61351 | 0.60065 (0.56724 to 0.61200) |
+| twobody P4 | 40 | 0.61392 | 0.60653 | 0.61394 | 0.60158 (0.59001 to 0.61394) |
+| mee P8 | 10 | 0.66921 | 0.66921 | - | - |
+| mee P8 | 20 | 0.69827 | 0.69820 | 0.69827 | 0.68860 (0.68426 to 0.69466) |
+| mee P8 | 40 | 0.70638 | 0.70519 | 0.70563 | 0.70186 (0.69691 to 0.70366) |
+
+P8 is the exact comparison. With 40 segments the limit set beforehand was 0.002 below the published mass. P4 missed it
+from random starts, which end in local optima, and meets it when each solution is refined from half as many segments.
+Refining was added after that result. P8 agrees to 5 digits with 10 and 20 segments.
+
+**Optimizers.** Share of the 51 targets from 100 to 1e-8 that were reached, over 24 functions and 10 instances, after
+1000 function calls for each dimension:
+
+| Functions | random search | SciPy DE | GA | DE | PSO | MBH | all four |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 5-D, separable | 8% | 51% | 12% | 62% | 36% | 7% | 28% |
+| 5-D, moderate condition | 6% | 53% | 8% | 53% | 24% | 5% | 12% |
+| 5-D, high condition | 6% | 28% | 6% | 23% | 13% | 6% | 8% |
+| 5-D, many minima | 14% | 25% | 14% | 25% | 21% | 16% | 18% |
+| 5-D, weak structure | 16% | 37% | 15% | 35% | 27% | 15% | 19% |
+| 5-D, all | 10% | 38% | 11% | 39% | 24% | 10% | 17% |
+| 10-D, separable | 3% | 25% | 5% | 58% | 35% | 2% | 15% |
+| 10-D, moderate condition | 1% | 16% | 2% | 32% | 14% | 1% | 4% |
+| 10-D, high condition | 3% | 12% | 4% | 19% | 11% | 4% | 5% |
+| 10-D, many minima | 9% | 15% | 9% | 20% | 16% | 11% | 13% |
+| 10-D, weak structure | 7% | 17% | 8% | 21% | 18% | 7% | 13% |
+| 10-D, all | 5% | 17% | 6% | 30% | 19% | 5% | 10% |
+| 20-D, separable | 1% | 8% | 2% | 56% | 27% | 1% | 8% |
+| 20-D, moderate condition | 0% | 5% | 0% | 17% | 5% | 0% | 2% |
+| 20-D, high condition | 2% | 6% | 2% | 19% | 7% | 2% | 3% |
+| 20-D, many minima | 7% | 11% | 8% | 16% | 12% | 8% | 11% |
+| 20-D, weak structure | 4% | 14% | 5% | 13% | 13% | 5% | 12% |
+| 20-D, all | 3% | 9% | 3% | 24% | 13% | 3% | 7% |
+
+DE is the strongest island. In 10 and 20 dimensions it beats SciPy's at its default settings and this budget. GA and
+MBH do hardly better than random search on these functions. It is not the adapter: in a separate trial with 5
+dimensions GA went from 11% to 22% with its own option `mating_method="blending"`, and MBH from 10% to 20% with steps
+in proportion to the range of a variable instead of its value, and without halving the step after each success.
+Functions are not missions, so this does not say that those settings are better for trajectories.
+
+**Earth, Mars, Jupiter.** Test Case 2 of the thesis with the long presets and 10 seeds:
+
+| Solution | launch | Mars | Jupiter | years | propellant |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GALLOP | 2021-11-16 | 2024-03-20 | 2027-11-26 | 6.02 | 19.9% |
+| STOUR-LTGA | 2021-11-06 | 2023-11-28 | 2027-11-15 | 6.02 | 27.9% |
+| MATLAB direct | 2021-10-16 | 2023-12-30 | 2027-10-26 | 6.03 | 34.2% |
+| MATLAB indirect | 2021-09-19 | 2023-10-15 | 2027-11-30 | 6.11 | 37.0% |
+| Python direct | 2021-08-01 | 2023-11-04 | 2027-08-31 | 6.08 | 36.9% |
+| Python indirect | 2021-09-01 | 2023-08-10 | 2028-05-23 | 6.72 | 40.8% |
+| **direct**, 10 seeds | 2021-08-18 (2021-08-04 to 2021-08-27) | 2024-01-29 (2024-01-23 to 2024-02-04) | 2027-11-18 (2027-11-11 to 2027-11-28) | 6.27 (6.25 to 6.30) | 36.0% (34.8% to 36.8%) |
+| **direct, flow follows thrust**, 10 seeds | 2021-09-01 (2021-08-28 to 2021-09-08) | 2024-02-12 (2024-02-07 to 2024-02-16) | 2027-11-28 (2027-11-24 to 2027-12-10) | 6.24 (6.18 to 6.26) | 24.0% (23.7% to 24.7%) |
+| **indirect**, 10 seeds | 2021-11-02 (2021-08-01 to 2021-11-24) | 2023-10-14 (2023-10-05 to 2023-10-15) | 2028-06-22 (2028-02-28 to 2028-07-26) | 6.62 (6.28 to 7.04) | 40.1% (38.0% to 42.6%) |
+
+| Variant | cost | below 10,000 | radius [AU] | angle [deg] | velocity [km/s] | time [s] |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| direct | 0 (0 to 2) | 10 of 10 | 0.0002 (0.0001 to 0.0007) | 0.01 (0.00 to 0.01) | 0.006 (0.003 to 0.036) | 126 (96 to 129) |
+| direct, flow follows thrust | 0 (0 to 1) | 10 of 10 | 0.0001 (0.0000 to 0.0003) | 0.00 (0.00 to 0.01) | 0.007 (0.003 to 0.016) | 100 (97 to 123) |
+| indirect | 15,038 (193 to 29,130) | 5 of 10 | 0.0135 (0.0005 to 0.0499) | 0.10 (0.03 to 0.22) | 2.730 (0.173 to 4.480) | 391 (349 to 476) |
+
+The direct solver closes the arcs for every seed, and its median flight times are 4% longer than GALLOP's. Two things
+differ:
+
+- **Launch.** It leaves two to three months earlier, near the start of the window on August 1. The cost only says how
+  well the arcs meet, so all flights that close are equally good to it. GALLOP's low propellant does not count.
+- **Propellant.** In the mission of the package the engine burns the full flow at any thrust above zero, which gives
+  36% instead of 20%. With a flow that follows the thrust it is 24%. The missing goal probably explains the rest.
+
+The indirect solver closes the arcs for some seeds only: three have a cost of 1 or less, with 6.25 to 6.28 years and
+38% propellant, and five end above 26,000 with arcs that do not meet. Its medians mix both groups.
+
+## Which collections of ESA fit a planar low-thrust code
+
+**TOPS** (28 problems, [arXiv 2605.11043](https://arxiv.org/abs/2605.11043)) has fixed end points, mostly a fixed
+time, and asks for the largest final mass. By its definitions
+([zero-order-hold](https://gitlab.com/EuropeanSpaceAgency/zero-order-hold), commit 53a96974):
+
+- `twobody` P3 and P4 are planar, and so is `mee` P8, an orbit around the Earth that turns its line of apsides. They
+  are used here. In P8 the thrust also keeps its angle from the local horizontal during a segment, so the results
+  can be compared to the last digit. In `twobody` it keeps its direction in space, which this package does not offer.
+- All others of `twobody` and `mee` leave the plane.
+- `ss` has planar problems, but the thrust of a solar sail follows another law than that of an engine.
+- `cr3bp` has the gravity of two bodies at the same time, which the equations of this package do not have.
+
+None of them has a flyby, a launch window or an ephemeris. They compare the propagator and the segments, not the
+islands, whose cost does not know about mass.
+
+**GTOP** ([ESA](https://www.esa.int/gsp/ACT/projects/gtop/)) and **GTOPX**
+([arXiv 2010.07517](https://arxiv.org/abs/2010.07517)) cannot be compared. Cassini, Messenger, Rosetta, Sagas and GTOC1
+have chemical engines: velocity changes at planets, or once per leg, in space. The objective is mostly their sum. A
+code with continuous thrust solves another problem. They could test the islands as plain functions, like BBOB does.
