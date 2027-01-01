@@ -6,6 +6,7 @@ from mgalt_stops.options import (
     CostOptions,
     DEOptions,
     GAOptions,
+    GenerativeOptions,
     IslandOptions,
     LMOptions,
     MBHOptions,
@@ -87,7 +88,8 @@ MBH = {
     "10000_800": MBHOptions(10000, 800, 175, 100, (75.0, 10.0, 2.2, 1.3), (0.13, 0.09, 0.06, 0.03)),
 }
 
-# Searches, steps. SURROGATE makes searches like those of LM that start from better places
+# Searches, steps. SURROGATE and GENERATIVE make searches like those of LM that start from better places, see
+# examples/learning_islands.py
 LM = {
     "20_40": LMOptions(20, 40),
     "40_200": LMOptions(40, 200),
@@ -95,4 +97,8 @@ LM = {
 SURROGATE = {
     "20_40": SurrogateOptions(20, 40),
     "40_200": SurrogateOptions(40, 200),
+}
+GENERATIVE = {
+    "20_40": GenerativeOptions(20, 40),
+    "40_200": GenerativeOptions(40, 200),
 }

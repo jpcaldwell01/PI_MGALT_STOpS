@@ -10,6 +10,7 @@ import numpy as np
 from mgalt_stops.config import Mission
 from mgalt_stops.islands.de import run_de
 from mgalt_stops.islands.ga import run_ga
+from mgalt_stops.islands.generative import run_generative
 from mgalt_stops.islands.island import IslandResult, IslandRun
 from mgalt_stops.islands.lm import run_lm
 from mgalt_stops.islands.mbh import run_mbh
@@ -30,6 +31,7 @@ ALGORITHMS = {
     "MBH": run_mbh,
     "LM": run_lm,
     "SURROGATE": run_surrogate,
+    "GENERATIVE": run_generative,
 }
 
 

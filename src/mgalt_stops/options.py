@@ -325,6 +325,33 @@ class SurrogateOptions(LMOptions):
 
 
 @dataclass
+class GenerativeOptions(LMOptions):
+    """The searches of the LM island, which begin with trajectories that a generative model proposes.
+
+    All options of LM apply too, but ``turn_rate`` only without the trained network.
+    """
+
+    hops: int = 0  # a new proposal is worth more than a hop from where a descent got stuck
+    trained: bool = True  # use the network that comes with the package. Otherwise random members take its place
+    learned: float = 0.5  # share of the searches that start from what a model of this run proposes, 0 for no such model
+    hidden: Sequence[int] = (64, 64)  # hidden values in each layer of the network of this run
+    training: int = 1000  # steps in which that network learns
+
+    def validate(self):
+        super().validate()
+        _check_positive(self, "training")
+        if not isinstance(self.trained, bool):
+            raise ValueError(f"trained of GENERATIVE must be True or False, not {self.trained!r}")
+        if not 0 <= self.learned <= 1:
+            raise ValueError("learned of GENERATIVE must lie between 0 and 1")
+        _check_hidden(self)
+
+    @property
+    def island(self):
+        return "GENERATIVE"
+
+
+@dataclass
 class IslandOptions:
     """Which algorithms run, in which order, and how they share solutions."""
 
@@ -361,7 +388,7 @@ class IslandOptions:
 
     def validate(self):
         for name in self.algorithms:
-            check_choice("algorithm", name, ("GA", "DE", "PSO", "MBH", "LM", "SURROGATE"))
+            check_choice("algorithm", name, ("GA", "DE", "PSO", "MBH", "LM", "SURROGATE", "GENERATIVE"))
         count = len(self.algorithms)
         sizes = [len(self.share), len(self.receive), len(self.connections), *map(len, self.connections)]
         if any(size != count for size in sizes):

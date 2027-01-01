@@ -4,7 +4,7 @@ import adapter
 import numpy as np
 import pytest
 
-ISLANDS = ("GA", "DE", "PSO", "MBH", "LM", "SURROGATE")
+ISLANDS = ("GA", "DE", "PSO", "MBH", "LM", "SURROGATE", "GENERATIVE")
 LT = ("lt_indirect", "lt_direct", "lt_direct_onoff")  # forward shooting, without flybys
 SIDES = ("indirect_5_sides", "direct_2_sides")  # with flybys on either side of the planet
 MIGRATIONS = 2
@@ -197,7 +197,7 @@ def test_starting_population(mission, name, solver_mission):
         PSO={"Npop": 40},
         MBH={"N1_Outer": 40},
         # Aimed costates do not fill their range, see test_lm.py
-        **{name: {"Npop": 40, "candidates": 1, "turn_rate": None} for name in ("LM", "SURROGATE")},
+        **{name: {"Npop": 40, "candidates": 1, "turn_rate": None} for name in ("LM", "SURROGATE", "GENERATIVE")},
     )
     population = adapter.generate_population(m, name)
     assert population.shape == (40, len(m.low))

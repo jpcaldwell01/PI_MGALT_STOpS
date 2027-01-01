@@ -13,6 +13,7 @@ from mgalt_stops.options import (
     CostOptions,
     DEOptions,
     GAOptions,
+    GenerativeOptions,
     IslandOptions,
     LMOptions,
     MBHOptions,
@@ -43,6 +44,7 @@ class Mission:
     mbh: MBHOptions | None = None
     lm: LMOptions | None = None
     surrogate: SurrogateOptions | None = None
+    generative: GenerativeOptions | None = None
     solver: str = INDIRECT  # or DIRECT; LT_INDIRECT or LT_DIRECT for a single leg
     cost: CostOptions | None = None  # default: ``presets.COST`` for the solver
     ephemeris: str = "JPL_Horizons"  # tables in this package, or 'jplEphem' to read ``ephemeris_file``
@@ -111,6 +113,7 @@ class Mission:
             self.pso,
             self.lm,
             self.surrogate,
+            self.generative,
             self.propellant,
         ):
             if options is not None:

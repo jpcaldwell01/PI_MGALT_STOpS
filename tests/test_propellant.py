@@ -53,7 +53,7 @@ def test_goal_cost_scores_are_the_costs(mission):
     assert adapter.scores_of(m, [CLOSED, OPEN], [0.5, 0.1]) == pytest.approx([0, OPEN**2])
 
 
-@pytest.mark.parametrize("island", ["GA", "DE", "PSO", "MBH", "LM", "SURROGATE"])
+@pytest.mark.parametrize("island", ["GA", "DE", "PSO", "MBH", "LM", "SURROGATE", "GENERATIVE"])
 def test_every_island_returns_and_shares_by_that_order(mission, island):
     """Every member closes with these tolerances, so all islands have to sort by propellant alone."""
     m = adapter.set_algorithms(mission("lt_direct"), islands=(island, "GA"), migrations=1)

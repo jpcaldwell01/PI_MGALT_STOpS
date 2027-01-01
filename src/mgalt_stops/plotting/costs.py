@@ -9,6 +9,7 @@ COLORS = {
     "MBH": "green",
     "LM": "orange",
     "SURROGATE": "purple",
+    "GENERATIVE": "brown",
 }
 
 

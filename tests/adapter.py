@@ -29,7 +29,7 @@ from mgalt_stops.ephemeris.spk import sample_spk
 from mgalt_stops.ephemeris.state import body_state as project_body_state
 from mgalt_stops.ephemeris.tables import Ephemeris, load_ephemeris
 from mgalt_stops.ephemeris.two_body import propagate
-from mgalt_stops.islands import best_legs, de, ga, lm, mbh, pso, surrogate
+from mgalt_stops.islands import best_legs, de, ga, generative, lm, mbh, pso, surrogate
 from mgalt_stops.islands.island import IslandRun
 from mgalt_stops.islands.population import put_best_legs, random_members
 from mgalt_stops.islands.pruning import find_clusters, prune_to_clusters  # noqa: F401  (one is used by tests)
@@ -45,6 +45,7 @@ from mgalt_stops.options import (
     CostOptions,
     DEOptions,
     GAOptions,
+    GenerativeOptions,
     IslandOptions,
     LMOptions,
     MBHOptions,
@@ -200,6 +201,10 @@ _ALGORITHMS = {
             "copies": "copies",
             "epochs": "epochs",
         },
+    ),
+    "GENERATIVE": (
+        GenerativeOptions,
+        {**_SEARCHES, "trained": "trained", "learned": "learned", "hidden": "hidden", "training": "training"},
     ),
 }
 _MISSION = {
@@ -524,11 +529,12 @@ def set_algorithms(
         },
         "LM": {"Npop": 3, "Ngen": 3, "candidates": 2, "patience": 2},
         "SURROGATE": {"Npop": 3, "Ngen": 3, "candidates": 2, "patience": 2, "pool": 4, "hidden": (8,), "epochs": 2},
+        "GENERATIVE": {"Npop": 3, "Ngen": 3, "candidates": 2, "patience": 2, "hidden": (8,), "training": 10},
     }
     for name, values in tiny.items():
         options, names = _ALGORITHMS[name]
         setattr(config, name.lower(), options(**_from_spec({**values, **changes.get(name, {})}, names)))
-    learns = {"SURROGATE"} & set(islands)
+    learns = {"SURROGATE", "GENERATIVE"} & set(islands)
     mission.problem.experience = Experience(len(mission.low)) if learns else None
     return mission
 
@@ -928,7 +934,7 @@ def remember_best_legs(mission, members, leg_costs):
     mission.problem.best_legs.remember(np.array(members), np.array(leg_costs))
 
 
-SEARCHING = ("LM", "SURROGATE")  # islands that follow the derivatives of the gaps
+SEARCHING = ("LM", "SURROGATE", "GENERATIVE")  # islands that follow the derivatives of the gaps
 
 
 def generate_population(mission, algorithm):
@@ -1114,13 +1120,17 @@ def _surrogate_searches(mission, run):
     return surrogate._ChosenStarts(run, mission.config.surrogate)
 
 
+def _generative_searches(mission, run):
+    return generative._ProposedStarts(run, mission.config.generative)
+
+
 def new_starts(mission, algorithm, count=1):
     """Candidates for the next searches of an island, (candidates * count, variables), as it is at its start."""
     if mission.problem.experience is None:
         mission.problem.experience = Experience(len(mission.low))
     run = IslandRun(mission.problem, new_rng(), empty_selection(mission), 0, 0, lambda progress: None)
     make = {"LM": lambda m, r: lm.Searches(r, m.config.lm)}
-    make |= {"SURROGATE": _surrogate_searches}
+    make |= {"SURROGATE": _surrogate_searches, "GENERATIVE": _generative_searches}
     return make[algorithm](mission, run).candidates(count)
 
 
@@ -1259,6 +1269,7 @@ def new_flow(questions, answers, hidden=(32, 32), seed=1):
 
 
 load_flow = Flow.load
+trained_flow = generative.trained_flow
 CIRCUMSTANCES, CHOICES = legs.CIRCUMSTANCES, legs.CHOICES
 
 

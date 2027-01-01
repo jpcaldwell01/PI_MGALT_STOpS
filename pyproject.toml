@@ -31,7 +31,7 @@ benchmarks = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-mgalt_stops = ["ephemeris/data/*.npz"]
+mgalt_stops = ["ephemeris/data/*.npz", "learning/data/*.npz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -13,12 +13,12 @@ class Progress:
     migrations: int
     island: int  # from 0, in the order of the mission's algorithms
     islands: int
-    algorithm: str  # 'GA', 'DE', 'PSO', 'MBH', 'LM' or 'SURROGATE'
+    algorithm: str  # 'GA', 'DE', 'PSO', 'MBH', 'LM', 'SURROGATE' or 'GENERATIVE'
     phase: str  # 'generation', or for MBH 'global search', 'global basins', 'local search', 'local basins'
     step: int  # from 1
     steps: int
     # Of this step. With the goal 'propellant' a closed trajectory counts as what it burns, see ``Problem.scores``,
-    # except in the LM and SURROGATE islands
+    # except in the LM, SURROGATE and GENERATIVE islands
     best_cost: float
     mean_cost: float
     evaluations: int  # by this island in this migration so far

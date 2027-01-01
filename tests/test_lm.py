@@ -188,7 +188,7 @@ def test_failed_integrations_do_not_stop_the_search(mission, fails):
     assert result.costs[0] == result.all_costs.min()
 
 
-@pytest.mark.parametrize("island", ["LM", "SURROGATE"])
+@pytest.mark.parametrize("island", ["LM", "SURROGATE", "GENERATIVE"])
 def test_island_respects_pruned_limits(mission, island):
     m = adapter.set_algorithms(mission("indirect_1"), islands=(island,), migrations=0)
     gene = m.tof_index(0)

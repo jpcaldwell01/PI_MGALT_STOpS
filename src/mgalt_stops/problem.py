@@ -18,7 +18,7 @@ from mgalt_stops.solvers.layout import GeneLayout
 from mgalt_stops.solvers.result import Evaluation
 from mgalt_stops.solvers.setup import FORWARD_ONLY, SolverSetup
 
-LEARNING = ("SURROGATE",)  # islands that need the experience of the others
+LEARNING = ("SURROGATE", "GENERATIVE")  # islands that need the experience of the others
 
 
 @dataclass
