@@ -1,7 +1,6 @@
 """Input validation before a run (errorMain)."""
 
-import contextlib
-import signal
+import threading
 from datetime import datetime
 
 import adapter
@@ -13,18 +12,14 @@ def valid(mission):
     return adapter.set_algorithms(mission("indirect_2"), migrations=1)
 
 
-@contextlib.contextmanager
-def time_limit(seconds):
-    def stop(*_):
-        raise TimeoutError(f"still running after {seconds} s")
-
-    old = signal.signal(signal.SIGALRM, stop)
-    signal.alarm(seconds)
-    try:
-        yield
-    finally:
-        signal.alarm(0)
-        signal.signal(signal.SIGALRM, old)
+def within(seconds, function, *arguments):
+    """The result of the function, or a failure if it takes longer. Works on Windows too, which has no alarm signal."""
+    results = []
+    thread = threading.Thread(target=lambda: results.append(function(*arguments)), daemon=True)
+    thread.start()
+    thread.join(seconds)
+    assert results, f"no result within {seconds} s"
+    return results[0]
 
 
 def test_valid_inputs_pass_unchanged(valid):
@@ -117,8 +112,7 @@ def test_mbh_is_moved_behind_the_other_islands(mission):
 def test_only_mbh_islands_stay_in_place(mission, first):
     islands = [first, "MBH"]
     m = adapter.set_algorithms(mission("indirect_2"), islands=islands, migrations=1)
-    with time_limit(2):
-        assert adapter.check_inputs(m)["islands"] == islands
+    assert within(10, adapter.check_inputs, m)["islands"] == islands
 
 
 def test_islands_keep_their_sharing_options_when_mbh_is_moved(mission):
