@@ -14,7 +14,8 @@ What stays as in a mission, because it is part of the algorithms:
 - MBH only explores basins of feasible members. A function has no match point, so every member is feasible.
 - An island that has done its generations stops. ``search`` then starts it again, until the budget is spent.
 
-The surrogate island cannot be used: it learns the gaps at the match points, which a function does not have.
+The LM, surrogate and generative islands cannot be used. LM follows the derivatives of the gaps at the match points,
+which a function does not have, and the other two only choose where LM searches start.
 """
 
 from types import SimpleNamespace
