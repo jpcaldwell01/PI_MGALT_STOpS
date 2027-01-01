@@ -13,6 +13,7 @@ class Experience:
         return sum(len(costs) for costs in self._costs)
 
     def add(self, starts, ends, costs):
+        """Add descents, one in each row. Those without a cost are left out."""
         solved = np.isfinite(costs)
         for kept, new in ((self._starts, starts), (self._ends, ends), (self._costs, costs)):
             kept.append(np.array(new[solved]))

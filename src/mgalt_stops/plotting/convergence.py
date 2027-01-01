@@ -60,6 +60,7 @@ def draw_costs(by_evaluations, by_round, result):
 
 
 def draw_propellant(by_evaluations, by_round, result):
+    """What closed trajectories burn, and the result of the second stage as a star."""
     _draw(by_evaluations, by_round, result, 0, np.nextafter(1, 0))
     for axes in filter(None, (by_evaluations, by_round)):
         percent_axis(axes.yaxis)
@@ -136,6 +137,7 @@ def _draw(by_evaluations, by_round, result, low, high):
 
 
 def _draw_rounds(by_round, rounds, turns):
+    """The lowest score of each island at the end of each round."""
     by_round.set_title("Result of each round")
     count = len(rounds)
     for i, (name, found) in enumerate(rounds.items()):

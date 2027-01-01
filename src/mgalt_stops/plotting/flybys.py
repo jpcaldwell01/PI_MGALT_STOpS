@@ -53,6 +53,7 @@ def hyperbola(flyby, size):
 
 
 def draw_flyby(axes, flyby):
+    """The path around one planet, in the colors of the legs before and after it. Dashed: without the planet."""
     encounter, leg = flyby.encounter, flyby.encounter.number - 2
     path = hyperbola(flyby, SIZE * 1.5)
     half = len(path) // 2
@@ -77,6 +78,7 @@ def draw_flyby(axes, flyby):
 
 
 def write_numbers(axes, flyby):
+    """The table below the path."""
     axes.axis("off")
     change = flyby.speed_after - flyby.speed_before
     rows = [

@@ -48,6 +48,7 @@ FIRST_SEED, LAST_SEED = 2000, 2020  # the last one is not included
 
 
 def build(name, setting, scale, parallel):
+    """A mission with a setting of the tolerance. ``scale`` multiplies generations, members and tries of all islands."""
     mission = missions()[name]
     if name.endswith("_5"):  # its own settings take minutes
         short = missions()["indirect_2"]
@@ -146,6 +147,7 @@ def find_scale(run_all, name, setting, budget, target):
 
 
 def run(file, names, settings, budgets, seeds, jobs):
+    """Run what is not in the file yet, and add it."""
     done = {(row["mission"], row["setting"], row["budget"], row["seed"]) for row in read(file)}
     with ProcessPoolExecutor(jobs) as pool:
 
@@ -174,6 +176,7 @@ def run(file, names, settings, budgets, seeds, jobs):
 
 
 def report(file):
+    """Print a table for every mission and budget."""
     rows = read(file)
     for budget in BUDGETS:
         for name in dict.fromkeys(row["mission"] for row in rows if row["budget"] == budget):
@@ -212,6 +215,7 @@ def _line(setting, runs, present):
 
 
 def main():
+    """Read the command line."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     runs = commands.add_parser("run", help="run the comparison and add the results to a file")

@@ -96,6 +96,7 @@ def _draw_track(axes, track, leg, strongest, scale, closer):
 
 
 def _draw_matches(axes, flight):
+    """Where the arcs of each leg meet, and in red the gaps if they do not."""
     for leg, gap in zip(flight.tracks, flight.gaps, strict=True):
         if flight.closed:
             if len(leg) == 2:
@@ -106,6 +107,7 @@ def _draw_matches(axes, flight):
 
 
 def _draw_labels(axes, flight, orbits, size, closer, width):
+    """Planets with their numbers, and the names of the orbits. ``width`` of the axes in points."""
     placer = Placer(width / (2 * size))
     placer.boxes.append((0, 0, 14, 14))  # the Sun
     for encounter in flight.encounters:

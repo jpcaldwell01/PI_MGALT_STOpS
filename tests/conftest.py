@@ -1,3 +1,5 @@
+"""Shared by all tests: no windows, fixed random numbers, and missions that are built only once."""
+
 import json
 import os
 
@@ -11,11 +13,13 @@ import pytest  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def seed():
+    """The same state of numpy's global random numbers for every test."""
     np.random.seed(20201101)
 
 
 @pytest.fixture(autouse=True)
 def close_figures():
+    """Figures take memory until they are closed."""
     yield
     import matplotlib.pyplot as plt
 

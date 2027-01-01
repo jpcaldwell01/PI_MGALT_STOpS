@@ -1,4 +1,12 @@
-"""Differential evolution island."""
+"""Differential evolution island.
+
+Every member gets a trial: another member, moved by the scaled difference of two more. While the members are far apart
+these differences are large, and as they gather the steps become smaller by themselves. The better of all members and
+trials go on.
+
+Section 3.2 of the thesis, after K. V. Price, R. M. Storn and J. A. Lampinen, Differential Evolution: A Practical
+Approach to Global Optimization.
+"""
 
 import numpy as np
 
@@ -14,6 +22,8 @@ PRUNING_MIGRATION = 1  # the round after which the limits are pruned
 
 
 def run_de(run: IslandRun) -> IslandResult:
+    """One turn of the island. After its turn in the second round it also does the cluster pruning, if the mission asks
+    for it."""
     problem, options = run.problem, run.problem.mission.de
     members = run.add_shared(random_members(problem, run.rng, options.population))
     best = BestSolutions(*members.shape, problem.setup.legs)
@@ -63,6 +73,7 @@ def _base_indices(rng, count):
 
 
 def _trial(problem, rng, members, target, base, base_vector):
+    """A mutant, Eq. 3.1 of the thesis, mixed with the member ``target`` variable by variable."""
     options, genes = problem.mission.de, members.shape[1]
     first = _other_member(rng, len(members), (target, base))
     second = _other_member(rng, len(members), (target, base, first))
@@ -77,6 +88,7 @@ def _trial(problem, rng, members, target, base, base_vector):
 
 
 def _other_member(rng, count, taken):
+    """Index of a random member that is not in ``taken``."""
     choice = random_int(rng, 0, count - 1)
     while choice in taken:
         choice = random_int(rng, 0, count - 1)
@@ -90,6 +102,7 @@ def survivors(options, rng, members, costs, leg_costs):
 
 
 def _order_of_survival(options, rng, costs):
+    """Indices of the members, those that go on first."""
     if options.survival_method == "natural_selection":
         return np.argsort(costs)
     if options.survival_method == "weighted_random":

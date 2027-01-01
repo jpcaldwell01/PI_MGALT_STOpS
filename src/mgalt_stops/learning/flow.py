@@ -43,9 +43,8 @@ class Flow:
         cross in the same place.
         """
         self.question_scale, self.answer_scale = _scale_of(questions), _scale_of(answers)
-        copies = -(
-            -batch // len(answers)
-        )  # few examples fill a batch several times, each time with other random points
+        # Few examples fill a batch several times, each time with other random points
+        copies = -(-batch // len(answers))
         questions = np.repeat(self._scaled(questions), copies, axis=0)
         ends = np.repeat(_apply(self.answer_scale, answers), copies, axis=0)
         epochs, error = max(1, round(steps / (len(ends) // batch))), np.nan
@@ -70,6 +69,7 @@ class Flow:
         return mean + spread * points
 
     def _scaled(self, questions):
+        """Questions in standard deviations from the mean, limited to ``FARTHEST``."""
         return np.clip(_apply(self.question_scale, questions), -FARTHEST, FARTHEST)
 
     def save(self, path: Path, **notes):
@@ -119,9 +119,11 @@ def _clock(times):
 
 
 def _scale_of(values):
+    """Mean and standard deviation of each column."""
     return values.mean(axis=0), np.maximum(values.std(axis=0), 1e-3)
 
 
 def _apply(scale, values):
+    """Values with a mean of 0 and a standard deviation of 1."""
     mean, spread = scale
     return (values - mean) / spread

@@ -25,10 +25,12 @@ class Monitor:
         self._safely(self.close, kind is not None)
 
     def _follow(self, progress):
+        """What a step of the run leads to."""
         self.tracker.update(progress)
         self.show()
 
     def _safely(self, work, *arguments):
+        """Do ``work``. After its first error, report that once and do nothing any more."""
         if self.failed:
             return
         try:

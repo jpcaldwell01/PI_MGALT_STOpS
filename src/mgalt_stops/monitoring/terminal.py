@@ -38,6 +38,7 @@ class TerminalView(Monitor):
         self._part = None
 
     def show(self):
+        """Draw the line again, if the island or its phase is new or the last time is long enough ago."""
         latest, now = self.tracker.latest, self.tracker.now
         part = latest.migration, latest.island, latest.phase
         if part == self._part and now - self._shown < self.interval:
@@ -61,15 +62,18 @@ class TerminalView(Monitor):
         return len(text)
 
     def flush(self):
+        """``logging`` calls this after every message."""
         self.stream.flush()
 
     def _draw(self, line):
+        """Replace what is in the line, and cover the rest of a longer one."""
         if line != self.line:
             self.stream.write("\r" + line.ljust(len(self.line)) + ("" if line else "\r"))
             self.stream.flush()
             self.line = line
 
     def _width(self):
+        """Width of the terminal [characters]."""
         try:
             return os.get_terminal_size(self.stream.fileno()).columns or USUAL_WIDTH
         except (OSError, ValueError, AttributeError):

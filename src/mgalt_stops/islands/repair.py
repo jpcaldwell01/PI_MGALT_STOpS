@@ -38,6 +38,7 @@ def repair_members(problem, members):
 
 
 def round_switches(space, member):
+    """Make each switch 0 or 1. Changes ``member``."""
     member[space.switches] = np.round(member[space.switches])
 
 

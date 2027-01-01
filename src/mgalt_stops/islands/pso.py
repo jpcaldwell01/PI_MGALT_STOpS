@@ -1,4 +1,10 @@
-"""Particle swarm island."""
+"""Particle swarm island.
+
+The members fly through the search space like bees that look for nectar. Each one is pulled to the best place it has
+found itself, and to the best one that some others, its informants, have told it about.
+
+Section 3.3 of the thesis, after M. Clerc, Particle Swarm Optimization.
+"""
 
 import numpy as np
 
@@ -31,6 +37,7 @@ class Swarm:
 
 
 def run_pso(run: IslandRun) -> IslandResult:
+    """One turn of the island. It always begins with a new swarm."""
     problem, options = run.problem, run.problem.mission.pso
     swarm = Swarm(problem, run.rng)
     swarm.positions = run.add_shared(swarm.positions)

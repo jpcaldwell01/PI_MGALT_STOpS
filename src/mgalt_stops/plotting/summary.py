@@ -22,6 +22,7 @@ SIZE = 14, 10  # [inches]
 
 @styled
 def plot_summary(result, new_figure=plt.figure):
+    """Trajectory, itinerary, thrust, mass, convergence and the main numbers."""
     flight = describe_flight(result.problem, result.best)
     views = flight.views
     figure = new_figure(figsize=SIZE, layout="constrained")
@@ -44,6 +45,7 @@ def plot_summary(result, new_figure=plt.figure):
 
 
 def _histories(figure, place, flight, draws, width):
+    """Some of the panels of the time history, smaller."""
     rows = place.subgridspec(len(draws) + 1, 1, height_ratios=[0.16] + [1] * len(draws))
     planets = figure.add_subplot(rows[0])
     draw_planets(planets, flight, width, names=False)
@@ -57,6 +59,7 @@ def _histories(figure, place, flight, draws, width):
 
 
 def _convergence(figure, place, result):
+    """The convergence without its panel for the rounds."""
     goal = result.problem.goal == "propellant"
     if not result.islands:
         return
@@ -76,6 +79,7 @@ def _convergence(figure, place, result):
 
 
 def _facts(axes, result):
+    """The column with the main numbers."""
     mission, best = result.problem.mission, result.best
     thrust = mission.thrust
     engine = {"constant": "on at full thrust or off", "variable": "throttled", "equation": "solar electric"}
@@ -102,6 +106,7 @@ def _facts(axes, result):
 
 
 def run_time(seconds):
+    """Like '5.3 s', '12 min' or '2 h 05 min'."""
     if seconds < 100:
         return f"{seconds:.1f} s"
     minutes = round(seconds / 60)

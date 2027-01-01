@@ -112,6 +112,7 @@ def build(name, islands, scale, parallel):
 
 
 def _variant(islands, algorithm):
+    """Options that make a set different from others with the same islands."""
     return VARIANTS.get(islands, {}) if algorithm in SETS[islands] else {}
 
 
@@ -149,6 +150,7 @@ def families(problem, members):
 
 
 def run_once(arguments):
+    """One optimization and the numbers that the report compares. ``arguments`` is one tuple, for the process pool."""
     name, islands, scale, seed, parallel = arguments
     lm.KEEP = 100_000  # closed trajectories of an island, to count them all
     first = FirstClosing()
@@ -172,6 +174,7 @@ def run_once(arguments):
 
 
 def mean(rows, key):
+    """Average of a number over some runs."""
     return float(np.mean([row[key] for row in rows]))
 
 
@@ -187,6 +190,7 @@ def find_scale(run_all, name, islands, budget, target):
 
 
 def run(file, missions, sets, budgets, seeds, jobs, effort):
+    """Run what is not in the file yet, and add it."""
     done = {(row["mission"], row["set"], row["budget"], row["seed"]) for row in read(file) if row["effort"] == effort}
     with ProcessPoolExecutor(jobs) as pool:
 
@@ -225,6 +229,7 @@ def run(file, missions, sets, budgets, seeds, jobs, effort):
 
 
 def read(file):
+    """All results in a file, or none if there is no file yet."""
     return [json.loads(line) for line in file.read_text().splitlines()] if file.exists() else []
 
 
@@ -238,6 +243,7 @@ MEASURES = (
 
 
 def report(file, reference):
+    """Print a table for every mission and budget, with each set against the ``reference``."""
     rows = read(file)
     groups = {}
     for row in rows:
@@ -269,10 +275,12 @@ def report(file, reference):
 
 
 def _first(group):
+    """Key of the first closing in the unit of the budget."""
     return f"first_{group[0]}"
 
 
 def _pairs(runs, others, key):
+    """The results of the seeds that both sets have (seeds, 2)."""
     seeds = sorted(runs.keys() & others.keys())
     return np.array([[runs[seed][key], others[seed][key]] for seed in seeds]).reshape(-1, 2)
 
@@ -294,6 +302,7 @@ def holm(chances):
 
 
 def _cell(runs, others, key, better, p):
+    """Median, and how many seeds are better and worse than the reference."""
     cell = f"{np.median([row[key] for row in runs.values()]):.4g}"
     if p is not None:
         pairs = better * _pairs(runs, others, key)
@@ -302,6 +311,7 @@ def _cell(runs, others, key, better, p):
 
 
 def main():
+    """Read the command line."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     runs = commands.add_parser("run", help="run the comparison and add the results to a file")

@@ -1,4 +1,9 @@
-"""Memory of the best legs found so far, and reuse of them in new members."""
+"""Memory of the best legs found so far, and reuse of them in new members.
+
+This is Best Leg Tracking, sections 6.2.1 and 6.3 of the thesis. A member with one good and one bad leg has a high
+cost, so an algorithm drops it, and its good leg with it. The memory keeps the 100 best of each leg, of all islands
+together.
+"""
 
 import numpy as np
 
@@ -15,6 +20,7 @@ class BestLegs:
         self.leg_costs: list[list[np.ndarray]] = [[] for _ in range(legs)]
 
     def remember(self, members, leg_costs):
+        """Keep the members whose legs are cheaper than the most expensive ones in the memory."""
         for leg, (kept, kept_costs) in enumerate(zip(self.members, self.leg_costs, strict=True)):
             worst = _most_expensive(kept_costs, leg)
             for member, costs in zip(members, leg_costs, strict=True):
@@ -33,6 +39,7 @@ class BestLegs:
 
 
 def _most_expensive(kept_costs, leg):
+    """Index of the remembered member in which ``leg`` costs most, or None if the memory is empty."""
     return max(range(len(kept_costs)), key=lambda i: kept_costs[i][leg], default=None)
 
 

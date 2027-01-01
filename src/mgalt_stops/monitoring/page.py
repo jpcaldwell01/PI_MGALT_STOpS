@@ -48,6 +48,7 @@ class LivePage(Monitor):
         self._replace(self._page("Starting"))
 
     def show(self):
+        """Write the page again, if it is time."""
         if self.tracker.now >= self._next:
             self._write("Running")
 
@@ -60,10 +61,12 @@ class LivePage(Monitor):
         self._write("Finished", result)
 
     def close(self, stopped):
+        """Write the last page, unless ``finish`` has done so."""
         if not self._ended:
             self._write("Stopped" if stopped else "Finished")
 
     def _write(self, state, result=None):
+        """Make the page and replace the file, and plan the next time."""
         start = time.perf_counter()
         text = self._page(state, result)
         try:
@@ -89,6 +92,7 @@ class LivePage(Monitor):
                 time.sleep(PAUSE)
 
     def _page(self, state, result=None):
+        """The whole page as HTML. ``state`` is 'Starting', 'Running', 'Finished' or 'Stopped'."""
         tracker = self.tracker
         mission = tracker.latest.problem.mission if tracker.latest and tracker.latest.problem else self.mission
         name = " → ".join(mission.bodies) if mission else "Search for a trajectory"
@@ -111,6 +115,7 @@ class LivePage(Monitor):
         )
 
     def _trajectory(self, tracker, result):
+        """The section with the best trajectory. It is only drawn again when there is a better one."""
         best = result.best if result else tracker.trajectory()
         if best is None or not best.legs:
             return ""
@@ -123,6 +128,7 @@ class LivePage(Monitor):
 
 
 def _numbers(tracker, state, result):
+    """The progress bar and the tiles with numbers."""
     latest = tracker.latest
     score, closed, evaluations, seconds = tracker.score, tracker.closed, tracker.evaluations, tracker.elapsed
     if result:
@@ -178,6 +184,7 @@ def _rounds(tracker, running):
 
 
 def _turn_time(seconds):
+    """Duration of a turn of an island, with tenths if it is short."""
     return f"{seconds:.1f} s" if seconds < 9.95 else clock_time(seconds)
 
 
@@ -188,6 +195,7 @@ LEFT, RIGHT, TOP, BOTTOM = 62, 30, 22, 40  # around the axes
 
 
 def _convergence(tracker):
+    """One chart, or two with the goal 'propellant': one for open and one for closed trajectories."""
     if tracker.goal != "propellant":
         return _chart(tracker, "Lowest cost of each island in each round", "Cost", 0, math.inf)
     charts = _chart(tracker, "Lowest cost, while nothing is closed", "Cost", 1, math.inf)
@@ -263,6 +271,7 @@ def _chart(tracker, title, label, low, high):
 
 
 def _power(value):
+    """A tick of a logarithmic axis, like 0.1 or 1e-08."""
     return f"{value:g}" if 0.01 <= value <= 1000 else f"1e{round(math.log10(value))}"
 
 
@@ -291,6 +300,7 @@ BADGE = 9  # radius
 
 
 def _flight_section(flight):
+    """The trajectory in one or two views, with the dates of the planets."""
     views = [
         _view(flight, size, flight.views[i + 1] if i + 1 < len(flight.views) else 0)
         for i, size in enumerate(flight.views)
@@ -305,6 +315,8 @@ def _flight_section(flight):
 
 
 def _view(flight, size, closer):
+    """The trajectory as far as ``size`` from the Sun [AU]. ``closer`` is the size of the view inside this one, or 0."""
+
     def at(points):
         return np.asarray(points) * (1, -1) * VIEW / 2 / size + VIEW / 2
 

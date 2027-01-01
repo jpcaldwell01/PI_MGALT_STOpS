@@ -24,6 +24,7 @@ def plot_leg_costs(result, new_figure=plt.figure):
 
 
 def _islands(result):
+    """Name and leg costs (members, legs) of every island in the last round, without failed integrations."""
     for name, island in zip(result.problem.mission.islands.algorithms, result.islands[-1], strict=True):
         costs = island.all_leg_costs
         yield name, np.maximum(costs[np.all(costs < HIGHEST, axis=1)], LOWEST)
@@ -37,6 +38,7 @@ def _quantity(result):
 
 
 def _plot_pairs(result, new_figure):
+    """A panel for each island: the cost of the second leg against that of the first."""
     islands = list(_islands(result))
     bodies = result.problem.mission.bodies
     quantity, closed = _quantity(result)

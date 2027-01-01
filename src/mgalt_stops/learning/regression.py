@@ -38,11 +38,13 @@ class Regression:
             self.fits.append((network, *_least_squares(_features(network, inputs), targets)))
 
     def __call__(self, inputs) -> np.ndarray:
+        """Predictions for rows of inputs: the average of all copies."""
         inputs = np.asarray(inputs, FLOAT)
         return np.mean([_features(net, inputs) @ weights + offset for net, weights, offset in self.fits], axis=0)[:, 0]
 
 
 def _features(network, inputs):
+    """The inputs and the hidden values, which the prediction is a weighted sum of."""
     return inputs if network is None else np.hstack((inputs, network.hidden(inputs)))
 
 

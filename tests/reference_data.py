@@ -1,3 +1,5 @@
+"""The stored values that the solvers and helpers must reproduce, and which of them count after a bug fix."""
+
 import json
 from pathlib import Path
 

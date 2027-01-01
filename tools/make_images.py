@@ -21,10 +21,13 @@ SIZE = 1040, 1350  # of the live page [pixels]
 
 
 class Enough(Exception):
+    """Stops a run from the inside, when there is enough to see."""
+
     pass
 
 
 def main(browser=None):
+    """Make all images. Without a ``browser``, the picture of the live page stays as it is."""
     FOLDER.mkdir(parents=True, exist_ok=True)
     least_propellant = get_mission("MGALT_STOpS_T2_DIR_SHORT")
     least_propellant.goal = "propellant"
@@ -37,10 +40,12 @@ def main(browser=None):
 
 
 def save(name, figure):
+    """Write a figure to the folder of the images."""
     figure.savefig(FOLDER / f"{name}.png", dpi=DPI)
 
 
 def picture_of_live_page(browser):
+    """Stop a run in its second round, and let a browser without a window take a picture of the page."""
     with tempfile.TemporaryDirectory() as folder:
         page = LivePage(Path(folder) / "run.html", interval=0)
 

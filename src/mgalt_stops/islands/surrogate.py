@@ -29,15 +29,19 @@ COSTS = 1, 1e8  # all lower costs count as closed, and all higher ones as equall
 
 
 def run_surrogate(run: IslandRun) -> IslandResult:
+    """One turn of the island."""
     return run_searches(_ChosenStarts(run, run.problem.mission.surrogate))
 
 
 class _ChosenStarts(Searches):
+    """Searches that start from the candidates that the model likes best."""
+
     def __init__(self, run, options):
         self.model, self.learned = Regression(options.hidden, options.copies, run.rng), 0
         super().__init__(run, options)
 
     def candidates(self, searches):
+        """``options.candidates`` members for each new search, the best of ``options.pool`` by the model."""
         problem, options, rng = self.problem, self.options, self.run.rng
         self._learn()
         if not self.learned:

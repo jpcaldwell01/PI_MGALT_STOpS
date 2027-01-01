@@ -6,6 +6,7 @@ from mgalt_stops.progress import Progress
 
 
 def show(progress: Progress):
+    """Print the lowest cost of each step. This is where your own code goes."""
     print(f"{progress.algorithm:3} {progress.phase} {progress.step}/{progress.steps}: {progress.best_cost:.4g}")
 
 

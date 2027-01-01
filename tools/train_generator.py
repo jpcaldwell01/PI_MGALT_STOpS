@@ -60,6 +60,7 @@ HELD_OUT = {mission.bodies for mission in MISSIONS.values() if mission.legs > 1}
 
 
 def random_mission(rng) -> Mission:
+    """A mission like those that people fly, or try to. Most of them cannot be flown."""
     while True:
         bodies = [_pick(rng, FIRST)]
         for _ in range(rng.choice(LEGS)):
@@ -97,10 +98,12 @@ def random_mission(rng) -> Mission:
 
 
 def _pick(rng, chances):
+    """A random body, with the ``chances`` of each."""
     return str(rng.choice(list(chances), p=np.array(list(chances.values())) / sum(chances.values())))
 
 
 def _between(rng, limits):
+    """A random number between two limits, even on a logarithmic scale."""
     return np.exp(rng.uniform(*np.log(limits)))
 
 
@@ -115,6 +118,7 @@ def _hohmann(first, second):
 
 
 def _flight_times(pair):
+    """Shortest and longest flight time between two planets, as a share of that of Hohmann's transfer."""
     return OUTER_FLIGHT_TIMES if max(map(_distance, pair)) > 2 else FLIGHT_TIMES
 
 
@@ -126,6 +130,7 @@ class _TrainingSearches(Searches):
         super().__init__(run, options)
 
     def candidates(self, searches):
+        """Random members, or those that the network steers."""
         if self.flow is None:
             return super().candidates(searches)
         problem, rng = self.problem, self.run.rng
@@ -185,6 +190,7 @@ def read(folder):
 
 
 def main():
+    """Make random missions in two rounds, train a network after each, and save the last one."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--missions", nargs=2, type=int, default=(3000, 6000), help="in the first and second round")

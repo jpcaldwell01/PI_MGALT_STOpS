@@ -158,6 +158,7 @@ def _fly(states, steps, pushes, flows, directions):
 
 @compiled
 def _rates(state, push, flow):
+    """As ``solvers.eom.indirect_rates``, without the angle, and with limits that keep useless arcs from failing."""
     l1, l2, l3 = _limited(state[0], -1.0, 1.0), _limited(state[1], -1.0, 1.0), _limited(state[2], -1.0, 1.0)
     radius, radial, tangential, mass = max(state[3], 0.05), state[4], state[5], max(state[6], 1.0)
     size = np.hypot(l1, l2) + 1e-15
@@ -176,6 +177,7 @@ def _rates(state, push, flow):
 
 @compiled
 def _limited(value, low, high):
+    """A value, or the limit that it is beyond."""
     return min(max(value, low), high)
 
 

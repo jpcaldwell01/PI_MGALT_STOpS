@@ -43,6 +43,7 @@ def duty_cycle(tracks):
 
 
 def mark_planets(axes, flight):
+    """A vertical line at the date of every planet."""
     for date in to_days(flight.dates):
         axes.axvline(date, color=SOFT, linewidth=0.8, zorder=1)
 
@@ -95,12 +96,14 @@ def _rows(x, lengths):
 
 
 def _draw(axes, flight, quantity):
+    """One line for each arc. ``quantity`` takes it from a ``Track``."""
     for i, leg in enumerate(flight.tracks):
         for track in leg:
             axes.plot(to_days(track.dates), quantity(track), color=leg_color(i), linewidth=2, gid=f"leg {i + 1}")
 
 
 def draw_thrust(axes, flight, unit="Thrust (N)"):
+    """Thrust [N], filled below. Dashed, if the engine is not always at its limit: the most that it can give."""
     tracks = [track for leg in flight.tracks for track in leg]
     share, limited = duty_cycle(tracks), any(np.any(track.thrust != track.available) for track in tracks)
     solar = any(np.ptp(track.available) > 0 for track in tracks)
@@ -144,6 +147,7 @@ def draw_angle(axes, flight):
 
 
 def draw_mass(axes, flight):
+    """Mass of the spacecraft [kg]."""
     _draw(axes, flight, lambda track: track.mass)
     start, end = flight.tracks[0][0].mass[0], flight.tracks[-1][-1].mass[-1]
     axes.set_title(
@@ -154,12 +158,14 @@ def draw_mass(axes, flight):
 
 
 def draw_radius(axes, flight):
+    """Distance from the Sun [AU]."""
     _draw(axes, flight, lambda track: track.radius)
     axes.set_title("Distance from the Sun", fontweight="normal")
     axes.set_ylabel("Distance (AU)")
 
 
 def draw_speed(axes, flight):
+    """Speed around the Sun [km/s]."""
     _draw(axes, flight, lambda track: track.speed)
     axes.set_title("Speed around the Sun. Flybys change it at once", fontweight="normal")
     if len(flight.tracks) == 1:

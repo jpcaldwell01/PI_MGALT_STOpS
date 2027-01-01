@@ -53,10 +53,12 @@ TRIES = 10  # to find the variables that stop at their limits
 
 
 def run_lm(run: IslandRun) -> IslandResult:
+    """One turn of the island."""
     return run_searches(Searches(run, run.problem.mission.lm))
 
 
 def run_searches(searches: "Searches") -> IslandResult:
+    """One turn of any island that is made of ``Searches``."""
     run, options = searches.run, searches.options
     for step in range(options.steps):
         searches.step()
@@ -323,6 +325,7 @@ def _solve(matrices, right):
 
 
 def _times(matrices, vectors):
+    """Product of each matrix with its vector."""
     return (matrices @ vectors[:, :, None])[:, :, 0]
 
 

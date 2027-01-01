@@ -1,9 +1,12 @@
 """Monotonic basin hopping island.
 
-A global search evaluates many random members. If the arcs of a member meet closely enough
-it is feasible, and the basin around it is explored by small random changes. A local search
-then repeats this with new members around the best basins. With forward shooting, a member is
-feasible if the trajectory passes through the sphere of influence of its target.
+A global search evaluates many random members. If the arcs of a member meet closely enough it is feasible, and the
+basin around it is explored by small random changes. A local search then repeats this with new members around the best
+basins. With forward shooting, a member is feasible if the trajectory passes through the sphere of influence of its
+target.
+
+Section 3.4 of the thesis, which brought it to STOpS with Malloy's version, after J. Englander, B. Conway and T.
+Williams. Without a feasible member this is only a random search.
 """
 
 import numpy as np
@@ -27,6 +30,7 @@ PATH_POINTS = 400  # of a trajectory, to see whether it passes its target
 
 
 def run_mbh(run: IslandRun) -> IslandResult:
+    """One turn of the island."""
     problem, options = run.problem, run.problem.mission.mbh
     members = random_members(problem, run.rng, options.global_members)
     members = run.add_shared(put_best_legs(problem, run.rng, members))
@@ -134,6 +138,7 @@ def perturb(problem, rng, member, percent):
 
 
 def _is_feasible(problem, result, tolerance):
+    """Whether one leg is feasible, or every one if the options say so."""
     legs = feasible_legs(problem, result, tolerance)
     return all(legs) if problem.mission.mbh.all_legs_feasible else any(legs)
 

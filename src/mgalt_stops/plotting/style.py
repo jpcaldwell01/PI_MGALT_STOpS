@@ -72,6 +72,7 @@ def to_days(julian_dates):
 
 
 def date_axis(axes):
+    """Dates with as little text as possible."""
     locator = mdates.AutoDateLocator(minticks=4, maxticks=9)
     axes.xaxis.set_major_locator(locator)
     axes.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator, show_offset=False))
@@ -84,6 +85,7 @@ def log_axis(axis, ticks=9):
 
 
 def percent_axis(axis):
+    """Write shares as percent."""
     axis.set_major_formatter(FuncFormatter(lambda value, _: f"{100 * value:g} %"))
 
 
@@ -147,8 +149,10 @@ class Placer:
         return offset
 
     def _inside(self, box):
+        """Whether a box is inside the axes."""
         return self.size is None or all(box[i + 2] / 2 <= box[i] <= self.size[i] - box[i + 2] / 2 for i in range(2))
 
 
 def _overlap(one, other):
+    """Whether two boxes cover each other. They are (x, y, width, height), with x and y in their middle."""
     return abs(one[0] - other[0]) < (one[2] + other[2]) / 2 and abs(one[1] - other[1]) < (one[3] + other[3]) / 2

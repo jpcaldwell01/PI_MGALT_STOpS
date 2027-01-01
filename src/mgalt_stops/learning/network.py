@@ -85,6 +85,8 @@ def bend(values):
 
 @compiled
 def _train(weights, biases, means, bias_means, steps, inputs, targets, orders, batch, rates):
+    """All steps of a training. Changes the weights, biases and averages. Returns the mean squared error of the last
+    epoch."""
     batches = len(inputs) // batch
     slopes, bias_slopes = [np.empty_like(w) for w in weights], [np.empty_like(b) for b in biases]
     error = 0.0
@@ -139,6 +141,7 @@ def _bend_in_place(values):
 
 @compiled
 def _adam(parameters, gradient, means, step, rate):
+    """One step of Adam for the weights or biases of a layer, ``parameters``. ``step`` counts from 1."""
     first, second, tiny = np.float32(0.1), np.float32(0.001), np.float32(1e-8)
     # The averages start at zero, which makes them too small in the first steps
     first_correction = np.float32(1 / (1 - 0.9**step))

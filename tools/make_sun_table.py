@@ -23,6 +23,7 @@ ROUNDING = 2e-15  # relative, of one subtraction and one addition
 
 
 def sun_table(jd):
+    """The table of the Sun [km, km/s] at the Julian dates ``jd``, from the ephemeris file."""
     from jplephem.spk import SPK
 
     with SPK.open(str(FILE)) as kernel:
@@ -50,6 +51,7 @@ def check(expected):
 
 
 def main():
+    """Write the table, unless asked only to check, and check it."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="write nothing")
     with np.load(DATA / "Earth.npz") as earth:

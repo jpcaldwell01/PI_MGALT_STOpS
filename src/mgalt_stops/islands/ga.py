@@ -1,4 +1,11 @@
-"""Genetic algorithm island."""
+"""Genetic algorithm island.
+
+Good members have children, which mix the variables of two parents. A few children are replaced by random members, so
+that the search does not get stuck.
+
+Section 3.1 of the thesis, after D. E. Goldberg, Genetic Algorithms in Search, Optimization, and Machine Learning, and
+R. L. and S. E. Haupt, Practical Genetic Algorithms.
+"""
 
 import numpy as np
 
@@ -13,6 +20,7 @@ DIGITS = 1000  # variables are mated as binary numbers with 3 decimals
 
 
 def run_ga(run: IslandRun) -> IslandResult:
+    """One turn of the island."""
     problem, options = run.problem, run.problem.mission.ga
     members = run.add_shared(random_members(problem, run.rng, options.population))
     best = BestSolutions(*members.shape, problem.setup.legs)

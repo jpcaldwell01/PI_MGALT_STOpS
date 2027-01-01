@@ -46,6 +46,7 @@ def differences(body):
 
 
 def main():
+    """Write the tables, unless asked only to check, and compare them with the yearly files."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="write nothing")
     if not parser.parse_args().check:

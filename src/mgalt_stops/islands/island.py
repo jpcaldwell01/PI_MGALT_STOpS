@@ -48,6 +48,7 @@ class IslandRun:
 
     @property
     def options(self):
+        """The ``IslandOptions`` of the mission."""
         return self.problem.mission.islands
 
     def add_shared(self, members):
@@ -71,10 +72,12 @@ class IslandRun:
         self.convergence.append((self.evaluations, self.best_score))
 
     def record(self, costs, leg_costs):
+        """Keep scores for the plots and statistics."""
         self.all_costs.append(np.array(costs))
         self.all_leg_costs.append(np.array(leg_costs))
 
     def report(self, phase, step, steps, costs, model_quality=None):
+        """Tell ``on_progress`` how far the island is. ``costs`` are those of this step."""
         options = self.options
         self.on_progress(
             Progress(
@@ -97,6 +100,7 @@ class IslandRun:
         )
 
     def report_generation(self, step, steps, costs, model_quality=None):
+        """``report`` after a whole generation, which also becomes part of the result."""
         self.best_costs.append(min(costs))
         self.mean_costs.append(np.mean(costs))
         self.model_quality.append(model_quality)

@@ -40,15 +40,19 @@ def trained_flow() -> Flow:
 
 
 def run_generative(run: IslandRun) -> IslandResult:
+    """One turn of the island."""
     return run_searches(_ProposedStarts(run, run.problem.mission.generative))
 
 
 class _ProposedStarts(Searches):
+    """Searches that start from what the two models propose."""
+
     def __init__(self, run, options):
         self.learned, self.own = 0, None  # closed trajectories that it has learned from, and the model
         super().__init__(run, options)
 
     def candidates(self, searches):
+        """``options.candidates`` members for each new search, all of them from the same model."""
         options, rng = self.options, self.run.rng
         self._learn()
         by_own = np.zeros(searches, dtype=bool)
@@ -63,6 +67,7 @@ class _ProposedStarts(Searches):
         return found.reshape(-1, found.shape[2])
 
     def _like_those_trained(self, count):
+        """Members with random dates, steered by the network that comes with the package."""
         problem, rng = self.problem, self.run.rng
         if not self.options.trained:
             return random_candidates(problem, rng, count, self.options.turn_rate)
@@ -84,6 +89,7 @@ class _ProposedStarts(Searches):
         self.learned = len(closed)
 
     def _like_those_found(self, count):
+        """Members from the model of this run, dates included."""
         return self._to_members(self.own.draw(np.empty((count, 0)), self.run.rng))
 
     def _to_numbers(self, members):
@@ -93,6 +99,7 @@ class _ProposedStarts(Searches):
         return np.hstack(((members[:, others] - low[others]) / (high - low)[others], np.cos(turns), np.sin(turns)))
 
     def _to_members(self, numbers):
+        """The way back from ``_to_numbers``."""
         low, high, angles, others = self._variables()
         count, turning = np.sum(others), np.sum(angles)
         members = np.tile(low, (len(numbers), 1))

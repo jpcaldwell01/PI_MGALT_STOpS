@@ -33,6 +33,8 @@ class Turn:
 
 @dataclass(frozen=True)
 class TimeLeft:
+    """An estimate of how long the run still takes [s]."""
+
     seconds: float
     rough: bool  # some of the islands have not had a turn yet
 
@@ -53,6 +55,7 @@ class Tracker:
         self._samples = deque()
 
     def update(self, progress: Progress):
+        """Take in one more step of the run."""
         now = self.now
         self.now = self.clock()
         if not self.turns:
@@ -79,19 +82,23 @@ class Tracker:
 
     @property
     def goal(self) -> str:
+        """Goal of the mission, see ``Mission.goal``."""
         problem = self.latest.problem if self.latest else None
         return problem.goal if problem else "cost"
 
     @property
     def second_stage(self) -> bool:
+        """Whether the islands are done, and the second stage of the goal 'propellant' is at work."""
         return self.latest is not None and self.latest.algorithm == SECOND_STAGE
 
     @property
     def elapsed(self) -> float:
+        """Time since the tracker was made [s]."""
         return self.now - self.started
 
     @property
     def evaluations(self) -> int:
+        """Evaluations of all islands so far."""
         return self.turns[-1].before + self.turns[-1].evaluations if self.turns else 0
 
     @property
@@ -154,6 +161,7 @@ class Tracker:
 
 
 def _share(progress):
+    """Which part of its turn an island has done, 0 to 1. Each phase of MBH counts as a quarter."""
     phases = PHASES.get(progress.algorithm, (progress.phase,))
     done = phases.index(progress.phase) if progress.phase in phases else 0
     return min(1.0, (done + progress.step / max(progress.steps, 1)) / len(phases))
@@ -167,6 +175,7 @@ def clock_time(seconds: float) -> str:
 
 
 def time_left_text(tracker: Tracker) -> str:
+    """Like '1:20', '~1:20' if it is rough, and '' if nothing is known yet."""
     left = tracker.time_left
     if left is None:
         return ""
