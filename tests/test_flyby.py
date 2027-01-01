@@ -201,3 +201,14 @@ def test_report_names_the_side(mission):
     assert sides == ["counterclockwise", "clockwise", "clockwise", "counterclockwise"]
     x = random_member(mission("indirect_5"))
     assert "Around the Planet" not in adapter.report_of(mission("indirect_5"), x)
+
+
+@pytest.mark.parametrize("speed", [25.0, -25.0])
+def test_state_has_the_direction_of_the_flight_around_the_sun(speed):
+    """A flight against the direction of the planets has a negative tangential velocity."""
+    angle = np.radians(50)
+    radial, tangential = np.array([np.cos(angle), np.sin(angle), 0]), np.array([-np.sin(angle), np.cos(angle), 0])
+    position, velocity = 2.3e8 * radial, 4 * radial + speed * tangential + [0, 0, 0.1]
+    _, longitude, v_rad, v_tan = adapter.polar_state(position, velocity)
+    km_s = np.sqrt(132712440018 / 149597870.7)
+    np.testing.assert_allclose([longitude, v_rad * km_s, v_tan * km_s], [50, 4, speed], rtol=1e-4)

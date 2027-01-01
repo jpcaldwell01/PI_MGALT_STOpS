@@ -22,6 +22,8 @@ def lvlh_frame(position, velocity):
     radial = r / norm(r)
     normal = cross(r, v)
     normal = normal / norm(normal)
+    if normal[2] < 0:  # keep it on the northern side of the ecliptic, so that flying backward has a negative velocity
+        normal = -normal
     tangential = cross(normal, radial)
     rotation = np.stack((radial, tangential, normal), axis=1)
     return rotation, np.array([dot(radial, v), dot(tangential, v), dot(normal, v)])
