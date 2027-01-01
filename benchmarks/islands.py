@@ -32,7 +32,7 @@ from scipy.stats import wilcoxon
 from mgalt_stops.islands import lm
 from mgalt_stops.missions import get_mission
 from mgalt_stops.optimizer import optimize
-from mgalt_stops.options import IslandOptions, LMOptions, SurrogateOptions
+from mgalt_stops.options import GenerativeOptions, IslandOptions, LMOptions, SurrogateOptions
 from mgalt_stops.presets import MBH
 from mgalt_stops.problem import evaluate_all
 
@@ -41,15 +41,22 @@ SETS = {
     REFERENCE: ("DE", "GA", "PSO", "MBH"),
     "four+lm": ("DE", "GA", "PSO", "MBH", "LM"),
     "four+surrogate": ("DE", "GA", "PSO", "MBH", "SURROGATE"),
+    "four+generative": ("DE", "GA", "PSO", "MBH", "GENERATIVE"),
     "lm for MBH": ("DE", "GA", "PSO", "LM"),
+    "lm for MBH+gen.": ("DE", "GA", "PSO", "LM", "GENERATIVE"),
     "lm": ("LM",),
     "surrogate": ("SURROGATE",),
     "linear": ("SURROGATE",),  # a linear model instead of the network
     "no model": ("SURROGATE",),  # all starts at random
+    "generative": ("GENERATIVE",),
+    "trained only": ("GENERATIVE",),
+    "learned only": ("GENERATIVE",),  # from this run, without the network that comes with the package
 }
 VARIANTS = {
     "linear": {"hidden": ()},
     "no model": {"unguided": 1.0},
+    "trained only": {"learned": 0.0},
+    "learned only": {"trained": False},
 }
 LIGHTER = "EVMVEJ_IN_6t"  # with 6,000 kg instead of 20,000, so that the engine can close all five legs
 PROPELLANT = "_propellant"  # the same mission with that goal
@@ -68,7 +75,7 @@ BUDGETS = ("evaluations", "seconds")
 # The sets do not depend on the islands that a mission has by default
 MIGRATIONS = 2
 MBH_SETTINGS = {"MGALT_STOpS_T2_DIR_SHORT": "750_300"}  # all others have 1450_75
-SEARCHES, STEPS = 20, 40  # of the LM and surrogate islands, before scaling
+SEARCHES, STEPS = 20, 40  # of the LM, surrogate and generative islands, before scaling
 NEVER = float("inf")
 TRIAL_SEEDS = (500, 501, 502, 503)
 FIRST_SEED, LAST_SEED = 1000, 1012  # the last one is not included
@@ -100,6 +107,7 @@ def build(name, islands, scale, parallel):
         mbh=replace(mbh, global_members=scaled(mbh.global_members)),
         lm=LMOptions(SEARCHES, scaled(STEPS)),
         surrogate=SurrogateOptions(SEARCHES, scaled(STEPS), **_variant(islands, "SURROGATE")),
+        generative=GenerativeOptions(SEARCHES, scaled(STEPS), **_variant(islands, "GENERATIVE")),
     )
 
 
