@@ -86,7 +86,7 @@ def test_island_closes_the_gaps(mission, trained):
 def test_island_learns_from_trajectories_that_other_islands_have_closed(mission):
     """Both from the descents of LM, and from a solution that it is given at a migration."""
     m = generative_mission(mission, islands=("LM", "GENERATIVE"), migrations=1, Npop=3, Ngen=10)
-    m = adapter.set_algorithms(m, islands=("LM", "GENERATIVE"), LM={"Npop": 10, "Ngen": 50, "candidates": 10})
+    m = adapter.set_algorithms(m, islands=("LM", "GENERATIVE"), LM={"Npop": 10, "Ngen": 100, "candidates": 10})
     result, _ = adapter.run_with_progress(m)
     closed = result.islands[0][0].members[0]
     starts, _, costs = adapter.experience(m) if m.problem is result.problem else result.problem.experience.descents()

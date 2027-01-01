@@ -24,6 +24,7 @@ VARIANTS = (
     "flyby_vector",
     "arrival_mass",
     "feasible_angle",
+    "exact_pi",
 )
 
 

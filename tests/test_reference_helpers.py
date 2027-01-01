@@ -106,7 +106,7 @@ def test_state_derivative(mission, case):
     """Equations of motion, to full precision. Integration error cannot hide a change here."""
     close(
         adapter.state_derivative(mission(case["spec"]), case["state"], case.get("thrust"), case.get("angle")),
-        case["expected"],
+        current(case),
         rtol=1e-12,
         atol=1e-15,
     )

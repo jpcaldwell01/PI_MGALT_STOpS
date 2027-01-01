@@ -62,6 +62,7 @@ as described above, never from the new code. The tests use the last set that a m
 | `flyby_vector` | 1 to 7 | the 39 members with a flyby |
 | `arrival_mass` | 1 to 8 | the 19 members of `indirect_2` and `indirect_5` |
 | `feasible_angle` | 1 to 9 | none; two cases of `is_feasible` in `helpers.json` |
+| `exact_pi` | 1 to 10 | the 28 members of the indirect solver; four cases of `state_derivative` in `helpers.json` |
 
 The tag `direct_last_leg_mass` is missing on two members. The bug also acts with variable thrust: a segment of exactly 0 N
 burns nothing, and both have one after the last match point. So `direct_2-clean_good` was not free of bugs: its cost moves
@@ -103,3 +104,8 @@ times.
 patch 9 the distance along the orbit has to be within the tolerance too, the short way around the circle. The solvers do
 not use it, so all members are bit-identical. The two cases labelled "angle ignored", 40 degrees apart, are not feasible
 now.
+
+`exact_pi`: the original turned angles into degrees with 3.14159 in the indirect solver. That moved the end of a flight by
+up to 2,300 km. Costs move by at most 8e-5 relative, and the 29 members of the direct solver are bit-identical.
+In `helpers.json`, the 4 cases of `state_derivative` for this solver have a second set, whose angular velocity was
+calculated by hand.

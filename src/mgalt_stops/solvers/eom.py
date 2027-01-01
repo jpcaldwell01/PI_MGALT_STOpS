@@ -45,7 +45,7 @@ def indirect_rates(state, constants, derivative):
     mu, thrust, mass_flow, (side1, side2, side3) = constants
     costates = _limited(state[0], side1), _limited(state[1], side2), _limited(state[2], side3)
     radius = SMALLEST_RADIUS if state[3] <= SMALLEST_RADIUS else state[3]
-    _steered_rates(costates, radius, state, mu, thrust, mass_flow, 3.14159, derivative)
+    _steered_rates(costates, radius, state, mu, thrust, mass_flow, derivative)
 
 
 @compiled
@@ -55,15 +55,14 @@ def free_costate_rates(state, constants, derivative):
     From LT_IN_FSM_2D_EOM.m, after Conway, Spacecraft Trajectory Optimization (2010).
     """
     mu, thrust, mass_flow = constants
-    _steered_rates((state[0], state[1], state[2]), state[3], state, mu, thrust, mass_flow, math.pi, derivative)
+    _steered_rates((state[0], state[1], state[2]), state[3], state, mu, thrust, mass_flow, derivative)
 
 
 @compiled
-def _steered_rates(costates, radius, state, mu, thrust, mass_flow, pi, derivative):
+def _steered_rates(costates, radius, state, mu, thrust, mass_flow, derivative):
     """The equations of the Indirect Method, Eqs. 2.3 to 2.7 of the thesis, and the motion of the spacecraft.
 
-    ``costates`` and ``radius`` are those that the equations use, which can differ from the ones in ``state``. ``pi``
-    turns the angle into degrees: the original uses 3.14159 for the missions with flybys.
+    ``costates`` and ``radius`` are those that the equations use, which can differ from the ones in ``state``.
     """
     l1, l2, l3 = costates
     v_rad, v_tan, mass = state[5], state[6], state[7]
@@ -74,7 +73,7 @@ def _steered_rates(costates, radius, state, mu, thrust, mass_flow, pi, derivativ
     derivative[1] = (-2 * v_tan * l1 + v_rad * l2) / radius
     derivative[2] = (v_tan**2 * l1 - v_rad * v_tan * l2) / radius**2 - 2 * mu * l1 / radius**3
     derivative[3] = v_rad
-    derivative[4] = v_tan / radius * 180 / pi
+    derivative[4] = v_tan / radius * 180 / math.pi
     derivative[5] = v_tan**2 / radius - mu / radius**2 + thrust * sin_phi / mass
     derivative[6] = -v_rad * v_tan / radius + thrust * cos_phi / mass
     derivative[7] = -mass_flow

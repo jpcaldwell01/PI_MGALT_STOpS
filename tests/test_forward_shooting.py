@@ -237,8 +237,6 @@ def test_indirect_solvers_agree_on_the_first_half(mission):
     ours = adapter.evaluate(forward, [*x[:4], x[-1] / 2]).forward_end
     other = adapter.evaluate(both, x).forward_end
     assert abs(adapter.trajectory_points(forward, [*x[:4], x[-1] / 2])[:, :3]).max() < 1
-    # The other solver rounds pi to 3.14159 in the angle, 8.4e-7 relative
-    ours[0, 1] = ours[0, 1] + (ours[0, 1] - adapter.evaluate(both, x).forward_start[0, 1]) * (np.pi / 3.14159 - 1)
     np.testing.assert_allclose(ours, other, rtol=1e-9)
 
 

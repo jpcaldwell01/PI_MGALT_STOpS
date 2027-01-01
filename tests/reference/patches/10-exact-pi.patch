@@ -1,0 +1,11 @@
+--- a/Solvers/Indirect/MGALT_IN_FBSM_2D_EOM.py
++++ b/Solvers/Indirect/MGALT_IN_FBSM_2D_EOM.py
+@@ -113,7 +113,7 @@ def MGALT_IN_FBSM_2D_EOM(t,Y,const,opts,mew_sc):
+     d_lamda2 = (-2*vel_tan*lamda1+vel_rad*lamda2)/pos_rad
+     d_lamda3 = (vel_tan**2*lamda1-vel_rad*vel_tan*lamda2)/pos_rad**2 - 2*mew_sc*lamda1/pos_rad**3
+     d_pos_rad = vel_rad
+-    d_pos_ang = vel_tan/pos_rad*180/3.14159
++    d_pos_ang = vel_tan/pos_rad*180/np.pi
+     if np.isnan(d_pos_ang):
+         print("Broke")
+         1/0
