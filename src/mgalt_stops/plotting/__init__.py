@@ -4,6 +4,7 @@ Every ``plot_`` function takes the result of ``optimize`` and returns a Matplotl
 show it with ``matplotlib.pyplot.show`` or save it with its ``savefig``. ``save_plots`` saves all of them.
 """
 
+from functools import partial
 from pathlib import Path
 
 from matplotlib.figure import Figure
@@ -16,6 +17,7 @@ from mgalt_stops.plotting.propellant import closed_trajectories, plot_propellant
 from mgalt_stops.plotting.style import styled
 from mgalt_stops.plotting.summary import plot_summary
 from mgalt_stops.plotting.trajectory import plot_trajectory
+from mgalt_stops.plotting.windows import window_maker
 
 __all__ = [
     "figures_of",
@@ -49,8 +51,9 @@ def figures_of(result) -> dict:
 
 
 def plot_result(result) -> dict:
-    """All figures of a run by name, ready for ``matplotlib.pyplot.show``."""
-    return {name: plot(result) for name, plot in figures_of(result).items()}
+    """All figures of a run by name, ready for ``matplotlib.pyplot.show``, in windows that fit on the screen."""
+    new_window = window_maker()
+    return {name: plot(result, partial(new_window, name)) for name, plot in figures_of(result).items()}
 
 
 @styled

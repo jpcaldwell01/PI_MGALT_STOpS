@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 from adapter import AU, TU
+from matplotlib.backend_bases import FigureManagerBase
 from matplotlib.dates import num2date
 from matplotlib.transforms import Bbox
 from test_physics import random_member
@@ -247,3 +248,59 @@ def test_windows_open_with_a_display(mission, monkeypatch):
     adapter.cli.report(adapter.result_of(m, random_member(m)))
     plt.close("all")
     assert len(shown) >= 3
+
+
+class TkWindow:
+    """Full HD with the desktop at 150 %."""
+
+    def winfo_fpixels(self, length):
+        return 144
+
+    def winfo_screenwidth(self):
+        return 1920
+
+    def winfo_screenheight(self):
+        return 1080
+
+
+class QtWindow:
+    """The same without the task bar, already in the units of the desktop."""
+
+    def screen(self):
+        return self
+
+    def availableGeometry(self):
+        return self
+
+    def width(self):
+        return 1280
+
+    def height(self):
+        return 672
+
+
+class StrangeWindow:
+    def winfo_screenheight(self):
+        raise RuntimeError("no screen")
+
+
+@pytest.mark.parametrize("window, height", [(TkWindow, 590), (QtWindow, 592), (StrangeWindow, None), (None, None)])
+def test_windows_fit_on_the_screen_and_have_names(mission, monkeypatch, tmp_path, window, height):
+    m, titles = mission("lt_direct"), {}
+    monkeypatch.setattr(FigureManagerBase, "window", window and window(), raising=False)
+    monkeypatch.setattr(FigureManagerBase, "set_window_title", lambda self, title: titles.update({self: title}))
+    result = adapter.result_of(m, random_member(m))
+    before = plt.get_fignums()
+    figures = adapter.plotting.plot_result(result)
+    assert [titles[figure.canvas.manager] for figure in figures.values()] == list(figures)
+    assert list(figures) == list(adapter.plotting.figures_of(result))
+    assert len(plt.get_fignums()) == len(before) + len(figures)  # nothing else stays open
+    for name, figure in figures.items():
+        wide, high = figure.get_size_inches() * figure.dpi
+        as_saved = adapter.plotting.figures_of(result)[name](result)
+        assert tuple(figure.get_size_inches()) == tuple(as_saved.get_size_inches())  # so nothing is laid out anew
+        if height:
+            assert high <= height + 1e-6 and wide <= 1260 + 1e-6 and figure.dpi <= as_saved.dpi
+        else:
+            assert figure.dpi == as_saved.dpi
+    plt.close("all")
