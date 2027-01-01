@@ -253,6 +253,12 @@ def test_windows_open_with_a_display(mission, monkeypatch):
 class TkWindow:
     """Full HD with the desktop at 150 %."""
 
+    def __init__(self):
+        self.places = []
+
+    def wm_geometry(self, place):
+        self.places.append(place)
+
     def winfo_fpixels(self, length):
         return 144
 
@@ -287,7 +293,8 @@ class StrangeWindow:
 @pytest.mark.parametrize("window, height", [(TkWindow, 590), (QtWindow, 592), (StrangeWindow, None), (None, None)])
 def test_windows_fit_on_the_screen_and_have_names(mission, monkeypatch, tmp_path, window, height):
     m, titles = mission("lt_direct"), {}
-    monkeypatch.setattr(FigureManagerBase, "window", window and window(), raising=False)
+    window = window and window()
+    monkeypatch.setattr(FigureManagerBase, "window", window, raising=False)
     monkeypatch.setattr(FigureManagerBase, "set_window_title", lambda self, title: titles.update({self: title}))
     result = adapter.result_of(m, random_member(m))
     before = plt.get_fignums()
@@ -303,4 +310,9 @@ def test_windows_fit_on_the_screen_and_have_names(mission, monkeypatch, tmp_path
             assert high <= height + 1e-6 and wide <= 1260 + 1e-6 and figure.dpi <= as_saved.dpi
         else:
             assert figure.dpi == as_saved.dpi
+    if isinstance(window, TkWindow):  # all at the top, and none past the right edge of the screen
+        left = [int(place.removeprefix("+").removesuffix("+0")) for place in window.places]
+        widths = [1.5 * figure.get_figwidth() * figure.dpi for figure in figures.values()]
+        assert len(set(left)) > 1
+        assert all(x >= 0 and x + width <= 1920 for x, width in zip(left, widths, strict=True))
     plt.close("all")

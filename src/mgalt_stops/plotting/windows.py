@@ -11,6 +11,7 @@ log = logging.getLogger(__name__)
 # In the units of the desktop: a screen that is set to 150 % has 1.5 pixels for each
 QT_MARGIN = 20, 80
 TK_MARGIN = 20, 130
+CASCADE = 30  # from the left edge of one window to that of the next [pixels]
 
 
 def window_maker():
@@ -27,7 +28,27 @@ def _open(free, name, figsize, **options):
         dpi = min(dpi, *(room / inches for room, inches in zip(free, figsize, strict=True)))
     figure = plt.figure(figsize=figsize, dpi=dpi, **options)
     figure.canvas.manager.set_window_title(name)
+    if free is not None:
+        _move_to_top(figure)
     return figure
+
+
+def _move_to_top(figure):
+    """Put a window of Tk at the top of the screen. Windows would open some so low that their buttons are hidden."""
+    window = getattr(figure.canvas.manager, "window", None)
+    if not hasattr(window, "wm_geometry"):
+        return  # Qt finds a place where the window fits
+    try:
+        width = figure.get_figwidth() * figure.dpi * _scale(window)
+        room = max(0, int(window.winfo_screenwidth() - width))
+        window.wm_geometry(f"+{min(CASCADE * (len(plt.get_fignums()) - 1), room)}+0")
+    except Exception as error:  # every toolkit has its own. The plots matter more than their place
+        log.debug("The window could not be moved: %r", error)
+
+
+def _scale(window):
+    """Pixels for each unit of the desktop."""
+    return window.winfo_fpixels("1i") / 96
 
 
 def free_screen() -> tuple[float, float] | None:
@@ -39,7 +60,7 @@ def free_screen() -> tuple[float, float] | None:
     try:
         window = getattr(probe.canvas.manager, "window", None)
         if hasattr(window, "winfo_screenheight"):
-            scale = window.winfo_fpixels("1i") / 96
+            scale = _scale(window)
             size, margin = (window.winfo_screenwidth() / scale, window.winfo_screenheight() / scale), TK_MARGIN
         elif hasattr(window, "screen"):
             screen = window.screen().availableGeometry()
