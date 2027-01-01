@@ -86,7 +86,7 @@ MBH = {
     "10000_800": MBHOptions(10000, 800, 175, 100, (75.0, 10.0, 2.2, 1.3), (0.13, 0.09, 0.06, 0.03)),
 }
 
-# Searches, steps. Not in the missions yet: add it with islands=IslandOptions(2, ["DE", "GA", "PSO", "LM"])
+# Searches, steps
 LM = {
     "20_40": LMOptions(20, 40),
     "40_200": LMOptions(40, 200),

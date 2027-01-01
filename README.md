@@ -3,7 +3,8 @@ MGALT-STOpS 1.3
 
 MGALT-STOpS is a software suite which allows for optimization of low-thrust spacecraft trajectories between multiple planets.
 The Spacecraft Trajectory Optimization Suite (STOpS) uses Multiple Gravity-Assist Low-Thrust (MGALT) trajectories paired with the island model paradigm to accomplish this goal. 
-The island model utilizes four different global search algorithms: a Genetic Algorithm, Differential Evolution, Particle Swarm Optimization, and Monotonic Basin Hopping.
+The island model of the included missions utilizes four different search algorithms: a Genetic Algorithm, Differential Evolution, Particle Swarm Optimization, and Levenberg-Marquardt with hops between basins.
+Monotonic Basin Hopping, which version 1.3 used in place of the last one, is still available.
 Each island runs either a direct or indirect optimization method to solve for the most optimal trajectory between multiple planets.
 
 

@@ -49,3 +49,11 @@ def test_run_with_the_other_islands(mission, monkeypatch, capsys):
     """The plot of the leg costs has a color for each of them."""
     adapter.run_program("main", adapter.set_algorithms(mission("indirect_2"), islands=("LM", "SURROGATE")), monkeypatch)
     assert "Optimization Complete" in capsys.readouterr().out
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", ["custom", "demo_short", "MGALT_STOpS_T2_DIR_SHORT"])
+def test_shipped_missions_find_closed_trajectories(name):
+    """The point of the missions. A cost of at most 1 means that all gaps are within their tolerances."""
+    best = adapter.run_logged(adapter.preset_mission("main", name)).best
+    assert best.cost <= 1

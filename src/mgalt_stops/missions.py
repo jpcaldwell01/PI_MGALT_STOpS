@@ -5,9 +5,14 @@ from dataclasses import replace
 from datetime import datetime
 
 from mgalt_stops.config import Mission
-from mgalt_stops.options import DEOptions, GAOptions, IslandOptions, MBHOptions, PSOOptions
-from mgalt_stops.presets import COST, DE, GA, ISLANDS, MBH, PSO, THRUST
+from mgalt_stops.options import DEOptions, GAOptions, IslandOptions, LMOptions, MBHOptions, PSOOptions
+from mgalt_stops.presets import COST, DE, GA, LM, MBH, PSO, THRUST
 from mgalt_stops.solvers.setup import DIRECT, INDIRECT, LT_DIRECT, LT_INDIRECT
+
+# LM takes the place that MBH has in the thesis. It also hops between basins, but follows the derivatives of the gaps,
+# and closes trajectories that MBH does not. The options of MBH are still here: for the algorithms of the thesis, use
+# islands=ISLANDS["2M-all"] from the presets.
+_ALGORITHMS = ["DE", "GA", "PSO", "LM"]
 
 _EARTH_MARS = Mission(
     bodies=("Earth", "Mars"),
@@ -17,11 +22,12 @@ _EARTH_MARS = Mission(
     time_margins=[(100, 100)],
     solver=INDIRECT,
     thrust=THRUST["Yam-STOUR"],
-    islands=ISLANDS["2M-all"],
+    islands=IslandOptions(2, _ALGORITHMS),
     ga=GA["75_30"],
     de=DE["75_30"],
     pso=PSO["50_50"],
     mbh=MBH["1450_75"],
+    lm=LM["20_40"],
     parallel=False,
     cluster_pruning=False,
     best_leg_tracking=False,
@@ -41,11 +47,12 @@ _T2_INDIRECT_SHORT = replace(
 )
 _T2_INDIRECT_LONG = replace(
     _T2_INDIRECT_SHORT,
-    islands=ISLANDS["4M-all"],
+    islands=IslandOptions(4, _ALGORITHMS),
     ga=GA["450_180"],
     de=DE["450_180"],
     pso=PSO["350_150"],
     mbh=MBH["15000_1500"],
+    lm=LM["40_200"],
 )
 _T2_DIRECT_SHORT = replace(
     _T2_INDIRECT_SHORT,
@@ -75,11 +82,12 @@ MISSIONS = {
     # Checks an installation. Its results are poor.
     "tiny": replace(
         _T2_INDIRECT_SHORT,
-        islands=IslandOptions(1, share=3, receive=3),
+        islands=IslandOptions(1, _ALGORITHMS, share=3, receive=3),
         ga=GAOptions(10, 3, tournament_size=3),
         de=DEOptions(10, 3, tournament_size=3),
         pso=PSOOptions(10, 3, informants=3),
         mbh=MBHOptions(20, 3, 3, 3, (75, 10), (0.13, 0.09)),
+        lm=LMOptions(3, 3, 3),
     ),
     # A small test that does not always give good results: 6 seconds on a Raspberry Pi 5
     "demo_short": _T2_INDIRECT_SHORT,
@@ -100,11 +108,12 @@ MISSIONS = {
         _T2_DIRECT_SHORT,
         window_start=datetime(2021, 8, 1),
         window_end=datetime(2022, 3, 1),
-        islands=ISLANDS["3M-all"],
+        islands=IslandOptions(3, _ALGORITHMS),
         ga=GA["300_115"],
         de=DE["300_115"],
         pso=PSO["250_100"],
         mbh=MBH["10000_800"],
+        lm=LM["40_200"],
     ),
     "LT_STOpS_IN_SHORT": _LT_INDIRECT,
     "LT_STOpS_DIR_SHORT": _LT_DIRECT,
