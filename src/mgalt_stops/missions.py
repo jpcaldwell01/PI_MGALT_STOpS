@@ -118,7 +118,9 @@ MISSIONS = {
         mbh=MBH["10000_800"],
         lm=LM["40_200"],
     ),
-    "LT_STOpS_IN_SHORT": _LT_INDIRECT,  # needs a little more than the 700 days that it may take, so it does not close
+    # The best flight ends at the longest time allowed, 700 days. Its gaps cost 0.96, so it just closes, but with the
+    # part for the flight time the cost stays at 1.21. With up to 750 days it takes 724, and the cost is 0.38
+    "LT_STOpS_IN_SHORT": _LT_INDIRECT,
     "LT_STOpS_DIR_SHORT": _LT_DIRECT,
     "LT_STOpS_DIR_SOLAR": _LT_SOLAR,
 }

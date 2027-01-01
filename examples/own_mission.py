@@ -1,4 +1,8 @@
-"""Define a mission and run it: Earth to Mars with small populations. Takes seconds, but the first run compiles."""
+"""Define a mission and run it: Earth to Mars with small populations. Takes seconds, but the first run compiles.
+
+The search is so small that it does not always succeed. Of the seeds 1 to 20, 17 find a closed trajectory, and seed 1
+is not one of them. Try another seed, or more generations and steps.
+"""
 
 import logging
 from datetime import datetime
