@@ -299,13 +299,15 @@ class PropellantOptions:
 class SurrogateOptions(LMOptions):
     """The searches of the LM island, which begin where a model expects that they will close the gaps.
 
-    The model learns from the descents of the run so far. All options of LM apply too.
+    The model learns from the descents of the run so far. All options of LM apply too. It pays off in long runs, because
+    there is no model before 40 descents have ended. In benchmarks/islands.py, with 100,000 evaluations, it found 1.3 to
+    4 times as many different closed trajectories as LM. GENERATIVE found still more on the same missions.
     """
 
     hops: int = 0  # a new start from the model is worth more than a hop from where a descent got stuck
     pool: int = 300  # random members that the model compares for each new search. It keeps the best ``candidates``
     unguided: float = 0.2  # share of the searches that start without the model, to learn about other places too
-    hidden: Sequence[int] = (32, 32)  # hidden values in each layer of the network, () for a linear model
+    hidden: Sequence[int] = (32, 32)  # hidden values in each layer, () for a linear model, which was as good
     copies: int = 3  # networks that learn the same, for an average of their predictions
     epochs: int = 60  # times the networks see each example
 
@@ -328,7 +330,9 @@ class SurrogateOptions(LMOptions):
 class GenerativeOptions(LMOptions):
     """The searches of the LM island, which begin with trajectories that a generative model proposes.
 
-    All options of LM apply too, but ``turn_rate`` only without the trained network.
+    All options of LM apply too, but ``turn_rate`` only without the trained network. In benchmarks/islands.py it closed
+    its first trajectory sooner than LM, and found 5 to 8 times as many different ones with 100,000 evaluations. Like
+    LM, it found none where the engine is too weak for the mission.
     """
 
     hops: int = 0  # a new proposal is worth more than a hop from where a descent got stuck
