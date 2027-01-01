@@ -301,7 +301,8 @@ class SurrogateOptions(LMOptions):
 
     The model learns from the descents of the run so far. All options of LM apply too. It pays off in long runs, because
     there is no model before 40 descents have ended. In benchmarks/islands.py, with 100,000 evaluations, it found 1.3 to
-    4 times as many different closed trajectories as LM. GENERATIVE found still more on the same missions.
+    4 times as many different closed trajectories as LM. GENERATIVE found still more on the same missions. In runs of a
+    few seconds, LM was as good or better on two of four missions.
     """
 
     hops: int = 0  # a new start from the model is worth more than a hop from where a descent got stuck
@@ -330,9 +331,9 @@ class SurrogateOptions(LMOptions):
 class GenerativeOptions(LMOptions):
     """The searches of the LM island, which begin with trajectories that a generative model proposes.
 
-    All options of LM apply too, but ``turn_rate`` only without the trained network. In benchmarks/islands.py it closed
-    its first trajectory sooner than LM, and found 5 to 8 times as many different ones with 100,000 evaluations. Like
-    LM, it found none where the engine is too weak for the mission.
+    All options of LM apply too, but ``turn_rate`` only without the trained network. In benchmarks/islands.py it mostly
+    closed its first trajectory sooner than LM, and found 5 to 8 times as many different ones with 100,000 evaluations.
+    Like LM, it found none where the engine is too weak for the mission.
     """
 
     hops: int = 0  # a new proposal is worth more than a hop from where a descent got stuck
