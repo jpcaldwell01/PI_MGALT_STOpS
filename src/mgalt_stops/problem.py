@@ -10,7 +10,7 @@ from mgalt_stops.ephemeris.constants import BODIES
 from mgalt_stops.ephemeris.spk import sample_spk
 from mgalt_stops.ephemeris.tables import Ephemeris, load_ephemeris
 from mgalt_stops.islands.best_legs import BestLegs
-from mgalt_stops.learning.archive import Archive
+from mgalt_stops.learning.experience import Experience
 from mgalt_stops.search_space import SearchSpace, search_space
 from mgalt_stops.solvers.cost import scaled_gaps
 from mgalt_stops.solvers.evaluation import solve, with_trajectory
@@ -18,7 +18,7 @@ from mgalt_stops.solvers.layout import GeneLayout
 from mgalt_stops.solvers.result import Evaluation
 from mgalt_stops.solvers.setup import FORWARD_ONLY, SolverSetup
 
-ARCHIVE_SIZE = 4000  # members
+LEARNING = ("SURROGATE",)  # islands that need the experience of the others
 
 
 @dataclass
@@ -28,7 +28,7 @@ class Problem:
     space: SearchSpace
     best_legs: BestLegs
     clusters_found: bool | None = None  # by cluster pruning, None if it has not run
-    archive: Archive | None = None  # evaluated members, if an island learns from them
+    experience: Experience | None = None  # finished descents, if an island learns from them
     goal: str = "cost"  # see ``Mission``
 
     def is_closed(self, evaluation: Evaluation) -> bool:
@@ -70,8 +70,9 @@ def build_problem(mission: Mission) -> Problem:
         ephemeris = load_ephemeris(mission.bodies, *mission.date_span)
     space = search_space(mission, ephemeris)
     setup = solver_setup(mission, ephemeris, space.layout)
-    archive = Archive(setup, space.layout.size, ARCHIVE_SIZE) if "SURROGATE" in mission.islands.algorithms else None
-    return Problem(mission, setup, space, BestLegs(mission.legs), archive=archive, goal=mission.goal)
+    learns = any(name in LEARNING for name in mission.islands.algorithms)
+    experience = Experience(space.layout.size) if learns else None
+    return Problem(mission, setup, space, BestLegs(mission.legs), experience=experience, goal=mission.goal)
 
 
 def solver_setup(mission: Mission, ephemeris: Ephemeris, layout: GeneLayout) -> SolverSetup:
@@ -132,17 +133,13 @@ def evaluate_with_trajectory(problem: Problem, member: np.ndarray) -> Evaluation
     return with_trajectory(problem.mission.solver, problem.setup, evaluate(problem, member))
 
 
-def evaluate_all(problem: Problem, members: np.ndarray, learn: bool = True) -> list[Evaluation]:
+def evaluate_all(problem: Problem, members: np.ndarray) -> list[Evaluation]:
     """Evaluate every row, on several cores if the mission says so.
 
     Changes ``members`` to what the costs belong to: with the flyby controls limited to the unit circle.
-    Adds them to the archive if an island learns from it, unless ``learn`` is False.
     """
     mission = problem.mission
-    evaluations = solve(mission.solver, problem.setup, members, mission.workers if mission.parallel else 1)
-    if learn and problem.archive is not None:
-        problem.archive.add(evaluations)
-    return evaluations
+    return solve(mission.solver, problem.setup, members, mission.workers if mission.parallel else 1)
 
 
 def costs_of(results: Sequence[Evaluation]) -> tuple[np.ndarray, np.ndarray]:

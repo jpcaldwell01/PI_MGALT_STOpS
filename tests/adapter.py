@@ -36,7 +36,9 @@ from mgalt_stops.islands.pruning import find_clusters, prune_to_clusters  # noqa
 from mgalt_stops.islands.random import roulette as roulette_wheel
 from mgalt_stops.islands.repair import repair_dates, repair_member, repair_members
 from mgalt_stops.islands.sharing import BestSolutions, choose_offer, empty_offers, receive_offers
-from mgalt_stops.learning import archive, encoding, gap_model, network
+from mgalt_stops.learning import encoding, legs, network, regression
+from mgalt_stops.learning.experience import Experience
+from mgalt_stops.learning.flow import Flow
 from mgalt_stops.missions import MISSIONS, get_mission
 from mgalt_stops.optimizer import ALGORITHMS, RunResult, optimize
 from mgalt_stops.options import (
@@ -57,6 +59,7 @@ from mgalt_stops.report import format_report
 from mgalt_stops.search_space import search_space
 from mgalt_stops.solvers import conditions, encounter, engine, eom, flyby
 from mgalt_stops.solvers.cost import match_cost as project_match_cost
+from mgalt_stops.solvers.cost import scaled_gaps
 from mgalt_stops.solvers.direct import fly_half
 from mgalt_stops.solvers.evaluation import SOLVERS
 from mgalt_stops.solvers.result import Evaluation
@@ -114,6 +117,20 @@ _COST = {
     "tt": "time_weight",
 }
 _WEIGHTING = {"W_tof_conv": "time_tolerance", "control_v": "control_step"}
+_SEARCHES = {"Npop": "searches", "Ngen": "steps"} | {
+    name: name
+    for name in (
+        "candidates",
+        "damping",
+        "patience",
+        "least_progress",
+        "longest",
+        "turn_rate",
+        "hops",
+        "hop_size",
+        "good_enough",
+    )
+}
 _ALGORITHMS = {
     "GA": (
         GAOptions,
@@ -172,33 +189,16 @@ _ALGORITHMS = {
             "feas_tol": "feasibility_tolerance",
         },
     ),
-    "LM": (
-        LMOptions,
-        {
-            "Npop": "searches",
-            "Ngen": "steps",
-            "candidates": "candidates",
-            "damping": "damping",
-            "patience": "patience",
-            "least_progress": "least_progress",
-            "longest": "longest",
-            "turn_rate": "turn_rate",
-            "hops": "hops",
-            "hop_size": "hop_size",
-            "good_enough": "good_enough",
-        },
-    ),
+    "LM": (LMOptions, _SEARCHES),
     "SURROGATE": (
         SurrogateOptions,
         {
-            "Npop": "population",
-            "Ngen": "generations",
-            "candidates": "candidates",
-            "step_share": "step_share",
+            **_SEARCHES,
+            "pool": "pool",
+            "unguided": "unguided",
             "hidden": "hidden",
+            "copies": "copies",
             "epochs": "epochs",
-            "examples": "examples",
-            "model": "model",
         },
     ),
 }
@@ -523,12 +523,13 @@ def set_algorithms(
             "per_rand": [0.1] * (migrations + 1),
         },
         "LM": {"Npop": 3, "Ngen": 3, "candidates": 2, "patience": 2},
-        "SURROGATE": {"Npop": 6, "Ngen": 3, "candidates": 4, "hidden": (8,), "epochs": 2},
+        "SURROGATE": {"Npop": 3, "Ngen": 3, "candidates": 2, "patience": 2, "pool": 4, "hidden": (8,), "epochs": 2},
     }
     for name, values in tiny.items():
         options, names = _ALGORITHMS[name]
         setattr(config, name.lower(), options(**_from_spec({**values, **changes.get(name, {})}, names)))
-    mission.problem.archive = new_archive(mission) if "SURROGATE" in islands else None
+    learns = {"SURROGATE"} & set(islands)
+    mission.problem.experience = Experience(len(mission.low)) if learns else None
     return mission
 
 
@@ -927,13 +928,18 @@ def remember_best_legs(mission, members, leg_costs):
     mission.problem.best_legs.remember(np.array(members), np.array(leg_costs))
 
 
+SEARCHING = ("LM", "SURROGATE")  # islands that follow the derivatives of the gaps
+
+
 def generate_population(mission, algorithm):
     """Starting members, as the island makes them."""
     if algorithm == "PSO":
         return pso.Swarm(mission.problem, new_rng()).positions
     options = getattr(mission.config, algorithm.lower())
-    if algorithm == "LM":
-        return lm.random_candidates(mission.problem, new_rng(), options.searches * options.candidates)
+    if algorithm in SEARCHING:
+        return lm.random_candidates(
+            mission.problem, new_rng(), options.searches * options.candidates, options.turn_rate
+        )
     count = options.global_members if algorithm == "MBH" else options.population
     return random_members(mission.problem, new_rng(), count)
 
@@ -1061,7 +1067,7 @@ def lm_slopes(mission, members):
 def _lm_searches(mission):
     index = mission.config.islands.algorithms.index("LM")
     run = IslandRun(mission.problem, new_rng(), empty_selection(mission), 0, index, lambda progress: None)
-    return lm._Searches(run)
+    return lm.Searches(run, mission.config.lm)
 
 
 def costate_rates_on_a_circle(mission, costates):
@@ -1094,7 +1100,8 @@ def lm_after_descents(mission, ends):
 def gaps_of(mission, members):
     """Gaps at the match points in tolerances (members, 4 * legs)."""
     results = problem_module.solve(mission.config.solver, mission.problem.setup, np.array(members, dtype=float))
-    return archive.match_gaps(mission.problem.setup, results).reshape(len(members), -1)
+    ends = lm.match_ends(results, mission.legs)
+    return scaled_gaps(mission.problem.setup, ends[:, :, 0] - ends[:, :, 1]).reshape(len(members), -1)
 
 
 def lm_step(values, gaps, slopes, damping):
@@ -1103,11 +1110,28 @@ def lm_step(values, gaps, slopes, damping):
     return change[0], predicted[0]
 
 
-def surrogate_candidates(mission, members, tries=4):
-    """New members that the surrogate island makes out of others, before a model compares them."""
-    members = np.array(members)
-    population = surrogate._Population(members, np.arange(len(members), dtype=float), None, None)
-    return surrogate.combine_members(mission.problem, new_rng(), population, tries)
+def _surrogate_searches(mission, run):
+    return surrogate._ChosenStarts(run, mission.config.surrogate)
+
+
+def new_starts(mission, algorithm, count=1):
+    """Candidates for the next searches of an island, (candidates * count, variables), as it is at its start."""
+    if mission.problem.experience is None:
+        mission.problem.experience = Experience(len(mission.low))
+    run = IslandRun(mission.problem, new_rng(), empty_selection(mission), 0, 0, lambda progress: None)
+    make = {"LM": lambda m, r: lm.Searches(r, m.config.lm)}
+    make |= {"SURROGATE": _surrogate_searches}
+    return make[algorithm](mission, run).candidates(count)
+
+
+def add_experience(mission, starts, ends, costs):
+    """Pretend that descents have ended like this."""
+    mission.problem.experience.add(np.array(starts), np.array(ends), np.array(costs, dtype=float))
+
+
+def experience(mission):
+    """Starts, ends and costs of all descents so far."""
+    return mission.problem.experience.descents()
 
 
 def repaired(mission, members):
@@ -1223,38 +1247,37 @@ def new_network(sizes, seed=1):
 
 
 def encode(mission, members):
-    """The inputs of the networks, one array for each leg."""
-    return encoding.Encoding(mission.problem)(np.array(members))
+    return encoding.encode(mission.problem, np.array(members))
 
 
-def encoding_gradient(mission, members, leg, output_gradient):
-    """Derivatives by the variables of the members, from those by the inputs of a leg."""
-    return encoding.Encoding(mission.problem).gradient(np.array(members), leg, output_gradient)
+def new_regression(hidden, copies=1, seed=1):
+    return regression.Regression(hidden, copies, np.random.default_rng(seed))
 
 
-def new_archive(mission, capacity=1000):
-    return archive.Archive(mission.problem.setup, len(mission.low), capacity)
+def new_flow(questions, answers, hidden=(32, 32), seed=1):
+    return Flow(questions, answers, hidden, np.random.default_rng(seed))
 
 
-def archive_members(store, mission, members):
-    """Evaluate members and let an archive remember them. Returns their costs."""
-    evaluations = [problem_module.evaluate(mission.problem, x) for x in np.array(members)]
-    store.add(evaluations)
-    return np.array([evaluation.cost for evaluation in evaluations])
+load_flow = Flow.load
+CIRCUMSTANCES, CHOICES = legs.CIRCUMSTANCES, legs.CHOICES
 
 
-def archive_failure(store, member):
-    """Let an archive see a member whose integration has failed."""
-    store.add([Evaluation(FAILED_COST, np.array([FAILED_COST]), np.array(member))])
+def leg_examples(mission, members):
+    """Circumstances and choices of each leg (members, legs, numbers), and the members as the solver used them."""
+    results = problem_module.evaluate_all(mission.problem, np.array(members))
+    results = [result for result in results if result.dates is not None]
+    parts = legs.leg_examples(mission.problem, results)
+    parts = [np.swapaxes(part.reshape(mission.legs, len(results), -1), 0, 1) for part in parts]
+    return *parts, np.array([result.member for result in results])
+
+
+def steered(mission, members, draw):
+    return legs.steer(mission.problem, new_rng(), np.array(members), draw)
 
 
 def chained(mission, members):
     """Members with departures that follow from the launch and the flight times."""
     return repair_members(mission.problem, np.array(members))
-
-
-def new_gap_model(mission, hidden=(8, 8), workers=1, seed=1):
-    return gap_model.GapModel(mission.problem, np.random.default_rng(seed), hidden, workers=workers)
 
 
 @contextlib.contextmanager
@@ -1274,24 +1297,6 @@ def failing_integrations(fails):
     finally:
         for owner in owners:
             owner.solve = original
-
-
-def surrogate_steps(mission, members, reach, hidden=()):
-    """Move members by steps up to the length ``reach``, of a model that has learned from their neighbours.
-
-    Returns the real costs before and after, and the costs that the model predicts.
-    """
-    problem, members = mission.problem, np.array(members)
-    results = problem_module.evaluate_all(problem, members)
-    costs, leg_costs = problem_module.costs_of(results)
-    gaps = archive.match_gaps(problem.setup, results)
-    population = surrogate._Population(members, costs, leg_costs, gaps)
-    population.reach[:] = reach
-    model = new_gap_model(mission, hidden)
-    model.fit(problem.archive.members, problem.archive.gaps, 30)
-    errors = gaps - model.gaps(members)
-    moved, predicted = surrogate.model_steps(problem, model, population, np.arange(len(members)), errors)
-    return costs, problem_module.costs_of(problem_module.evaluate_all(problem, moved))[0], predicted
 
 
 # --------------------------------------------------------------------------- #

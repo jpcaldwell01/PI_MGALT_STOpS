@@ -20,6 +20,17 @@ def _check_count(option, value, method):
         raise ValueError(f"{option} must be a number of solutions for the method {method!r}, not {value!r}")
 
 
+def _check_positive(options, name):
+    value = getattr(options, name)
+    if not isinstance(value, int) or value < 1:
+        raise ValueError(f"{name} of {options.island} must be a whole number of at least 1, not {value!r}")
+
+
+def _check_hidden(options):
+    if any(size < 1 for size in options.hidden):
+        raise ValueError(f"every hidden layer of {options.island} needs at least 1 value")
+
+
 @dataclass
 class ThrustOptions:
     """Spacecraft and engines."""
@@ -250,17 +261,19 @@ class LMOptions:
 
     def validate(self):
         for name in ("searches", "steps", "candidates", "patience", "longest"):
-            value = getattr(self, name)
-            if not isinstance(value, int) or value < 1:
-                raise ValueError(f"{name} of LM must be a whole number of at least 1, not {value!r}")
+            _check_positive(self, name)
         if self.turn_rate is not None and self.turn_rate < 0:
-            raise ValueError("turn_rate of LM cannot be negative")
+            raise ValueError(f"turn_rate of {self.island} cannot be negative")
         if not self.damping > 0:
-            raise ValueError("damping of LM must be positive")
+            raise ValueError(f"damping of {self.island} must be positive")
         if not 0 <= self.least_progress < 1:
-            raise ValueError("least_progress of LM must be at least 0 and less than 1")
+            raise ValueError(f"least_progress of {self.island} must be at least 0 and less than 1")
         if not isinstance(self.hops, int) or min(self.hops, self.hop_size, self.good_enough) < 0:
-            raise ValueError("hops, hop_size and good_enough of LM cannot be negative")
+            raise ValueError(f"hops, hop_size and good_enough of {self.island} cannot be negative")
+
+    @property
+    def island(self):
+        return "LM"
 
 
 @dataclass
@@ -283,34 +296,32 @@ class PropellantOptions:
 
 
 @dataclass
-class SurrogateOptions:
-    """Search with a model of the solver, a small neural network that learns from all evaluations so far.
+class SurrogateOptions(LMOptions):
+    """The searches of the LM island, which begin where a model expects that they will close the gaps.
 
-    In each generation the model compares many new candidates, and only the best go to the solver.
+    The model learns from the descents of the run so far. All options of LM apply too.
     """
 
-    population: int  # also the number of evaluations in each generation
-    generations: int
-    candidates: int = 20  # that the model compares for each member. 1 switches the comparison off
-    # Share of the members that move by a step that the model calculates (Gauss-Newton) instead
-    step_share: float = 0.25
-    hidden: Sequence[int] = (48, 48)  # hidden values in each layer of the network, () for a linear model
-    epochs: int = 1  # times the network sees each example in a generation, and 10 times that at the start
-    examples: int = 1000  # best members so far that the network learns from
-    model: bool = True  # False: the same search without a model, to see what the model is worth
-
-    def __post_init__(self):
-        self.validate()
+    hops: int = 0  # a new start from the model is worth more than a hop from where a descent got stuck
+    pool: int = 300  # random members that the model compares for each new search. It keeps the best ``candidates``
+    unguided: float = 0.2  # share of the searches that start without the model, to learn about other places too
+    hidden: Sequence[int] = (32, 32)  # hidden values in each layer of the network, () for a linear model
+    copies: int = 3  # networks that learn the same, for an average of their predictions
+    epochs: int = 60  # times the networks see each example
 
     def validate(self):
-        if self.population < 4:
-            raise ValueError("SURROGATE needs a population of at least 4: it combines four different members")
-        if self.candidates < 1 or self.epochs < 1 or self.examples < 1:
-            raise ValueError("candidates, epochs and examples of SURROGATE must be at least 1")
-        if not 0 <= self.step_share <= 1:
-            raise ValueError("step_share of SURROGATE must lie between 0 and 1")
-        if any(size < 1 for size in self.hidden):
-            raise ValueError("every hidden layer of SURROGATE needs at least 1 value")
+        super().validate()
+        for name in ("copies", "epochs"):
+            _check_positive(self, name)
+        if self.pool < self.candidates:
+            raise ValueError("the pool of SURROGATE must hold at least its candidates")
+        if not 0 <= self.unguided <= 1:
+            raise ValueError("unguided of SURROGATE must lie between 0 and 1")
+        _check_hidden(self)
+
+    @property
+    def island(self):
+        return "SURROGATE"
 
 
 @dataclass

@@ -20,7 +20,7 @@ class IslandResult:
     mean_costs: np.ndarray
     all_costs: np.ndarray  # every cost, for plots and statistics
     all_leg_costs: np.ndarray
-    model_quality: np.ndarray | None = None  # of each generation, see ``Progress``. nan without a model
+    model_quality: np.ndarray | None = None  # of each step, see ``Progress``. nan before there is a model
 
 
 @dataclass
@@ -38,6 +38,7 @@ class IslandRun:
     mean_costs: list[float] = field(default_factory=list)
     all_costs: list[np.ndarray] = field(default_factory=list)
     all_leg_costs: list[np.ndarray] = field(default_factory=list)
+    model_quality: list[float | None] = field(default_factory=list)
 
     @property
     def options(self):
@@ -80,6 +81,7 @@ class IslandRun:
     def report_generation(self, step, steps, costs, model_quality=None):
         self.best_costs.append(min(costs))
         self.mean_costs.append(np.mean(costs))
+        self.model_quality.append(model_quality)
         self.report("generation", step, steps, costs, model_quality)
 
     def finish(self, best: BestSolutions) -> IslandResult:
@@ -94,4 +96,5 @@ class IslandRun:
             np.array(self.mean_costs),
             np.concatenate(self.all_costs),
             np.vstack(self.all_leg_costs),
+            np.array(self.model_quality, dtype=float) if set(self.model_quality) - {None} else None,
         )

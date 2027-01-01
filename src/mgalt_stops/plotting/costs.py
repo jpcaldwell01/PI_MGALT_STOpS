@@ -2,7 +2,14 @@
 
 import matplotlib.pyplot as plt
 
-COLORS = {"GA": "red", "DE": "blue", "PSO": "cyan", "MBH": "green", "LM": "orange", "SURROGATE": "purple"}
+COLORS = {
+    "GA": "red",
+    "DE": "blue",
+    "PSO": "cyan",
+    "MBH": "green",
+    "LM": "orange",
+    "SURROGATE": "purple",
+}
 
 
 def plot_leg_costs(result):

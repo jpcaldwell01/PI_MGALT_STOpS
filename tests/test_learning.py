@@ -1,4 +1,4 @@
-"""The models that learn from evaluations: network, inputs, archive and predictions."""
+"""The models that islands learn with: network, inputs, regression, flow, and legs as numbers."""
 
 import adapter
 import numpy as np
@@ -44,17 +44,6 @@ def test_network_gradients_match_finite_differences(sizes):
                 assert gradient[place] == pytest.approx((above - below) / step, abs=2e-4)
 
 
-def test_network_input_gradients_match_finite_differences():
-    net, inputs = adapter.new_network((3, 6, 5, 2)), np.random.default_rng(2).normal(size=(4, 3)).astype(np.float32)
-    values, gradient = net.hidden_gradient(inputs)
-    np.testing.assert_allclose(values, net.hidden(inputs), rtol=1e-6)
-    for i in range(3):
-        step = np.zeros(3, np.float32)
-        step[i] = 0.01
-        numeric = (net.hidden(inputs + step) - net.hidden(inputs - step)) / 0.02
-        np.testing.assert_allclose(gradient[:, i], numeric, atol=1e-3)
-
-
 def test_network_learns_a_function():
     rng = np.random.default_rng(4)
     inputs = rng.uniform(-1, 1, (1500, 2))
@@ -80,147 +69,159 @@ def test_network_accepts_few_examples(count):
     assert np.isfinite(net(np.ones((1, 2)))).all()
 
 
-# ---- Inputs of the networks -------------------------------------------------------------- #
+def test_training_in_parts_takes_smaller_steps_towards_the_end():
+    """Two calls that share the whole training move the weights less in the second one."""
+    inputs = np.random.default_rng(0).normal(size=(256, 3))
+    net, moves = adapter.new_network((3, 8, 1)), []
+    for part in ((0, 0.01), (0.99, 1)):
+        before = [w.copy() for w in net.weights]
+        net.fit(inputs, inputs[:, :1] ** 2, 1, np.random.default_rng(1), part=part)
+        moves.append(sum(np.abs(w - b).sum() for w, b in zip(net.weights, before, strict=True)))
+    assert moves[1] < 0.3 * moves[0]
+
+
+# ---- Inputs for the surrogate ------------------------------------------------------------ #
 
 
 @pytest.mark.parametrize("name", MISSIONS)
 def test_inputs_have_a_size_of_about_one(mission, name):
     m, members = random_members(mission, name, 100)
     inputs = adapter.encode(m, members)
-    assert len(inputs) == m.legs
-    for leg in inputs:
-        assert leg.shape[0] == 100 and np.isfinite(leg).all() and np.abs(leg).max() <= 1 + 1e-5
+    assert inputs.shape[0] == 100 and np.isfinite(inputs).all() and np.abs(inputs).max() <= 1 + 1e-5
 
 
 def test_similar_angles_have_similar_inputs(mission):
     m, members = random_members(mission, "direct_1", 1)
     first, second = members[0].copy(), members[0].copy()
     first[2], second[2] = 0.5, 359.5
-    a, b = (adapter.encode(m, [x])[0] for x in (first, second))
+    a, b = adapter.encode(m, [first, second])
     assert np.abs(a - b).max() < 0.02
 
 
-@pytest.mark.parametrize("name", MISSIONS)
-def test_input_gradients_match_finite_differences(mission, name):
-    """Also that later departures follow from the launch and the flight times."""
-    m, members = random_members(mission, name, 3)
-    middle = (m.low + m.high) / 2 + 0.3 * (members - (m.low + m.high) / 2)
-    members = adapter.chained(m, middle)
-    departures = [m.departure_index(leg) for leg in range(1, m.legs)]
-    for leg, inputs in enumerate(adapter.encode(m, members)):
-        size = inputs.shape[1]
-        every_input = np.broadcast_to(np.eye(size), (len(members), size, size))
-        gradient = adapter.encoding_gradient(m, members, leg, every_input)
-        for gene in range(len(m.low)):
-            step = 0.001 * (m.high[gene] - m.low[gene])
-            if gene in departures or step == 0 or gene in adapter.switches(m):
-                continue
-            moved = [members.copy(), members.copy()]
-            moved[0][:, gene] += step
-            moved[1][:, gene] -= step
-            above, below = (adapter.encode(m, adapter.chained(m, x))[leg] for x in moved)
-            numeric = (above - below) / 2 / 0.001  # for a change over the whole range
-            np.testing.assert_allclose(gradient[:, :, gene] * step / 0.001, numeric, atol=0.02, rtol=0.05)
+# ---- Regression -------------------------------------------------------------------------- #
 
 
-# ---- Archive ------------------------------------------------------------------------------ #
+def test_regression_finds_a_linear_function_with_and_without_a_network():
+    rng = np.random.default_rng(4)
+    inputs, weights = rng.normal(size=(300, 5)), rng.normal(size=5)
+    for hidden in ((), (8,)):
+        model = adapter.new_regression(hidden)
+        model.fit(inputs[:200], 7 + inputs[:200] @ weights, 5)
+        # The ridge makes the slopes a tenth too small
+        assert np.corrcoef(model(inputs[200:]), inputs[200:] @ weights)[0, 1] > 0.99
 
 
-@pytest.mark.parametrize("name", MISSIONS)
-def test_archive_gaps_make_up_the_cost(mission, name):
-    m, members = random_members(mission, name, 5)
-    store = adapter.new_archive(m)
-    costs = adapter.archive_members(store, m, members)
-    np.testing.assert_allclose(store.costs, np.sort(costs))
-    np.testing.assert_allclose(adapter.new_gap_model(m).costs(store.members, store.gaps), store.costs, rtol=1e-9)
-
-
-def test_archive_keeps_the_best_different_members(mission):
-    m, members = random_members(mission, "indirect_1", 30)
-    store = adapter.new_archive(m, capacity=10)
-    for part in (members[:20], members[10:], members[:5]):
-        adapter.archive_members(store, m, part)
-    costs = adapter.archive_members(adapter.new_archive(m), m, members)
-    np.testing.assert_array_equal(store.costs, np.sort(costs)[:10])
-    np.testing.assert_allclose(store.members, members[np.argsort(costs)[:10]], atol=1e-9)
-
-
-def test_archive_leaves_failures_out(mission):
-    m, members = random_members(mission, "indirect_1", 2)
-    store = adapter.new_archive(m)
-    adapter.archive_failure(store, members[0])
-    assert len(store) == 0
-    adapter.archive_members(store, m, members)
-    adapter.archive_failure(store, members[0])
-    assert len(store) == 2 and np.isfinite(store.gaps).all()
-
-
-# ---- Model of the solver --------------------------------------------------------------------- #
-
-
-@pytest.mark.parametrize("hidden", [(), (24, 24)], ids=["linear", "network"])
-@pytest.mark.parametrize("name", ["indirect_1", "direct_2"])
-def test_model_ranks_unseen_neighbours_of_a_member(mission, name, hidden):
-    m, start = random_members(mission, name, 1)
-    spread = 0.03 * (m.high - m.low)
-    members = adapter.chained(m, start + spread * np.random.default_rng(1).uniform(-1, 1, (500, len(m.low))))
-    store = adapter.new_archive(m)
-    adapter.archive_members(store, m, members[:400])
-    model = adapter.new_gap_model(m, hidden)
-    model.fit(store.members, store.gaps, 30)
-    unseen = members[400:]
-    costs = adapter.archive_members(adapter.new_archive(m), m, unseen)
-    assert adapter.rank_correlation(model.costs(unseen, model.gaps(unseen)), costs) > 0.9
-
-
-@pytest.mark.parametrize("hidden", [(), (8, 8)], ids=["linear", "network"])
-@pytest.mark.parametrize("name", ["indirect_2", "direct_2", "lt_indirect"])
-def test_model_gradients_match_finite_differences(mission, name, hidden):
-    m, members = random_members(mission, name, 60)
-    store = adapter.new_archive(m)
-    adapter.archive_members(store, m, members)
-    model = adapter.new_gap_model(m, hidden)
-    model.fit(store.members, store.gaps, 20)
-    middle = adapter.chained(m, (m.low + m.high) / 2 + 0.3 * (members[:2] - (m.low + m.high) / 2))
-    gaps, gradients = model.gaps_and_gradients(middle)
-    np.testing.assert_allclose(gaps, model.gaps(middle), rtol=1e-3, atol=0.1)
-    ranges = m.high - m.low
-    largest = np.abs(gradients * ranges).max()
-    for gene in (0, 1, 2, len(m.low) - 1):
-        moved = [middle.copy(), middle.copy()]
-        moved[0][:, gene] += 0.005 * ranges[gene]
-        moved[1][:, gene] -= 0.005 * ranges[gene]
-        above, below = (model.gaps(adapter.chained(m, x)) for x in moved)
-        np.testing.assert_allclose(gradients[..., gene] * ranges[gene], (above - below) / 0.01, atol=0.02 * largest)
+def test_regression_with_a_network_learns_what_a_line_cannot():
+    rng = np.random.default_rng(4)
+    inputs = rng.uniform(-1, 1, (1500, 2))
+    targets, errors = np.abs(inputs[:, 0]) + inputs[:, 1] ** 2, []
+    for hidden in ((), (24, 24)):
+        model = adapter.new_regression(hidden, copies=2)
+        model.fit(inputs[:1000], targets[:1000], 100)
+        errors.append(np.mean((model(inputs[1000:]) - targets[1000:]) ** 2))
+    assert errors[1] < 0.2 * errors[0]
 
 
 @pytest.mark.parametrize("hidden", [(), (8,)], ids=["linear", "network"])
 @pytest.mark.parametrize("count", [1, 2, 5])
-def test_model_accepts_few_examples_and_constant_targets(mission, count, hidden):
-    m, members = random_members(mission, "indirect_2", count)
-    model = adapter.new_gap_model(m, hidden)
-    model.fit(members, np.full((count, 2, 4), 7.0), 3)
-    np.testing.assert_allclose(model.gaps(members), 7, rtol=1e-3)
-    model.fit(members, np.zeros((count, 2, 4)), 3)
-    np.testing.assert_allclose(model.gaps(members), 0, atol=1e-3)
-    assert np.isfinite(model.gaps_and_gradients(members)[1]).all()
+def test_regression_accepts_few_examples_and_constant_targets(count, hidden):
+    model = adapter.new_regression(hidden, copies=2)
+    inputs = np.random.default_rng(0).normal(size=(count, 3))
+    model.fit(inputs, np.full(count, 7.0), 3)
+    np.testing.assert_allclose(model(inputs), 7, rtol=1e-3)
 
 
-def test_model_does_not_depend_on_the_number_of_threads(mission):
-    m, members = random_members(mission, "indirect_5", 80)
-    store = adapter.new_archive(m)
-    adapter.archive_members(store, m, members)
-    predictions = []
-    for workers in (1, 4):
-        model = adapter.new_gap_model(m, workers=workers)
-        model.fit(store.members, store.gaps, 3)
-        predictions.append(model.gaps(members))
-    np.testing.assert_array_equal(*predictions)
+# ---- Flow -------------------------------------------------------------------------------- #
 
 
-@pytest.mark.parametrize(
-    "predicted, costs, expected",
-    [([1, 2, 3], [10, 20, 1e9], 1), ([3, 2, 1], [1, 2, 3], -1), ([1, 1, 1], [1, 2, 3], 0), ([1], [1], 0)],
-)
-def test_rank_correlation(predicted, costs, expected):
-    assert adapter.rank_correlation(np.array(predicted), np.array(costs)) == pytest.approx(expected)
+def test_flow_draws_every_kind_of_answer_about_as_often_as_in_the_examples():
+    """Two kinds of answers, the second one three times as often. Their average, 1, is no answer."""
+    rng = np.random.default_rng(3)
+    answers = np.where(rng.random((2000, 1)) < 0.75, 2.0, -2.0) + 0.1 * rng.normal(size=(2000, 1))
+    flow = adapter.new_flow(0, 1)
+    flow.fit(np.empty((2000, 0)), answers, 1500, rng)
+    drawn = flow.draw(np.empty((1000, 0)), rng)
+    assert np.mean(np.abs(np.abs(drawn) - 2) < 0.5) > 0.9
+    assert np.mean(drawn > 0) == pytest.approx(0.75, abs=0.08)
+
+
+def test_flow_answers_depend_on_the_question():
+    """Both roots of a number."""
+    rng = np.random.default_rng(3)
+    questions = rng.uniform(1, 4, (3000, 1))
+    flow = adapter.new_flow(1, 1, (48, 48))
+    flow.fit(questions, np.sqrt(questions) * rng.choice([-1, 1], (3000, 1)), 2000, rng)
+    asked = np.repeat([[1.5], [3.5]], 300, axis=0)
+    drawn = flow.draw(asked, rng)
+    assert np.median(np.abs(np.abs(drawn) - np.sqrt(asked))) < 0.1
+    for part in (drawn[:300], drawn[300:]):
+        assert 0.3 < np.mean(part > 0) < 0.7
+
+
+def test_flow_survives_a_file(tmp_path):
+    rng = np.random.default_rng(3)
+    flow = adapter.new_flow(2, 3, (8, 8))
+    flow.fit(rng.normal(size=(50, 2)), rng.normal(size=(50, 3)), 20, rng)
+    flow.save(tmp_path / "flow.npz", origin="a test")
+    questions = rng.normal(size=(5, 2))
+    drawn = [
+        f.draw(questions, np.random.default_rng(1)) for f in (flow, adapter.load_flow(tmp_path / "flow.npz", 2, 3))
+    ]
+    np.testing.assert_allclose(*drawn, rtol=1e-5)
+
+
+@pytest.mark.parametrize("damage", ["version", "missing", "shape", "nan"])
+def test_damaged_files_are_rejected(tmp_path, damage):
+    flow, path = adapter.new_flow(2, 3, (8, 8)), tmp_path / "flow.npz"
+    flow.save(path)
+    with np.load(path) as file:
+        arrays = dict(file)
+    if damage == "version":
+        arrays["version"] = 999
+    elif damage == "missing":
+        del arrays["weights_1"]
+    elif damage == "shape":
+        arrays["weights_0"] = arrays["weights_0"][:-1]
+    else:
+        arrays["biases_2"] = np.full_like(arrays["biases_2"], np.nan)
+    np.savez(path, **arrays)
+    with pytest.raises(ValueError, match="flow.npz"):
+        adapter.load_flow(path, 2, 3)
+
+
+# ---- Legs as numbers ----------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize("name", ["indirect_1", "indirect_2", "indirect_5", "indirect_5_sides"])
+def test_members_made_from_the_choices_of_others_are_the_same(mission, name):
+    """What ``steer`` expects before each leg also agrees with the solver: planets, velocities and mass."""
+    m, members = random_members(mission, name, 40)
+    circumstances, choices, members = adapter.leg_examples(m, members)
+    asked = []
+
+    def draw(questions, rng):
+        asked.append(questions)
+        return choices[:, len(asked) - 1]
+
+    made = adapter.steered(m, members, draw)
+    np.testing.assert_allclose(np.stack(asked, axis=1), circumstances, atol=0.02)
+    # Thrust that turns faster than ``FASTEST_TURN`` is slowed down
+    assert np.mean(np.abs(made - members) < 0.01) > 0.995
+
+
+def test_direct_solver_gets_the_thrust_of_the_indirect_one(mission):
+    """The same choices, flown by both solvers, end in nearly the same place. The direct one has 30 steps per leg."""
+    indirect, members = random_members(mission, "indirect_2", 30)
+    spec = {**mission("indirect_2").spec, "solver": adapter.DIRECT}
+    direct = adapter.set_algorithms(adapter.build_mission(spec))
+    _, choices, members = adapter.leg_examples(indirect, members)
+    calls = iter(range(2))
+    flown = np.zeros((len(members), len(direct.low)))
+    for leg in range(2):
+        flown[:, direct.departure_index(leg)] = members[:, indirect.departure_index(leg)]
+        flown[:, direct.tof_index(leg)] = members[:, indirect.tof_index(leg)]
+    flown[:, direct.control_indices(0)[0] - 1] = members[:, indirect.control_indices(0)[0] - 1]  # periapsis
+    flown = adapter.steered(direct, flown, lambda questions, rng: choices[:, next(calls)])
+    gaps = [adapter.gaps_of(m, x) for m, x in ((indirect, members), (direct, flown))]
+    radius = [np.abs(g[:, 0]) for g in gaps]
+    assert np.median(np.abs(gaps[1][:, 0] - gaps[0][:, 0])) < 0.05 * np.median(radius[0])

@@ -1,4 +1,4 @@
-"""Promises every island must keep, checked on tiny runs of GA, DE, PSO, MBH, LM and SURROGATE."""
+"""Promises every island must keep, checked on tiny runs of all islands."""
 
 import adapter
 import numpy as np
@@ -108,7 +108,6 @@ def test_evaluation_counts_follow_the_settings(chain, parallel):
     assert results[0, "PSO"].evaluations == 6 * 3
     # 5 members, at least 2 tries in each basin, then 2 clusters of 2 with at least 2 tries each.
     assert results[0, "MBH"].evaluations >= 5 + 5 * 2 + 4 + 4 * 2
-    assert results[0, "SURROGATE"].evaluations == 6 * (3 + 1)
 
 
 @in_both_modes
@@ -197,8 +196,8 @@ def test_starting_population(mission, name, solver_mission):
         DE={"Npop": 40},
         PSO={"Npop": 40},
         MBH={"N1_Outer": 40},
-        LM={"Npop": 40, "candidates": 1, "turn_rate": None},  # aimed costates do not fill their range, see test_lm.py
-        SURROGATE={"Npop": 40},
+        # Aimed costates do not fill their range, see test_lm.py
+        **{name: {"Npop": 40, "candidates": 1, "turn_rate": None} for name in ("LM", "SURROGATE")},
     )
     population = adapter.generate_population(m, name)
     assert population.shape == (40, len(m.low))
@@ -309,8 +308,8 @@ def test_remembered_legs_replace_the_same_leg(mission, name, solver_mission):
         new = adapter.de_trials(m, members)
     elif name == "PSO":
         new = adapter.pso_moved(m)
-    elif name == "SURROGATE":
-        new = adapter.surrogate_candidates(m, members)
+    elif name in adapter.SEARCHING:
+        new = adapter.new_starts(m, name, 20)
     else:
         new = adapter.mbh_starting_members(m)
     controls = [i for flyby in range(m.legs - 1) for i in m.control_indices(flyby)]
@@ -590,7 +589,6 @@ def test_islands_try_both_sides_of_the_planets(mission, name, solver_mission):
         leg_tracking=False,
         PSO={"Npop": 40},
         MBH={"N1_Outer": 1},
-        SURROGATE={"Npop": 40},
     )
     sides = [m.side_index(flyby) for flyby in range(m.legs - 1)]
     np.testing.assert_array_equal(adapter.switches(m), sides)
@@ -603,8 +601,8 @@ def test_islands_try_both_sides_of_the_planets(mission, name, solver_mission):
         new = adapter.de_trials(m, members)
     elif name == "PSO":
         new = adapter.pso_moved(m)
-    elif name == "SURROGATE":
-        new = adapter.surrogate_candidates(m, members)
+    elif name in adapter.SEARCHING:
+        new = adapter.new_starts(m, name, 20)
     else:
         new = [adapter.mbh_perturb(m, x, 0.5) for x in members]
     values = np.array(new)[:, sides]

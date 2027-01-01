@@ -39,26 +39,12 @@ class Network:
             inputs = bend(inputs @ weights + biases)
         return inputs
 
-    def hidden_gradient(self, inputs):
-        """``hidden``, and its derivatives by the inputs (rows, sizes[0], sizes[-2])."""
-        gradient = None
-        for weights, biases in zip(self.weights[:-1], self.biases[:-1], strict=True):
-            straight = inputs @ weights + biases
-            inputs = bend(straight)
-            slope = (1 + straight**2) ** FLOAT(-1.5)
-            gradient = (weights if gradient is None else gradient @ weights) * slope[:, None, :]
-        return inputs, gradient
-
-    def rescale_outputs(self, factors):
-        """Multiply every output by a factor."""
-        self.weights[-1][:] *= factors.astype(FLOAT)
-        self.biases[-1][:] *= factors.astype(FLOAT)
-
-    def fit(self, inputs, targets, epochs, rng, rate=3e-3, batch=BATCH) -> float:
+    def fit(self, inputs, targets, epochs, rng, rate=3e-3, batch=BATCH, part=(0.0, 1.0)) -> float:
         """Continue the training on these examples. Returns the mean squared error in the last epoch.
 
         The size of the steps starts with ``rate`` and falls to zero. ``rng`` puts the examples in a new
-        order for every epoch. Those that do not fill a batch wait for the next epoch.
+        order for every epoch. Those that do not fill a batch wait for the next epoch. A training in several calls
+        gives each one its ``part`` of the whole, from 0 to 1, so that the steps fall to zero only in the last one.
         """
         count = len(inputs)
         batch = min(batch, count)
@@ -66,7 +52,8 @@ class Network:
             return np.nan
         orders = np.array([rng.permutation(count) for _ in range(epochs)])
         steps = epochs * (count // batch)
-        rates = (rate * np.sqrt(1 - np.arange(steps) / steps)).astype(FLOAT)
+        done = part[0] + (part[1] - part[0]) * (np.arange(steps) / steps)
+        rates = (rate * np.sqrt(1 - done)).astype(FLOAT)
         error = _train(
             self.weights,
             self.biases,

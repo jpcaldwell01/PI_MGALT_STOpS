@@ -179,13 +179,6 @@ def test_thrust_of_random_members_has_any_direction_and_turns_slowly(mission, na
     assert (quarters > 0.2 * len(members)).all()
 
 
-def test_probes_do_not_reach_the_archive(mission):
-    """They are almost copies of members that are already there."""
-    m = lm_mission(mission, islands=("LM", "SURROGATE"), Npop=3, Ngen=3)
-    result = adapter.run_island(m, "LM")
-    assert 0 < len(m.problem.archive) <= len(result.all_costs) < result.evaluations
-
-
 @pytest.mark.parametrize("fails", [lambda i: True, lambda i: i % 3 == 0], ids=["all", "some"])
 def test_failed_integrations_do_not_stop_the_search(mission, fails):
     m = lm_mission(mission, Npop=3, Ngen=6)
@@ -195,11 +188,12 @@ def test_failed_integrations_do_not_stop_the_search(mission, fails):
     assert result.costs[0] == result.all_costs.min()
 
 
-def test_island_respects_pruned_limits(mission):
-    m = lm_mission(mission, Npop=4, Ngen=5)
+@pytest.mark.parametrize("island", ["LM", "SURROGATE"])
+def test_island_respects_pruned_limits(mission, island):
+    m = adapter.set_algorithms(mission("indirect_1"), islands=(island,), migrations=0)
     gene = m.tof_index(0)
     adapter.set_pruned_limits(m, gene, 700, 720)
-    result = adapter.run_island(m, "LM")
+    result = adapter.run_island(m, island)
     assert (result.members[:, gene] >= 700).all() and (result.members[:, gene] <= 720).all()
 
 

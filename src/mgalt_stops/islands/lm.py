@@ -53,20 +53,28 @@ TRIES = 10  # to find the variables that stop at their limits
 
 
 def run_lm(run: IslandRun) -> IslandResult:
-    options = run.problem.mission.lm
-    searches = _Searches(run)
+    return run_searches(Searches(run, run.problem.mission.lm))
+
+
+def run_searches(searches: "Searches") -> IslandResult:
+    run, options = searches.run, searches.options
     for step in range(options.steps):
         searches.step()
-        run.report_generation(step + 1, options.steps, searches.costs)
+        run.report_generation(step + 1, options.steps, searches.costs, searches.model_quality)
     searches.close(np.arange(options.searches))
     return run.finish(searches.best)
 
 
-class _Searches:
-    """The member of every search, and what is known about the place where it is."""
+class Searches:
+    """The member of every search, and what is known about the place where it is.
 
-    def __init__(self, run):
-        problem, options = run.problem, run.problem.mission.lm
+    Other islands use the same searches with starts of their own: they replace ``candidates``.
+    """
+
+    model_quality = None  # for the progress reports of islands with a model
+
+    def __init__(self, run, options):
+        problem = run.problem
         self.run, self.problem, self.options = run, problem, options
         space, layout = problem.space, problem.space.layout
         low, high = space.limits
@@ -79,6 +87,7 @@ class _Searches:
 
         count = options.searches
         self.members, self.costs = np.zeros((count, layout.size)), np.zeros(count)
+        self.starts = np.zeros((count, layout.size))  # of the present descents
         self.scores, self.leg_scores = np.zeros(count), np.zeros((count, layout.legs))  # for the other islands
         self.ends = np.zeros((count, layout.legs, 2, 4))
         self.gaps = self.slopes = None  # slopes: derivatives of the gaps (searches, gaps, free variables)
@@ -88,7 +97,11 @@ class _Searches:
         self.homes, self.home_costs = np.zeros((count, layout.size)), np.full(count, np.inf)
         self.home_scores, self.home_leg_scores = np.zeros(count), np.zeros((count, layout.legs))
         self.failures = np.zeros(count, int)
-        self._start(np.arange(count), run.add_shared(self._candidates(count)))
+        self._start(np.arange(count), run.add_shared(self.candidates(count)))
+
+    def candidates(self, searches):
+        """``options.candidates`` members for each new search."""
+        return random_candidates(self.problem, self.run.rng, searches * self.options.candidates, self.options.turn_rate)
 
     def step(self):
         """Move every search once, then let those hop or start anew whose descent is over."""
@@ -126,6 +139,8 @@ class _Searches:
     def _go_on(self, places):
         """Keep what the descents of some searches have found, then hop or start anew."""
         options = self.options
+        if self.problem.experience is not None:
+            self.problem.experience.add(self.starts[places], self.members[places], self.costs[places])
         better = self.costs[places] < (1 - options.least_progress) * self.home_costs[places]
         improved = places[better]
         self.failures[places] += 1
@@ -137,7 +152,7 @@ class _Searches:
             self._start(rest, self._hop(self.homes[rest]))
         if len(over):
             self.close(over)
-            self._start(over, self._candidates(len(over)))
+            self._start(over, self.candidates(len(over)))
 
     def _settle(self, places):
         """Make the members of some searches the ones to hop from."""
@@ -161,9 +176,6 @@ class _Searches:
         self.problem.best_legs.remember(found[1], found[2])
         self.home_costs[places], self.failures[places] = np.inf, 0
 
-    def _candidates(self, searches):
-        return random_candidates(self.problem, self.run.rng, searches * self.options.candidates)
-
     def _start(self, places, candidates):
         """Begin a new search in each place, from the best of every ``len(places)``-th candidate."""
         found = self._evaluate(candidates)
@@ -171,6 +183,7 @@ class _Searches:
         kept_by_search = self.members, self.costs, self.scores, self.leg_scores, self.ends
         for kept, new in zip(kept_by_search, found, strict=True):
             kept[places] = new[picked]
+        self.starts[places] = self.members[places]
         self.growth[places], self.steps[places], self.stalled[places] = 2, 0, 0
         self._measure(places)
         self.damping[places] = self.options.damping * np.max(np.sum(self.slopes[places] ** 2, axis=2), axis=1)
@@ -225,9 +238,9 @@ def find_angles(problem):
     return angles
 
 
-def random_candidates(problem, rng, count):
+def random_candidates(problem, rng, count, turn_rate):
     """Random members, some with remembered legs."""
-    members, turn_rate = random_members(problem, rng, count), problem.mission.lm.turn_rate
+    members = random_members(problem, rng, count)
     if turn_rate is not None and problem.mission.solver in STEERED_BY_COSTATES:
         aim_costates(problem, rng, members, turn_rate)
     return put_best_legs(problem, rng, members)
@@ -357,7 +370,7 @@ class Probes:
         count, tries = len(members), len(self.groups)
         probes, changes = self.members(members)
 
-        results = evaluate_all(problem, probes, learn=False)
+        results = evaluate_all(problem, probes)
         moved = match_ends(results, layout.legs).reshape(count, tries, layout.legs, 2, 4) - ends[:, None]
         moved = np.nan_to_num(scaled_gaps(problem.setup, moved))
         moved[:, :, :, 1] *= -1  # the gap is the forward end minus the backward one

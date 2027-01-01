@@ -22,8 +22,8 @@ class Progress:
     best_cost: float
     mean_cost: float
     evaluations: int  # by this island in this migration so far
-    # Only from SURROGATE: rank correlation of the costs that its model predicted with the real ones, for the
-    # members of this step. 1 is a perfect order, 0 no better than chance. None if no model was used.
+    # Only from SURROGATE: how well its model foretold which of the latest descents would end at a low cost, before it
+    # learned from them. A rank correlation: 1 is a perfect order, 0 no better than chance. None until this is known
     model_quality: float | None = None
 
 
