@@ -8,7 +8,7 @@ Every result is a line in ``results/cluster_pruning/*.jsonl`` as soon as it is t
 where it was. The ways are in ``clusters.py``. Seeds were chosen before the first run.
 
 Results of 2026-12-31: with the long presets and five legs, a list of all pairs takes 7 to 23 GB, and 0.7 to 2.5 GB with
-equal members merged. ``find_clusters`` of the package and ``grid`` take 20 MB at most, with the same labels.
+equal members merged. ``find_clusters`` of the package and ``grid`` take less than 40 MB, with the same labels.
 Two groups with the same launch dates took ``find_clusters`` 15 s, and 0.06 s with the widest date first.
 
 Memory is measured in a process of its own for each way: its highest peak, above what was in use just before. If

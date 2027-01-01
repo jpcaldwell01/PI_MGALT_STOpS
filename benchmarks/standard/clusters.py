@@ -51,7 +51,7 @@ def package(points):
 
 
 def widest_first(points):
-    """``find_clusters`` only compares members that are close in the first date, so the one that differs most goes there.
+    """``find_clusters`` only compares members that are close in the first date, so the one that differs most is first.
 
     The labels stay the same, because distances do not depend on the order of the dates.
     """
