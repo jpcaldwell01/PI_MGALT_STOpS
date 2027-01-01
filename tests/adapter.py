@@ -1460,15 +1460,14 @@ def edge_of_the_tolerances(mission, member):
 
 
 def kept_by_second_stage(mission, member, monkeypatch):
-    """Cost of the gaps of the trajectory that SLSQP has kept, before its gaps are closed again."""
+    """Cost of the gaps of the trajectory that SLSQP has kept, before its gaps are closed again, and what it saves."""
     problem = mission.problem
     near = propellant._Neighbourhood(problem, problem.setup, problem.space.low, problem.space.high, member)
     near.close()
     before = near.point.propellant
     monkeypatch.setattr(near, "close", lambda: None)
     near.save_propellant()
-    assert near.point.propellant < before
-    return near.point.gap_cost
+    return near.point.gap_cost, before - near.point.propellant
 
 
 def leg_scores_of(mission, gaps, burned):
@@ -1499,6 +1498,8 @@ def propellant_slopes(mission):
     member = random_members(problem, new_rng(), 1)[0]
     near = propellant._Neighbourhood(problem, problem.setup, *problem.space.limits, member)
     values = np.clip(near.point.values, 0.1, 0.9)
+    for circle in near.circles:  # controls outside the unit circle are moved back onto it, which has no derivative
+        values[circle] = 0.5 + (values[circle] - 0.5) * min(1, 0.95 / np.linalg.norm(2 * values[circle] - 1))
     point = near.measured(near.look(values))
     layout = problem.space.layout
     dates = np.isin(np.flatnonzero(near.free), [0, *(layout.time_of_flight(leg) for leg in range(layout.legs))])

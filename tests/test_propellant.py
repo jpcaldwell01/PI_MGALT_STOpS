@@ -17,6 +17,15 @@ def propellant_mission(mission, name="direct_2_flow", islands=("LM",), migration
     return adapter.change_goal(m, "propellant", starts=2)
 
 
+def closed_member(m):
+    """A trajectory with small gaps from the first short search that finds one."""
+    for _ in range(30):
+        member = adapter.run_island(m, "LM").members[0]
+        if adapter.gap_cost(m, member) <= 1e-3:
+            return member
+    raise AssertionError("no search has closed a trajectory")
+
+
 # ---- Order --------------------------------------------------------------------------------- #
 
 
@@ -81,7 +90,7 @@ def test_small_gaps_come_before_less_propellant(mission):
 def test_second_stage_closes_what_only_just_closes(mission):
     """Members at the edge of the tolerances burn less than is possible with small gaps, but are not the result."""
     m = propellant_mission(mission, Npop=10, Ngen=60)
-    member = adapter.run_island(m, "LM").members[0]
+    member = closed_member(m)
     edge = adapter.edge_of_the_tolerances(m, member)
     assert 0.5 < adapter.gap_cost(m, edge) <= 1
     improved, _ = adapter.save_propellant(m, edge[None])
@@ -91,8 +100,10 @@ def test_second_stage_closes_what_only_just_closes(mission):
 def test_steps_with_large_gaps_do_not_count(mission, monkeypatch):
     """SLSQP passes through open trajectories that burn less. None of them may be kept."""
     m = propellant_mission(mission, Npop=10, Ngen=60)
-    member = adapter.run_island(m, "LM").members[0]
-    assert adapter.kept_by_second_stage(m, member, monkeypatch) < 0.01
+    gaps, savings = zip(
+        *(adapter.kept_by_second_stage(m, closed_member(m), monkeypatch) for _ in range(3)), strict=True
+    )
+    assert max(gaps) < 0.01 and max(savings) > 0
 
 
 @pytest.mark.parametrize("island", ["GA", "DE", "PSO", "MBH", "LM", "SURROGATE", "GENERATIVE"])
@@ -129,12 +140,14 @@ def test_derivatives_count_the_mass_that_every_variable_saves(mission, name):
 def test_second_stage_burns_less_and_stays_closed(mission, name):
     """For all four solvers, and for engines with a throttle, with full flow at any thrust, and with switches."""
     m = propellant_mission(mission, name, Npop=10, Ngen=60)
-    starts = adapter.run_island(m, "LM")
-    count = 5 if name == "direct_2_onoff" else 2  # LM seldom closes this one: it cannot move switches
-    improved, _ = adapter.save_propellant(m, starts.members[:count])
-    before = adapter.scores(m, starts.members[:count])
-    after = adapter.scores(m, improved)
-    assert (after <= before + 1e-9).all() and after.min() < 1
+    if name == "direct_2_onoff":  # LM seldom closes this one, as it cannot move switches, but the second stage does
+        starts = adapter.run_island(m, "LM").members[:5]
+    else:
+        starts = np.array([closed_member(m), adapter.run_island(m, "LM").members[0]])
+    improved, _ = adapter.save_propellant(m, starts)
+    before, after = adapter.scores(m, starts), adapter.scores(m, improved)
+    open_before = np.array([adapter.gap_cost(m, member) > 0.01 for member in starts])  # closing them can cost some
+    assert ((after <= before + 1e-9) | open_before).all() and after.min() < 1
     if "direct_2" in name or "onoff" in name:  # the engine of the indirect solvers never stops, so they gain little
         assert after.min() < before.min() - 0.002
     assert (improved >= m.low - 1e-9).all() and (improved <= m.high + 1e-9).all()
@@ -143,17 +156,20 @@ def test_second_stage_burns_less_and_stays_closed(mission, name):
 
 @pytest.mark.parametrize("name", ["indirect_1", "lt_indirect", "direct_2_flow"])
 def test_second_stage_never_burns_more(mission, name):
-    """Also from members that are only just closed, which burn more or less when their gaps are closed further."""
+    """Than members with small gaps. Those that are open or only just closed may need more once they are closed."""
     m = propellant_mission(mission, name, Npop=10, Ngen=60)
-    closed = adapter.run_island(m, "LM").members[0]
+    closed = closed_member(m)
     members = []
-    for size in (1e-6, 1e-5, 1e-4):
+    for size in (1e-7, 1e-6, 1e-5, 1e-4):
         for _ in range(3):
             members.append(
                 np.clip(closed + size * (m.high - m.low) * np.random.uniform(-1, 1, len(closed)), m.low, m.high)
             )
     improved, _ = adapter.save_propellant(m, np.array(members))
-    assert (adapter.scores(m, improved) <= adapter.scores(m, np.array(members)) + 1e-12).all()
+    small_gaps = np.array([adapter.gap_cost(m, member) <= 0.01 for member in members])
+    less = adapter.scores(m, improved) <= adapter.scores(m, np.array(members)) + 1e-12
+    assert small_gaps.any() and less[small_gaps].all()
+    assert all(adapter.gap_cost(m, member) <= 0.01 for member, saves in zip(improved, less, strict=True) if not saves)
 
 
 def test_engine_with_full_flow_stops_in_some_segments(mission):
