@@ -30,7 +30,7 @@ TRAINED = Path(__file__).parents[1] / "learning" / "data" / "legs.npz"
 CLOSED = 1  # highest cost within the tolerances
 FEWEST_CLOSED = 20  # trajectories, before the island learns from them
 BATCH = 64  # of them for each step of the learning
-GROWTH = 1.3  # more of them than the last time, before it learns again
+GROWTH = 2  # times as many as the last time, before it learns again
 
 
 @cache

@@ -339,7 +339,7 @@ class GenerativeOptions(LMOptions):
     trained: bool = True  # use the network that comes with the package. Otherwise random members take its place
     learned: float = 0.5  # share of the searches that start from what a model of this run proposes, 0 for no such model
     hidden: Sequence[int] = (64, 64)  # hidden values in each layer of the network of this run
-    training: int = 1000  # steps in which that network learns
+    training: int = 500  # steps in which that network learns
 
     def validate(self):
         super().validate()
