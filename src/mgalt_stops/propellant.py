@@ -20,6 +20,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from functools import partial
+from threading import Event
 
 import numpy as np
 from scipy.optimize import minimize
@@ -112,7 +113,8 @@ def save_propellant(
     results, finished, evaluations = [None] * len(members), [], 0
     start = evaluate_with_trajectory(problem, members[0].copy())  # the best of the islands
     on_progress(_progress(problem, [start], 0, len(members), 0))
-    for i, (result, count) in map_as_finished(lambda member: _improve(problem, member), members, workers):
+    stop = Event()
+    for i, (result, count) in map_as_finished(lambda member: _improve(problem, member, stop), members, workers, stop):
         results[i] = result
         finished.append(result)
         evaluations += count
@@ -144,13 +146,14 @@ def _progress(problem, results, step, steps, evaluations):
     )
 
 
-def _improve(problem, member):
+def _improve(problem, member, stop=None):
     """The best trajectory near ``member``, and the number of evaluations.
 
     It may leave the limits of the cluster pruning, which are there to help the search, but not those of the mission.
+    Gives up if the event ``stop`` is set.
     """
     limits, setup = (problem.space.low, problem.space.high), problem.setup
-    start = _Neighbourhood(problem, setup, *limits, member)
+    start = _Neighbourhood(problem, setup, *limits, member, stop=stop)
     throttles = _throttles(problem)
     follows = setup.variable_thrust and setup.flow_follows_thrust
     if follows or not np.any(limits[0][throttles] == 0):
@@ -169,7 +172,7 @@ def _improve(problem, member):
     switches = problem.space.switches & ~throttles
     throttled = replace(problem, space=replace(problem.space, switches=switches))
     easy_setup = setup._replace(variable_thrust=True, flow_follows_thrust=True)
-    easy = _Neighbourhood(throttled, easy_setup, low, high, member)
+    easy = _Neighbourhood(throttled, easy_setup, low, high, member, stop=stop)
     easy.close()
     if not easy.is_closed:
         start.close()
@@ -190,7 +193,7 @@ def _improve(problem, member):
         switched[off] = 0
         held = np.zeros(len(member), dtype=bool)
         held[off] = True
-        real = _Neighbourhood(problem, setup, *limits, switched, held)
+        real = _Neighbourhood(problem, setup, *limits, switched, held, stop)
         real.close()
         if real.is_closed:
             real.save_propellant()
@@ -240,10 +243,14 @@ class _Settled(Exception):
     """Ends SLSQP."""
 
 
+class _Stopped(Exception):
+    """Ends the work of a thread after Ctrl+C. Nobody waits for its result any more."""
+
+
 class _Neighbourhood:
     """The trajectories that one can become while some of its variables stay as they are, and the best so far."""
 
-    def __init__(self, problem, setup, low, high, member, held=False):
+    def __init__(self, problem, setup, low, high, member, held=False, stop=None):
         self.problem, self.setup, self.start = problem, setup, member
         layout = self.layout = problem.space.layout
         self.free = (high > low) & ~problem.space.switches & np.logical_not(held)
@@ -258,7 +265,7 @@ class _Neighbourhood:
             own[[2 * leg + side for leg, side in arcs]] = True
         places = np.cumsum(self.free) - 1
         self.circles = [places[layout.controls(leg)] for leg in range(layout.legs - 1)]
-        self.evaluations, self.last = 0, None
+        self.evaluations, self.last, self.stop = 0, None, stop
         self.point = self.look((member[self.free] - self.low) / self.range)
 
     @property
@@ -283,6 +290,9 @@ class _Neighbourhood:
         return self.last
 
     def _solve(self, members, setup=None):
+        """Evaluate members (members, genes), and count them."""
+        if self.stop and self.stop.is_set():
+            raise _Stopped
         self.evaluations += len(members)
         return solve(self.problem.mission.solver, setup or self.setup, members)
 

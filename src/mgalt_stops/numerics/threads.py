@@ -3,6 +3,7 @@
 import os
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from threading import Event
 
 LISTEN = 0.5  # [s] between two looks for Ctrl+C, which cannot interrupt a longer wait on Windows
 
@@ -23,8 +24,11 @@ def map_threads(function: Callable, items: Iterable, workers: int) -> Iterator:
         pool.shutdown(cancel_futures=True)  # after an error or Ctrl+C, do not start the rest
 
 
-def map_as_finished(function: Callable, items: Iterable, workers: int) -> Iterator[tuple]:
-    """Like ``map_threads``, but each result comes as soon as it is there, as a pair with the number of its item."""
+def map_as_finished(function: Callable, items: Iterable, workers: int, stop: Event | None = None) -> Iterator[tuple]:
+    """Like ``map_threads``, but each result comes as soon as it is there, as a pair with the number of its item.
+
+    After an error or Ctrl+C the calls that have begun go on to their end. ``stop`` is set then, for those that ask it.
+    """
     if thread_count(workers) == 1:
         yield from enumerate(map(function, items))
         return
@@ -37,6 +41,8 @@ def map_as_finished(function: Callable, items: Iterable, workers: int) -> Iterat
             for future in sorted(finished, key=number.get):
                 yield number[future], future.result()
     finally:
+        if stop:
+            stop.set()
         pool.shutdown(cancel_futures=True)
 
 

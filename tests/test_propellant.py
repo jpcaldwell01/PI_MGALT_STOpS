@@ -164,6 +164,26 @@ def test_serial_and_parallel_runs_give_the_same_trajectories(mission):
     assert one.choices and one.evaluations == other.evaluations
 
 
+def test_second_stage_stops_at_once(mission, monkeypatch):
+    """After Ctrl+C, which comes here while the first result is told, the threads do not finish their work."""
+    m = mission("direct_2")
+    middle = (m.low + m.high) / 2
+    evaluations, solve = [], adapter.propellant.solve
+    monkeypatch.setattr(adapter.propellant, "solve", lambda *args: evaluations.append(1) or solve(*args))
+    for name in ("STEPS", "CLOSING_STEPS", "SWITCHING_TRIES"):  # a short second stage is enough
+        monkeypatch.setattr(adapter.propellant, name, 2)
+
+    def interrupt(progress):
+        if progress.step:
+            stopped.append(len(evaluations))
+            raise KeyboardInterrupt
+
+    stopped = []
+    with pytest.raises(KeyboardInterrupt):
+        adapter.propellant.save_propellant(m.problem, np.array([middle] * 12), 2, interrupt)
+    assert len(evaluations) - stopped[0] <= 4  # two threads, each at most in one evaluation and its next
+
+
 def test_run_without_a_closed_trajectory_says_so(mission, caplog):
     """Nothing closes here: the engine is far too weak."""
     m = adapter.set_algorithms(mission("direct_2_flow"), islands=("GA",), migrations=0)
