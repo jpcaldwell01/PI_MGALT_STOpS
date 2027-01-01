@@ -23,6 +23,19 @@ def match_cost(setup, leg, forward, backward, flight_time):
     return cost + setup.time_weight * ((flight_time - wanted) ** 2 / setup.time_tolerance**2)
 
 
+def scaled_gaps(setup, differences):
+    """Differences (..., 4) between states at the match point, angles the short way around, in units in which the
+    sum of their squares is the cost of ``match_cost``, except for the part for the flight time."""
+    differences = np.array(differences, dtype=float)
+    differences[..., 1] = angle_gap(differences[..., 1])
+    return differences * np.sqrt(setup.weights) / setup.tolerances
+
+
+def flight_time_slope(setup):
+    """Change per day of flight of the number whose square is the cost of the flight time."""
+    return np.sqrt(setup.time_weight) * 86400 / TU / setup.time_tolerance
+
+
 @compiled
 def angle_gap(difference):
     """Difference of two angles the short way around the circle, -180 to 180 deg."""

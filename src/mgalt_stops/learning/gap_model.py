@@ -16,7 +16,7 @@ import numpy as np
 from mgalt_stops.learning.encoding import Encoding
 from mgalt_stops.learning.network import Network
 from mgalt_stops.numerics.threads import map_threads
-from mgalt_stops.solvers.setup import TU
+from mgalt_stops.solvers.cost import flight_time_slope
 
 SMALLEST_SCALE = 1e-3  # of a gap, in tolerances
 SMALLEST_SPREAD = 1e-3  # inputs that vary less are treated as if they varied this much
@@ -63,7 +63,7 @@ class GapModel:
     @property
     def time_slope(self):
         """Change of ``time_gaps`` per day of flight."""
-        return np.sqrt(self.setup.time_weight) * 86400 / TU / self.setup.time_tolerance
+        return flight_time_slope(self.setup)
 
     def costs(self, members, gaps):
         """The cost that belongs to predicted gaps."""

@@ -1,0 +1,319 @@
+"""Levenberg-Marquardt island: many local searches side by side, which follow the derivatives of the gaps.
+
+The cost of a member is a sum of squares: the gaps between both arcs at each match point, in tolerances, and the
+difference from the wanted flight times. The other islands only see the sum. This one sees every gap with its
+sign, measures how each changes with each variable, and steps to where they all vanish if the changes go on like
+that. Where the steps are too long for this, the damping makes them shorter and turns them downhill.
+
+The steps and the control of the damping are algorithm 3.16 of K. Madsen, H. B. Nielsen and O. Tingleff, Methods
+for Non-Linear Least Squares Problems, 2nd edition, Technical University of Denmark (2004). Three things differ:
+
+- Variables count as shares of their range. One that would leave its limits stops there, and the others make up for
+  it. Thrust angles that may have any value turn on past 360 deg instead.
+- There are more variables than gaps, so the equations are solved for the gaps, see ``bounded_step``.
+- The derivatives come from finite differences, and one evaluation serves many variables, see ``probe_groups``.
+
+A descent ends when its member is good enough or hardly gets better. Mostly the gaps are not closed then: it has
+found a local minimum. So the search hops away by a small random change and descends again, always from its best
+member so far. This is monotonic basin hopping with a local solver, as in C. H. Yam, D. Di Lorenzo and D. Izzo,
+Low-thrust trajectory design as a constrained global optimization problem (2011). The changes have a Cauchy
+distribution, mostly small and sometimes large, as J. Englander proposed for such trajectories.
+
+After some hops without success, or with a member that is good enough, a new search starts from the best of a few
+random members. In the first step of a round, members from other islands compete for the starts too. Switches only
+differ between searches.
+"""
+
+import numpy as np
+
+from mgalt_stops.islands.island import IslandResult, IslandRun
+from mgalt_stops.islands.population import members_with_best_legs
+from mgalt_stops.islands.repair import repair_members
+from mgalt_stops.islands.sharing import BestSolutions
+from mgalt_stops.problem import costs_of, evaluate_all
+from mgalt_stops.solvers.cost import flight_time_slope, scaled_gaps
+from mgalt_stops.solvers.setup import FORWARD_ONLY, SEGMENTED
+
+KEEP = 100  # best members, for the other islands and the result
+# Changes of the variables that measure the derivatives
+PROBE = 1e-6  # share of the range
+# For dates: the distance of two samples in the planet tables. Between them the velocity of a planet jumps a little,
+# because of its moons. Shorter probes often miss the jump, or see it as a steep slope.
+PROBE_DAYS = 0.25
+IN_THE_CIRCLE = 1 - 1e-9  # longest controls of a flyby. The solver shrinks those on the wrong side by a jump
+LEAST_DAMPING = 1e-12
+TRIES = 10  # to find the variables that stop at their limits
+
+
+def run_lm(run: IslandRun) -> IslandResult:
+    options = run.problem.mission.lm
+    searches = _Searches(run)
+    for step in range(options.steps):
+        searches.step()
+        run.report_generation(step + 1, options.steps, searches.costs)
+    searches.close(np.arange(options.searches))
+    return run.finish(searches.best)
+
+
+class _Searches:
+    """The member of every search, and what is known about the place where it is."""
+
+    def __init__(self, run):
+        problem, options = run.problem, run.problem.mission.lm
+        self.run, self.problem, self.options = run, problem, options
+        space, layout = problem.space, problem.space.layout
+        low, high = space.limits
+        self.free = ~space.switches & (high > low)
+        self.free[[layout.departure(leg) for leg in range(1, layout.legs)]] = False  # follow from the flight times
+        self.low, self.range = low[self.free], (high - low)[self.free]
+        self.turns = (find_angles(problem) & (high - low == 360))[self.free]
+        self.probes = _Probes(problem, low, high, self.free)
+        self.best = BestSolutions(KEEP, layout.size, layout.legs)
+
+        count = options.searches
+        self.members, self.costs = np.zeros((count, layout.size)), np.zeros(count)
+        self.leg_costs, self.ends = np.zeros((count, layout.legs)), np.zeros((count, layout.legs, 2, 4))
+        self.gaps = self.slopes = None  # slopes: derivatives of the gaps (searches, gaps, free variables)
+        self.damping, self.growth = np.zeros(count), np.zeros(count)
+        self.steps, self.stalled = np.zeros(count, int), np.zeros(count, int)
+        # Where each search hops from, and how often that has failed
+        self.homes, self.home_costs = np.zeros((count, layout.size)), np.full(count, np.inf)
+        self.home_leg_costs, self.failures = np.zeros((count, layout.legs)), np.zeros(count, int)
+        self._start(np.arange(count), run.add_shared(self._candidates(count)))
+
+    def step(self):
+        """Move every search once, then let those hop or start anew whose descent is over."""
+        options = self.options
+        values = (self.members[:, self.free] - self.low) / self.range
+        change, predicted = bounded_step(values, self.gaps, self.slopes, self.damping, self.turns)
+        members = self.members.copy()
+        values += change
+        values[:, self.turns] %= 1
+        members[:, self.free] = self.low + values * self.range
+        members, costs, leg_costs, ends = self._evaluate(members)
+
+        gain = self.costs - costs
+        better = gain > 0
+        quality = np.minimum(1, gain / np.maximum(predicted, 1e-300))  # of the prediction
+        self.damping *= np.where(better, np.maximum(1 / 3, 1 - (2 * np.maximum(quality, 0) - 1) ** 3), self.growth)
+        self.damping = np.clip(self.damping, LEAST_DAMPING, 1e300)
+        self.growth = np.where(better, 2, 2 * self.growth)
+        self.stalled = np.where(gain > options.least_progress * self.costs, 0, self.stalled + 1)
+        self.steps += 1
+        for kept, new in (
+            (self.members, members),
+            (self.costs, costs),
+            (self.leg_costs, leg_costs),
+            (self.ends, ends),
+        ):
+            kept[better] = new[better]
+
+        done = (self.stalled >= options.patience) | (self.steps >= options.longest) | (self.costs < options.good_enough)
+        self._measure(np.flatnonzero(better & ~done))
+        if done.any():
+            self._go_on(np.flatnonzero(done))
+
+    def _go_on(self, places):
+        """Keep what the descents of some searches have found, then hop or start anew."""
+        options = self.options
+        better = self.costs[places] < (1 - options.least_progress) * self.home_costs[places]
+        improved = places[better]
+        self.failures[places] += 1
+        self.failures[improved] = 0
+        self._settle(improved)
+        is_over = (self.failures[places] >= max(1, options.hops)) | (self.home_costs[places] < options.good_enough)
+        over, rest = places[is_over], places[~is_over]
+        if len(rest):
+            self._start(rest, self._hop(self.homes[rest]))
+        if len(over):
+            self.close(over)
+            self._start(over, self._candidates(len(over)))
+
+    def _settle(self, places):
+        """Make the members of some searches the ones to hop from."""
+        self.homes[places], self.home_costs[places] = self.members[places], self.costs[places]
+        self.home_leg_costs[places] = self.leg_costs[places]
+
+    def _hop(self, homes):
+        """Change every variable at random, and mirror those that leave their limits."""
+        size = (len(homes), len(self.low))
+        values = (homes[:, self.free] - self.low) / self.range
+        values += np.clip(self.options.hop_size * self.run.rng.standard_cauchy(size), -1, 1)
+        members = homes.copy()
+        members[:, self.free] = self.low + (1 - np.abs(1 - np.abs(values))) * self.range
+        return members
+
+    def close(self, places):
+        """Keep the results of searches, and forget where they were."""
+        self._settle(places[self.costs[places] < self.home_costs[places]])
+        found = self.home_costs[places], self.homes[places], self.home_leg_costs[places]
+        self.best.update(*found)
+        self.problem.best_legs.remember(found[1], found[2])
+        self.home_costs[places], self.failures[places] = np.inf, 0
+
+    def _candidates(self, searches):
+        return members_with_best_legs(self.problem, self.run.rng, searches * self.options.candidates)
+
+    def _start(self, places, candidates):
+        """Begin a new search in each place, from the best of every ``len(places)``-th candidate."""
+        found = self._evaluate(candidates)
+        picked = np.argmin(found[1].reshape(-1, len(places)), axis=0) * len(places) + np.arange(len(places))
+        for kept, new in zip((self.members, self.costs, self.leg_costs, self.ends), found, strict=True):
+            kept[places] = new[picked]
+        self.growth[places], self.steps[places], self.stalled[places] = 2, 0, 0
+        self._measure(places)
+        self.damping[places] = self.options.damping * np.max(np.sum(self.slopes[places] ** 2, axis=2), axis=1)
+
+    def _evaluate(self, members):
+        """Members as the solver used them, costs, leg costs and both ends of each leg at the match point."""
+        members = repair_members(self.problem, members)
+        layout = self.problem.space.layout
+        for leg in range(layout.legs - 1):
+            controls = members[:, layout.controls(leg)]
+            length = np.linalg.norm(controls, axis=1, keepdims=True)
+            members[:, layout.controls(leg)] = np.where(length > IN_THE_CIRCLE, controls * IN_THE_CIRCLE, controls)
+        results = evaluate_all(self.problem, members)
+        self.run.evaluations += len(members)
+        costs, leg_costs = costs_of(results)
+        self.run.record(costs, leg_costs)
+        return members, costs, leg_costs, match_ends(results, layout.legs)
+
+    def _measure(self, places):
+        """Gaps and their derivatives for the members of some searches."""
+        problem, members = self.problem, self.members[places]
+        setup, flights = problem.setup, problem.setup.genes.time_of_flight
+        gaps = scaled_gaps(setup, self.ends[places, :, 0] - self.ends[places, :, 1]).reshape(
+            len(places), 4 * setup.legs
+        )
+        slopes, evaluations = self.probes.slopes(members, self.ends[places])
+        self.run.evaluations += evaluations
+        if setup.time_weight:
+            slope = flight_time_slope(setup)
+            gaps = np.hstack((gaps, (members[:, flights] - setup.times_of_flight) * slope))
+            by_flight = np.zeros((len(places), setup.legs, members.shape[1]))
+            by_flight[:, np.arange(setup.legs), flights] = slope
+            slopes = np.concatenate((slopes, by_flight), axis=1)
+        slopes = slopes[:, :, self.free] * self.range
+        # Without numbers to work with, a search stays where it is until it is replaced
+        solved = np.isfinite(gaps).all(axis=1)
+        gaps[~solved], slopes[~solved] = 0, 0
+        if self.gaps is None:
+            self.gaps, self.slopes = gaps, slopes
+        else:
+            self.gaps[places], self.slopes[places] = gaps, slopes
+
+
+def find_angles(problem):
+    """Which variables are thrust angles (variables,)."""
+    layout = problem.space.layout
+    angles = np.zeros(layout.size, dtype=bool)
+    if problem.mission.solver in SEGMENTED:
+        for leg in range(layout.legs):
+            angles[layout.steering_genes(leg)] = np.arange(layout.steering) % 2 == 1
+    return angles
+
+
+def match_ends(evaluations, legs):
+    """States of both arcs at the match points, without the mass (members, legs, 2, 4). nan for failed integrations."""
+    ends = np.full((len(evaluations), legs, 2, 4), np.nan)
+    for i, evaluation in enumerate(evaluations):
+        if evaluation.dates is not None:
+            ends[i, :, 0], ends[i, :, 1] = evaluation.forward_end[:, :4], evaluation.backward_end[:, :4]
+    return ends
+
+
+def bounded_step(values, gaps, slopes, damping, unlimited=False):
+    """The step of every search, and by how much it lowers the cost if the gaps are as linear as the slopes say.
+
+    ``values`` (searches, variables) lie between 0 and 1, and so do they after the step, except for those that
+    ``unlimited`` (variables,) marks. ``gaps`` are (searches,
+    gaps) and ``slopes`` (searches, gaps, variables). The step dx lowers |g + J dx|^2 + damping * |dx|^2. It is the
+    usual -(J^T J + damping)^-1 J^T g, in the form -J^T (J J^T + damping)^-1 g that has one equation for each gap.
+    """
+    unlimited = np.asarray(unlimited)
+    change, stopped = np.zeros_like(values), np.zeros(values.shape, dtype=bool)
+    diagonal = damping[:, None, None] * np.eye(gaps.shape[1]) + 1e-30 * np.eye(gaps.shape[1])
+    for _ in range(TRIES):
+        moving = np.where(stopped[:, None], 0, slopes)
+        rest = gaps + _times(slopes, np.where(stopped, change, 0))
+        weights = np.linalg.solve(moving @ np.swapaxes(moving, 1, 2) + diagonal, rest[:, :, None])
+        change = np.where(stopped, change, -(np.swapaxes(moving, 1, 2) @ weights)[:, :, 0])
+        beyond = ~stopped & ~unlimited & ((values + change < 0) | (values + change > 1))
+        if not beyond.any():
+            break
+        change = np.where(beyond, np.clip(values + change, 0, 1) - values, change)
+        stopped |= beyond
+    change = np.where(unlimited, change, np.clip(values + change, 0, 1) - values)
+    return change, np.sum(gaps**2, axis=1) - np.sum((gaps + _times(slopes, change)) ** 2, axis=1)
+
+
+def _times(matrices, vectors):
+    return (matrices @ vectors[:, :, None])[:, :, 0]
+
+
+def probe_groups(layout, forward_only, free):
+    """Variables that can be changed in the same evaluation, as lists of (variable, arcs it moves).
+
+    Dates and flight times move all arcs: None. The steering of an arc only moves that arc, (leg, 0) for the forward
+    and (leg, 1) for the backward one. The solvers return both ends at the match point, so one evaluation shows the
+    effect of one variable of every arc. The controls of a flyby move the arcs before and after it, and its
+    periapsis the one after it. This holds as long as the steering does not change the mass. If the mass flow
+    follows the thrust or the distance from the Sun it does, but too little to spoil the steps.
+    """
+    groups = [[(0, None)], *([(layout.time_of_flight(leg), None)] for leg in range(layout.legs))]
+    legs, flybys = range(layout.legs), range(layout.legs - 1)
+    first = [layout.steering_genes(leg).start for leg in legs]
+    if forward_only:
+        groups += [[(first[0] + i, None)] for i in range(layout.steering)]
+    else:
+        half = layout.steering // 2
+        groups += [
+            [(first[leg] + side * half + i, ((leg, side),)) for leg in legs for side in (0, 1)] for i in range(half)
+        ]
+        groups.append([(layout.periapsis(leg), ((leg + 1, 0),)) for leg in flybys])
+        groups += [[(layout.controls(leg).start + i, ((leg, 1), (leg + 1, 0))) for leg in flybys] for i in (0, 1)]
+    groups = [[(gene, arcs) for gene, arcs in group if free[gene]] for group in groups]
+    return [group for group in groups if group]
+
+
+class _Probes:
+    """Derivatives of the gaps by finite differences."""
+
+    def __init__(self, problem, low, high, free):
+        layout = problem.space.layout
+        self.problem = problem
+        self.groups = probe_groups(layout, problem.mission.solver in FORWARD_ONLY, free)
+        self.sizes = PROBE * (high - low)
+        self.sizes[[0, *problem.setup.genes.time_of_flight]] = PROBE_DAYS
+        self.turning = high.copy()  # above this a variable is probed downwards
+        for leg in range(layout.legs - 1):
+            self.turning[layout.controls(leg)] = 0  # towards the middle of the circle
+        self.turning -= self.sizes
+
+    def slopes(self, members, ends):
+        """Derivatives of the scaled gaps (members, 4 * legs, genes), and the number of evaluations."""
+        problem, layout = self.problem, self.problem.space.layout
+        count, tries = len(members), len(self.groups)
+        changes = np.where(members > self.turning, -self.sizes, self.sizes)
+        probes = np.repeat(members[:, None], tries, axis=1)
+        for i, group in enumerate(self.groups):
+            genes = [gene for gene, _ in group]
+            probes[:, i, genes] += changes[:, genes]
+        probes = probes.reshape(count * tries, layout.size)
+        flights = probes[:, problem.setup.genes.time_of_flight]
+        probes[:, problem.setup.genes.departure[1:]] = probes[:, :1] + np.cumsum(flights[:, :-1], axis=1)
+
+        results = evaluate_all(problem, probes, learn=False)
+        moved = match_ends(results, layout.legs).reshape(count, tries, layout.legs, 2, 4) - ends[:, None]
+        moved = np.nan_to_num(scaled_gaps(problem.setup, moved))
+        moved[:, :, :, 1] *= -1  # the gap is the forward end minus the backward one
+        slopes = np.zeros((count, layout.legs, 4, layout.size))
+        for i, group in enumerate(self.groups):
+            for gene, arcs in group:
+                if arcs is None:
+                    slopes[:, :, :, gene] = moved[:, i, :, 0] + moved[:, i, :, 1]
+                else:
+                    for leg, side in arcs:
+                        slopes[:, leg, :, gene] += moved[:, i, leg, side]
+        changes[changes == 0] = 1  # of variables that are fixed, and have slopes of zero
+        return slopes.reshape(count, 4 * layout.legs, layout.size) / changes[:, None], len(probes)

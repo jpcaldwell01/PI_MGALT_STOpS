@@ -11,6 +11,7 @@ from mgalt_stops.config import Mission
 from mgalt_stops.islands.de import run_de
 from mgalt_stops.islands.ga import run_ga
 from mgalt_stops.islands.island import IslandResult, IslandRun
+from mgalt_stops.islands.lm import run_lm
 from mgalt_stops.islands.mbh import run_mbh
 from mgalt_stops.islands.pso import run_pso
 from mgalt_stops.islands.sharing import empty_offers
@@ -21,7 +22,14 @@ from mgalt_stops.solvers.result import Evaluation
 
 log = logging.getLogger(__name__)
 
-ALGORITHMS = {"GA": run_ga, "DE": run_de, "PSO": run_pso, "MBH": run_mbh, "SURROGATE": run_surrogate}
+ALGORITHMS = {
+    "GA": run_ga,
+    "DE": run_de,
+    "PSO": run_pso,
+    "MBH": run_mbh,
+    "LM": run_lm,
+    "SURROGATE": run_surrogate,
+}
 
 
 @dataclass(frozen=True)

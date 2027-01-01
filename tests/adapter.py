@@ -29,9 +29,9 @@ from mgalt_stops.ephemeris.spk import sample_spk
 from mgalt_stops.ephemeris.state import body_state as project_body_state
 from mgalt_stops.ephemeris.tables import Ephemeris, load_ephemeris
 from mgalt_stops.ephemeris.two_body import propagate
-from mgalt_stops.islands import best_legs, de, ga, mbh, pso, surrogate
+from mgalt_stops.islands import best_legs, de, ga, lm, mbh, pso, surrogate
 from mgalt_stops.islands.island import IslandRun
-from mgalt_stops.islands.population import random_members
+from mgalt_stops.islands.population import members_with_best_legs, random_members
 from mgalt_stops.islands.pruning import prune_to_clusters
 from mgalt_stops.islands.random import roulette as roulette_wheel
 from mgalt_stops.islands.repair import repair_dates, repair_member, repair_members
@@ -44,6 +44,7 @@ from mgalt_stops.options import (
     DEOptions,
     GAOptions,
     IslandOptions,
+    LMOptions,
     MBHOptions,
     PSOOptions,
     SurrogateOptions,
@@ -167,6 +168,21 @@ _ALGORITHMS = {
             "per_feas": "feasibility_percent",
             "per_rand": "perturbation_percent",
             "feas_tol": "feasibility_tolerance",
+        },
+    ),
+    "LM": (
+        LMOptions,
+        {
+            "Npop": "searches",
+            "Ngen": "steps",
+            "candidates": "candidates",
+            "damping": "damping",
+            "patience": "patience",
+            "least_progress": "least_progress",
+            "longest": "longest",
+            "hops": "hops",
+            "hop_size": "hop_size",
+            "good_enough": "good_enough",
         },
     ),
     "SURROGATE": (
@@ -499,6 +515,7 @@ def set_algorithms(
             "per_feas": [75.0] * (migrations + 1),
             "per_rand": [0.1] * (migrations + 1),
         },
+        "LM": {"Npop": 3, "Ngen": 3, "candidates": 2, "patience": 2},
         "SURROGATE": {"Npop": 6, "Ngen": 3, "candidates": 4, "hidden": (8,), "epochs": 2},
     }
     for name, values in tiny.items():
@@ -908,6 +925,8 @@ def generate_population(mission, algorithm):
     if algorithm == "PSO":
         return pso.Swarm(mission.problem, new_rng()).positions
     options = getattr(mission.config, algorithm.lower())
+    if algorithm == "LM":
+        return members_with_best_legs(mission.problem, new_rng(), options.searches * options.candidates)
     count = options.global_members if algorithm == "MBH" else options.population
     return random_members(mission.problem, new_rng(), count)
 
@@ -996,7 +1015,7 @@ def pso_moved(mission):
 
 
 def mbh_starting_members(mission):
-    return mbh.starting_members(mission.problem, new_rng())
+    return members_with_best_legs(mission.problem, new_rng(), mission.config.mbh.global_members)
 
 
 def mbh_perturb(mission, member, percent):
@@ -1016,6 +1035,36 @@ def mbh_basin(mission, member, loop=1):
         options.feasibility_tolerance * options.feasibility_percent[0],
         options.perturbation_percent[0] / loop,
     )
+
+
+def lm_slopes(mission, members):
+    """Derivatives of the gaps (members, gaps, variables) as the LM island measures them, the variables that it
+    may change, and the number of evaluations."""
+    searches = _lm_searches(mission)
+    members, _, _, ends = searches._evaluate(np.array(members, dtype=float))
+    return *searches.probes.slopes(members, ends), searches.free, members
+
+
+def _lm_searches(mission):
+    index = mission.config.islands.algorithms.index("LM")
+    run = IslandRun(mission.problem, new_rng(), empty_selection(mission), 0, index, lambda progress: None)
+    return lm._Searches(run)
+
+
+def lm_hops(mission, homes):
+    return _lm_searches(mission)._hop(np.array(homes))
+
+
+def gaps_of(mission, members):
+    """Gaps at the match points in tolerances (members, 4 * legs)."""
+    results = problem_module.solve(mission.config.solver, mission.problem.setup, np.array(members, dtype=float))
+    return archive.match_gaps(mission.problem.setup, results).reshape(len(members), -1)
+
+
+def lm_step(values, gaps, slopes, damping):
+    """One step for one search: the change of the variables, and the predicted gain."""
+    change, predicted = lm.bounded_step(*(np.array([a], dtype=float) for a in (values, gaps, slopes, damping)))
+    return change[0], predicted[0]
 
 
 def surrogate_candidates(mission, members, tries=4):

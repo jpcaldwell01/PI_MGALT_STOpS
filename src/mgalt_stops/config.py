@@ -14,6 +14,7 @@ from mgalt_stops.options import (
     DEOptions,
     GAOptions,
     IslandOptions,
+    LMOptions,
     MBHOptions,
     PSOOptions,
     SurrogateOptions,
@@ -39,6 +40,7 @@ class Mission:
     de: DEOptions | None = None
     pso: PSOOptions | None = None
     mbh: MBHOptions | None = None
+    lm: LMOptions | None = None
     surrogate: SurrogateOptions | None = None
     solver: str = INDIRECT  # or DIRECT; LT_INDIRECT or LT_DIRECT for a single leg
     cost: CostOptions | None = None  # default: ``presets.COST`` for the solver
@@ -94,7 +96,7 @@ class Mission:
         for name in ("both_flyby_sides", "constraint_pruning", "cluster_pruning", "best_leg_tracking", "parallel"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be True or False, not {getattr(self, name)!r}")
-        for options in (self.thrust, self.islands, self.ga, self.de, self.pso, self.surrogate):
+        for options in (self.thrust, self.islands, self.ga, self.de, self.pso, self.lm, self.surrogate):
             if options is not None:
                 options.validate()
         for name in self.islands.algorithms:

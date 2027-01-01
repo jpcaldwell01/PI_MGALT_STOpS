@@ -216,6 +216,42 @@ class MBHOptions:
 
 
 @dataclass
+class LMOptions:
+    """Levenberg-Marquardt: local searches that follow the derivatives of the gaps at the match points, and hop on.
+
+    In each step a search needs one evaluation for the new member, and if that is better, one for each group of
+    variables to measure the derivatives: 5 with one leg, 9 with two and 12 with five for the indirect solver, and
+    one more for each segment of half a leg and each of its variables for the direct one, but no more for more legs.
+    """
+
+    searches: int  # side by side
+    steps: int  # of every search. One that ends makes room for a new one
+    candidates: int = 10  # random members for each new search, which starts from the best of them
+    damping: float = 1e-3  # at the start. Larger values for shorter and safer first steps
+    patience: int = 6  # steps without progress before a descent ends
+    least_progress: float = 0.05  # of a step or a hop, as a share of the cost
+    longest: int = 100  # steps of one descent
+    hops: int = 5  # random changes of the best member of a search that may fail before it ends, 0 for none
+    hop_size: float = 0.03  # of a typical change, as a share of the range of a variable
+    good_enough: float = 1e-6  # cost at which a search ends
+
+    def __post_init__(self):
+        self.validate()
+
+    def validate(self):
+        for name in ("searches", "steps", "candidates", "patience", "longest"):
+            value = getattr(self, name)
+            if not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} of LM must be a whole number of at least 1, not {value!r}")
+        if not self.damping > 0:
+            raise ValueError("damping of LM must be positive")
+        if not 0 <= self.least_progress < 1:
+            raise ValueError("least_progress of LM must be at least 0 and less than 1")
+        if not isinstance(self.hops, int) or min(self.hops, self.hop_size, self.good_enough) < 0:
+            raise ValueError("hops, hop_size and good_enough of LM cannot be negative")
+
+
+@dataclass
 class SurrogateOptions:
     """Search with a model of the solver, a small neural network that learns from all evaluations so far.
 
@@ -283,7 +319,7 @@ class IslandOptions:
 
     def validate(self):
         for name in self.algorithms:
-            check_choice("algorithm", name, ("GA", "DE", "PSO", "MBH", "SURROGATE"))
+            check_choice("algorithm", name, ("GA", "DE", "PSO", "MBH", "LM", "SURROGATE"))
         count = len(self.algorithms)
         sizes = [len(self.share), len(self.receive), len(self.connections), *map(len, self.connections)]
         if any(size != count for size in sizes):

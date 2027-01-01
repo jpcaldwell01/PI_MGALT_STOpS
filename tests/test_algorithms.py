@@ -1,10 +1,10 @@
-"""Promises every island must keep, checked on tiny runs of GA, DE, PSO, MBH and SURROGATE."""
+"""Promises every island must keep, checked on tiny runs of GA, DE, PSO, MBH, LM and SURROGATE."""
 
 import adapter
 import numpy as np
 import pytest
 
-ISLANDS = ("GA", "DE", "PSO", "MBH", "SURROGATE")
+ISLANDS = ("GA", "DE", "PSO", "MBH", "LM", "SURROGATE")
 LT = ("lt_indirect", "lt_direct", "lt_direct_onoff")  # forward shooting, without flybys
 SIDES = ("indirect_5_sides", "direct_2_sides")  # with flybys on either side of the planet
 MIGRATIONS = 2
@@ -197,6 +197,7 @@ def test_starting_population(mission, name, solver_mission):
         DE={"Npop": 40},
         PSO={"Npop": 40},
         MBH={"N1_Outer": 40},
+        LM={"Npop": 40, "candidates": 1},
         SURROGATE={"Npop": 40},
     )
     population = adapter.generate_population(m, name)

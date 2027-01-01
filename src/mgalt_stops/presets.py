@@ -7,6 +7,7 @@ from mgalt_stops.options import (
     DEOptions,
     GAOptions,
     IslandOptions,
+    LMOptions,
     MBHOptions,
     PSOOptions,
     ThrustOptions,
@@ -78,4 +79,10 @@ MBH = {
     "2000_350": MBHOptions(2000, 350, 100, 25, (5.0, 2.5, 1.75, 1.25, 1.0), (0.10, 0.07, 0.05, 0.02, 0.01)),
     "750_300": MBHOptions(750, 300, 175, 100, (75.0, 10.0, 2.2), (0.13, 0.09, 0.06)),
     "10000_800": MBHOptions(10000, 800, 175, 100, (75.0, 10.0, 2.2, 1.3), (0.13, 0.09, 0.06, 0.03)),
+}
+
+# Searches, steps. Not in the missions yet: add it with islands=IslandOptions(2, ["DE", "GA", "PSO", "LM"])
+LM = {
+    "20_40": LMOptions(20, 40),
+    "40_200": LMOptions(40, 200),
 }

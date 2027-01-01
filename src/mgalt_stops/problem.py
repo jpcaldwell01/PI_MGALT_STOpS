@@ -99,15 +99,15 @@ def evaluate_with_trajectory(problem: Problem, member: np.ndarray) -> Evaluation
     return with_trajectory(problem.mission.solver, problem.setup, evaluate(problem, member))
 
 
-def evaluate_all(problem: Problem, members: np.ndarray) -> list[Evaluation]:
+def evaluate_all(problem: Problem, members: np.ndarray, learn: bool = True) -> list[Evaluation]:
     """Evaluate every row, on several cores if the mission says so.
 
     Changes ``members`` to what the costs belong to: with the flyby controls limited to the unit circle.
-    Adds them to the archive if an island learns from it.
+    Adds them to the archive if an island learns from it, unless ``learn`` is False.
     """
     mission = problem.mission
     evaluations = solve(mission.solver, problem.setup, members, mission.workers if mission.parallel else 1)
-    if problem.archive is not None:
+    if learn and problem.archive is not None:
         problem.archive.add(evaluations)
     return evaluations
 

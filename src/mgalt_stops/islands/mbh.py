@@ -9,11 +9,10 @@ feasible if the trajectory passes through the sphere of influence of its target.
 import numpy as np
 
 from mgalt_stops.ephemeris.constants import AU
-from mgalt_stops.islands.best_legs import substitute_legs
 from mgalt_stops.islands.island import IslandResult, IslandRun
-from mgalt_stops.islands.population import random_members
+from mgalt_stops.islands.population import members_with_best_legs
 from mgalt_stops.islands.random import random_float
-from mgalt_stops.islands.repair import repair_dates, repair_member
+from mgalt_stops.islands.repair import repair_dates
 from mgalt_stops.islands.sharing import BestSolutions
 from mgalt_stops.numerics.threads import map_threads
 from mgalt_stops.problem import costs_of, evaluate, evaluate_all
@@ -29,7 +28,7 @@ PATH_POINTS = 400  # of a trajectory, to see whether it passes its target
 
 def run_mbh(run: IslandRun) -> IslandResult:
     problem, options = run.problem, run.problem.mission.mbh
-    members = run.add_shared(starting_members(problem, run.rng))
+    members = run.add_shared(members_with_best_legs(problem, run.rng, options.global_members))
 
     costs, members, leg_costs, feasible = _search(run, members, "global", options.global_tries, 1)
     problem.best_legs.remember(members, leg_costs)
@@ -49,16 +48,6 @@ def run_mbh(run: IslandRun) -> IslandResult:
     best = BestSolutions(*members.shape, problem.setup.legs)
     best.update(costs, members, leg_costs)
     return run.finish(best)
-
-
-def starting_members(problem, rng):
-    """Random members, some with remembered legs."""
-    members = random_members(problem, rng, problem.mission.mbh.global_members)
-    if problem.mission.best_leg_tracking:
-        for member in members:
-            substitute_legs(problem.best_legs, rng, member, problem.space.layout)
-            member[:] = repair_member(problem, member)
-    return members
 
 
 def _search(run, members, name, tries, loop):

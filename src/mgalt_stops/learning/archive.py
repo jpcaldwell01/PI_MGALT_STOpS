@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from mgalt_stops.solvers.cost import scaled_gaps
+
 
 def match_gaps(setup, evaluations) -> np.ndarray:
     """The four errors of each leg at the match point, with their signs (members, legs, 4).
@@ -13,9 +15,7 @@ def match_gaps(setup, evaluations) -> np.ndarray:
     solved = [i for i, evaluation in enumerate(evaluations) if evaluation.dates is not None]
     if solved:
         ends = np.array([(evaluations[i].forward_end, evaluations[i].backward_end) for i in solved])
-        difference = ends[:, 0, :, :4] - ends[:, 1, :, :4]
-        difference[:, :, 1] -= 360 * np.rint(difference[:, :, 1] / 360)
-        gaps[solved] = difference * np.sqrt(setup.weights) / setup.tolerances
+        gaps[solved] = scaled_gaps(setup, ends[:, 0, :, :4] - ends[:, 1, :, :4])
     return gaps
 
 

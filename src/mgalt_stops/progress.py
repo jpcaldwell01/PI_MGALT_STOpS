@@ -13,7 +13,7 @@ class Progress:
     migrations: int
     island: int  # from 0, in the order of the mission's algorithms
     islands: int
-    algorithm: str  # 'GA', 'DE', 'PSO', 'MBH' or 'SURROGATE'
+    algorithm: str  # 'GA', 'DE', 'PSO', 'MBH', 'LM' or 'SURROGATE'
     phase: str  # 'generation', or for MBH 'global search', 'global basins', 'local search', 'local basins'
     step: int  # from 1
     steps: int
