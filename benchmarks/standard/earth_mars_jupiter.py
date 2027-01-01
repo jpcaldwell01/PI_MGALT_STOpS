@@ -42,6 +42,7 @@ VARIANTS = {
     "indirect": "MGALT_STOpS_T2_IN",
 }
 FIRST_SEED = 3001
+ISLANDS = ["DE", "GA", "PSO", "MBH"]  # those of the results in the README, whatever the missions have now
 LEVELS = {"quick": ("SHORT", 10), "standard": ("LONG", 10), "full": ("LONG", 30)}  # presets and number of seeds
 THESIS_LIMIT = 10_000  # the cost below which the thesis calls a solution good
 
@@ -68,7 +69,8 @@ def build(variant, length):
     if variant.endswith("follows thrust"):
         thrust = replace(mission.thrust, mass_flow_method="equation", mass_flow=None)
         mission = replace(mission, thrust=thrust)
-    return replace(mission, parallel=False)  # the runs go side by side instead. The result is the same
+    islands = replace(mission.islands, algorithms=ISLANDS)
+    return replace(mission, parallel=False, islands=islands)  # the runs go side by side. The result is the same
 
 
 def run(level):
