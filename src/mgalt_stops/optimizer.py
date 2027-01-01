@@ -87,7 +87,7 @@ def optimize(
     members = winner.members[:1]
     if mission.goal == "propellant":
         everything = [island for migration in results for island in migration]
-        members, closed, evaluations = least_propellant(problem, everything)
+        members, closed, evaluations = least_propellant(problem, everything, on_progress)
     found = [evaluate_with_trajectory(problem, member) for member in members]
     return RunResult(problem, found[0], results, time.perf_counter() - start, found[:closed], evaluations)
 

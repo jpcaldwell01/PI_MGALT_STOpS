@@ -19,6 +19,7 @@ import logging
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 
 import numpy as np
 from scipy.optimize import minimize
@@ -26,7 +27,8 @@ from scipy.optimize import minimize
 from mgalt_stops.islands.island import IslandResult
 from mgalt_stops.islands.lm import IN_THE_CIRCLE, Probes, bounded_step, find_angles, match_ends
 from mgalt_stops.numerics.threads import map_threads
-from mgalt_stops.problem import Problem
+from mgalt_stops.problem import Problem, evaluate_with_trajectory
+from mgalt_stops.progress import SECOND_STAGE, Progress, ProgressCallback, log_progress
 from mgalt_stops.solvers.cost import scaled_gaps
 from mgalt_stops.solvers.evaluation import solve
 from mgalt_stops.solvers.result import Evaluation
@@ -53,7 +55,9 @@ DAMPING = 1e-3
 SWITCHING_TRIES = 6  # numbers of segments that stay on
 
 
-def least_propellant(problem: Problem, results: Sequence[IslandResult]) -> tuple[np.ndarray, int, int]:
+def least_propellant(
+    problem: Problem, results: Sequence[IslandResult], on_progress: ProgressCallback = log_progress
+) -> tuple[np.ndarray, int, int]:
     """The best trajectories (choices, variables), how many of them are closed, and the number of evaluations.
 
     The first burns least, and each of the others arrives sooner than all before it. They come from everything that
@@ -65,7 +69,7 @@ def least_propellant(problem: Problem, results: Sequence[IslandResult]) -> tuple
     order = np.argsort(scores, kind="stable")
     scores, members = scores[order], members[order]
     starts = _different(problem, members, mission.propellant.starts)
-    improved, evaluations = save_propellant(problem, starts, mission.workers if mission.parallel else 1)
+    improved, evaluations = save_propellant(problem, starts, mission.workers if mission.parallel else 1, on_progress)
 
     scores = np.concatenate((problem.scores(improved)[0], scores))
     members = np.vstack(([evaluation.member for evaluation in improved], members))
@@ -97,7 +101,9 @@ def _different(problem, members, count):
     return np.array(chosen)
 
 
-def save_propellant(problem: Problem, members: np.ndarray, workers: int = 1) -> tuple[list[Evaluation], int]:
+def save_propellant(
+    problem: Problem, members: np.ndarray, workers: int = 1, on_progress: ProgressCallback = log_progress
+) -> tuple[list[Evaluation], int]:
     """Improve every row of ``members``, each on its own. Returns the results and the number of evaluations.
 
     Members that are not closed are closed first. If that fails, they come back closer to it, or as they were.
@@ -107,13 +113,29 @@ def save_propellant(problem: Problem, members: np.ndarray, workers: int = 1) -> 
     for result, count in map_threads(lambda member: _improve(problem, member), members, workers):
         results.append(result)
         evaluations += count
-        log.info("Saving propellant: trajectory %d of %d, %s", len(results), len(members), _summary(problem, result))
+        on_progress(_progress(problem, results, len(members), evaluations))
     return results, evaluations
 
 
-def _summary(problem, result):
-    closed = problem.is_closed(result)
-    return f"{100 * result.propellant:.2f} percent" if closed else f"not closed, cost {result.cost:.3g}"
+def _progress(problem, results, steps, evaluations):
+    options = problem.mission.islands
+    scores, _ = problem.scores(results)
+    best = int(np.argmin(scores))
+    return Progress(
+        options.migrations,
+        options.migrations,
+        len(options.algorithms),
+        len(options.algorithms),
+        SECOND_STAGE,
+        "trajectory",
+        len(results),
+        steps,
+        float(scores[-1]),
+        float(scores[-1]),
+        evaluations,
+        best_score=float(scores[best]),
+        best_trajectory=partial(evaluate_with_trajectory, problem, results[best].member),
+    )
 
 
 def _improve(problem, member):

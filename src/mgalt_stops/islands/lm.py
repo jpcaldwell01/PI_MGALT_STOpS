@@ -201,6 +201,7 @@ class Searches:
         costs, _ = costs_of(results)
         scores, leg_scores = self.problem.scores(results)
         self.run.record(scores, leg_scores)
+        self.run.keep_best(scores, members)
         return members, costs, scores, leg_scores, match_ends(results, layout.legs)
 
     def _measure(self, places):

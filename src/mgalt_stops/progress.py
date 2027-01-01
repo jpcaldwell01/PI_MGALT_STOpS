@@ -4,7 +4,11 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from mgalt_stops.solvers.result import Evaluation
+
 log = logging.getLogger(__name__)
+
+SECOND_STAGE = "PROPELLANT"
 
 
 @dataclass(frozen=True)
@@ -13,8 +17,12 @@ class Progress:
     migrations: int
     island: int  # from 0, in the order of the mission's algorithms
     islands: int
-    algorithm: str  # 'GA', 'DE', 'PSO', 'MBH', 'LM', 'SURROGATE' or 'GENERATIVE'
-    phase: str  # 'generation', or for MBH 'global search', 'global basins', 'local search', 'local basins'
+    # 'GA', 'DE', 'PSO', 'MBH', 'LM', 'SURROGATE' or 'GENERATIVE'. With the goal 'propellant' also 'PROPELLANT', for the
+    # second stage after the last island. Then ``island`` is the number of islands
+    algorithm: str
+    # 'generation', for MBH 'global search', 'global basins', 'local search', 'local basins', or 'trajectory' for
+    # PROPELLANT, which improves one after the other
+    phase: str
     step: int  # from 1
     steps: int
     # Of this step. With the goal 'propellant' a closed trajectory counts as what it burns, see ``Problem.scores``,
@@ -25,6 +33,11 @@ class Progress:
     # Only from SURROGATE: how well its model foretold which of the latest descents would end at a low cost, before it
     # learned from them. A rank correlation: 1 is a perfect order, 0 no better than chance. None until this is known
     model_quality: float | None = None
+    # Lowest score of this island in this migration so far, see ``Problem.scores``: the cost, or with the goal
+    # 'propellant' the share of the mass at launch that is burned, if the trajectory is closed. For every island
+    best_score: float | None = None
+    # Calculates the trajectory with that score. Costs about as much as one more evaluation, and does not change the run
+    best_trajectory: Callable[[], Evaluation] | None = None
 
 
 ProgressCallback = Callable[[Progress], None]
@@ -32,6 +45,13 @@ ProgressCallback = Callable[[Progress], None]
 
 def log_progress(progress: Progress):
     p = progress
+    if p.algorithm == SECOND_STAGE:
+        this, best = (
+            f"{100 * score:.2f} percent" if score < 1 else f"not closed, cost {score:.3g}"
+            for score in (p.best_cost, p.best_score)
+        )
+        log.info("Saving propellant: trajectory %d of %d, %s  best %s", p.step, p.steps, this, best)
+        return
     quality = "" if p.model_quality is None else f"  model quality {p.model_quality:.2f}"
     log.info(
         "migration %d/%d  island %d/%d %-3s  %s %d/%d  best %.6g  mean %.6g  evaluations %d%s",

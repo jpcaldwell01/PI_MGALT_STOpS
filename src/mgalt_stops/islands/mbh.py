@@ -63,7 +63,9 @@ def _search(run, members, name, tries, loop):
         chunk = members[step * CHUNK : (step + 1) * CHUNK]
         results += evaluate_all(problem, chunk)
         run.evaluations += len(chunk)
-        run.report(f"{name} search", step + 1, steps, problem.scores(results[step * CHUNK :])[0])
+        scores, _ = problem.scores(results[step * CHUNK :])
+        run.keep_best(scores, chunk)
+        run.report(f"{name} search", step + 1, steps, scores)
 
     costs, leg_costs = problem.scores(results)
     kept = np.sort(np.argsort(costs)[:KEEP])
@@ -84,6 +86,7 @@ def _search(run, members, name, tries, loop):
     for step, (i, basin) in enumerate(zip(starts, basins, strict=True)):
         costs[i], members[i], leg_costs[i], evaluations = basin
         run.evaluations += evaluations
+        run.keep_best(costs[i : i + 1], members[i : i + 1])
         run.report(f"{name} basins", step + 1, len(starts), costs[starts[: step + 1]])
     return costs, members, leg_costs, feasible
 

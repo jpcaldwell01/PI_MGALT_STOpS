@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 import adapter
+import numpy as np
 import pytest
 
 
@@ -26,6 +27,26 @@ def test_progress_reports_every_step(mission):
             assert counts[-1] <= result.islands[migration][island].evaluations
             assert all(1 <= e.step <= e.steps and e.best_cost <= e.mean_cost * (1 + 1e-12) for e in own)
     assert min(e.best_cost for e in events) == pytest.approx(result.best.cost, rel=1e-9)
+
+
+@pytest.mark.parametrize("name", ["indirect_1", "direct_2"])
+def test_progress_knows_the_best_trajectory(mission, name):
+    """For every island, and it is that of the best score so far."""
+    m = adapter.set_algorithms(
+        mission(name), migrations=1, islands=("GA", "DE", "PSO", "LM", "MBH"), MBH={"feas_tol": 1.0}
+    )
+    result, events = adapter.run_with_progress(m)
+    for migration in (0, 1):
+        for island in range(5):
+            own = [e for e in events if (e.migration, e.island) == (migration, island)]
+            scores = [e.best_score for e in own]
+            assert scores == sorted(scores, reverse=True)
+            assert scores[-1] >= result.islands[migration][island].costs[0]
+            assert own[-1].best_trajectory().cost == pytest.approx(scores[-1], rel=1e-12)
+            evaluations, lowest = result.islands[migration][island].convergence.T
+            assert (np.diff(evaluations) >= 0).all() and (np.diff(lowest) <= 0).all()
+            assert evaluations[-1] <= result.islands[migration][island].evaluations
+            assert lowest[-1] == result.islands[migration][island].costs[0]
 
 
 def test_progress_is_logged(mission, caplog):

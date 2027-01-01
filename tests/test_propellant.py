@@ -134,13 +134,18 @@ def test_failed_integrations_do_not_stop_the_second_stage(mission):
 
 
 def test_run_returns_the_least_propellant_and_faster_choices(mission):
-    result, _ = adapter.run_with_progress(propellant_mission(mission, "direct_2_flow", ("DE", "LM"), 1, Ngen=30))
+    result, events = adapter.run_with_progress(propellant_mission(mission, "direct_2_flow", ("DE", "LM"), 1, Ngen=30))
     found = min(island.costs[0] for migration in result.islands for island in migration)
     burned, days = (np.array([getattr(c, name) for c in result.choices]) for name in ("propellant", "flight_time"))
     assert result.best.cost <= 1 and result.best.propellant == burned[0] <= found
     assert (np.diff(burned) > 0).all() and (np.diff(days) < 0).all()
     assert all(choice.cost <= 1 and choice.legs for choice in result.choices)
     assert result.evaluations > sum(island.evaluations for migration in result.islands for island in migration)
+
+    second = [event for event in events if event.algorithm == "PROPELLANT"]
+    assert second == events[-2:] and [(event.step, event.steps) for event in second] == [(1, 2), (2, 2)]
+    assert second[-1].evaluations == result.second_stage_evaluations
+    assert second[-1].best_score == second[-1].best_trajectory().propellant >= burned[0]
 
 
 def test_serial_and_parallel_runs_give_the_same_trajectories(mission):

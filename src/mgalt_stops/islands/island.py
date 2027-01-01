@@ -1,11 +1,12 @@
 """What every island gets and returns."""
 
 from dataclasses import dataclass, field
+from functools import partial
 
 import numpy as np
 
 from mgalt_stops.islands.sharing import BestSolutions, Offer, choose_offer, receive_offers
-from mgalt_stops.problem import Problem, evaluate_all
+from mgalt_stops.problem import Problem, evaluate_all, evaluate_with_trajectory
 from mgalt_stops.progress import Progress, ProgressCallback
 
 
@@ -21,6 +22,8 @@ class IslandResult:
     all_costs: np.ndarray  # every cost, for plots and statistics
     all_leg_costs: np.ndarray
     model_quality: np.ndarray | None = None  # of each step, see ``Progress``. nan before there is a model
+    # (records, 2): how many evaluations the island had made, and the lowest score that it had found by then
+    convergence: np.ndarray | None = None
 
 
 @dataclass
@@ -39,6 +42,9 @@ class IslandRun:
     all_costs: list[np.ndarray] = field(default_factory=list)
     all_leg_costs: list[np.ndarray] = field(default_factory=list)
     model_quality: list[float | None] = field(default_factory=list)
+    convergence: list[tuple[int, float]] = field(default_factory=list)
+    best_score: float = np.inf
+    best_member: np.ndarray | None = None
 
     @property
     def options(self):
@@ -53,7 +59,16 @@ class IslandRun:
     def evaluate(self, members):
         """Scores and leg scores of all members, counted. They are costs, unless the mission has another goal."""
         self.evaluations += len(members)
-        return self.problem.scores(evaluate_all(self.problem, members))
+        scores, leg_scores = self.problem.scores(evaluate_all(self.problem, members))
+        self.keep_best(scores, members)
+        return scores, leg_scores
+
+    def keep_best(self, scores, members):
+        """Note how far the island has come. Only for people who watch the run: the islands do not use it."""
+        best = np.argmin(scores)
+        if scores[best] < self.best_score:
+            self.best_score, self.best_member = float(scores[best]), members[best].copy()
+        self.convergence.append((self.evaluations, self.best_score))
 
     def record(self, costs, leg_costs):
         self.all_costs.append(np.array(costs))
@@ -75,6 +90,8 @@ class IslandRun:
                 float(np.mean(costs)),
                 self.evaluations,
                 model_quality,
+                self.best_score,
+                partial(evaluate_with_trajectory, self.problem, self.best_member),
             )
         )
 
@@ -97,4 +114,5 @@ class IslandRun:
             np.concatenate(self.all_costs),
             np.vstack(self.all_leg_costs),
             np.array(self.model_quality, dtype=float) if set(self.model_quality) - {None} else None,
+            np.array(self.convergence),
         )
