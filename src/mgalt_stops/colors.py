@@ -26,6 +26,7 @@ ISLANDS = {
 
 
 def leg_color(leg):
+    """Color of a leg, counted from 0. The eighth leg has the color of the first one again."""
     return SERIES[leg % len(SERIES)]
 
 

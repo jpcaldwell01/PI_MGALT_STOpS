@@ -31,6 +31,12 @@ log = logging.getLogger(__name__)
 
 @dataclass
 class Mission:
+    """What the user chooses before a run.
+
+    Wrong values raise an error when a mission is created, and again when it is run. Each algorithm in ``islands``
+    needs its options, e.g. ``de`` for DE. To change a mission, make a copy with ``dataclasses.replace``.
+    """
+
     bodies: Sequence[str]  # departure, flybys and arrival, e.g. ("Earth", "Mars", "Jupiter")
     window_start: datetime  # earliest launch
     window_end: datetime  # latest launch
@@ -52,9 +58,12 @@ class Mission:
     # Lets each flyby pass on either side of the planet. Otherwise the spacecraft goes around it in the
     # direction in which planets go around the Sun, which gains speed only on the way out.
     both_flyby_sides: bool = False
-    constraint_pruning: bool = False  # limits thrust angles; for the direct solver
-    cluster_pruning: bool = True  # limits dates to clusters found by DE; for longer runs
-    best_leg_tracking: bool = True  # lets algorithms reuse the best legs found so far
+    # The three performance improvements of the thesis
+    constraint_pruning: bool = False  # Thruster Angle Pruning, chapter 4: limits thrust angles, for the direct solvers
+    # Cluster Pruning, chapter 5: after the second round, limits all dates to where the members of DE have gathered.
+    # Without a DE island, or if its members have not gathered, nothing changes
+    cluster_pruning: bool = True
+    best_leg_tracking: bool = True  # section 6.3: lets algorithms reuse the best legs found so far
     parallel: bool = True
     workers: int = -1  # threads of a parallel run, -1 for one per core
     # What makes a trajectory better than another. 'cost': its arcs meet more closely. 'propellant': closed ones, whose
@@ -71,6 +80,7 @@ class Mission:
 
     @property
     def legs(self) -> int:
+        """Number of flights from one planet to the next."""
         return len(self.bodies) - 1
 
     @property

@@ -33,7 +33,8 @@ _EARTH_MARS = Mission(
     best_leg_tracking=False,
 )
 
-# Earth to Jupiter with a flyby of Mars
+# Earth to Jupiter with a flyby of Mars: Test Case 2 of the thesis, section 7.1, in short and long runs. The launch
+# windows are those of the thesis or a few weeks wider
 _T2_INDIRECT_SHORT = replace(
     _EARTH_MARS,
     bodies=("Earth", "Mars", "Jupiter"),
@@ -65,7 +66,7 @@ _T2_DIRECT_SHORT = replace(
     mbh=MBH["750_300"],
     constraint_pruning=True,
 )
-# Earth to Mars with forward shooting. A cost below 1 is within the tolerances.
+# Earth to Mars with forward shooting. The cost has wider tolerances, and the flight time counts too
 _LT_INDIRECT = replace(_EARTH_MARS, times_of_flight=[600], solver=LT_INDIRECT, cost=COST["LT"], parallel=True)
 _LT_DIRECT = replace(
     _LT_INDIRECT,
@@ -79,7 +80,7 @@ _LT_DIRECT = replace(
 _LT_SOLAR = replace(_LT_DIRECT, times_of_flight=[400], thrust=THRUST["Rauwolf-solar"])
 
 MISSIONS = {
-    # Checks an installation. Its results are poor.
+    # Checks an installation. Its populations are far too small to find a good trajectory
     "tiny": replace(
         _T2_INDIRECT_SHORT,
         islands=IslandOptions(1, _ALGORITHMS, share=3, receive=3),
@@ -89,10 +90,12 @@ MISSIONS = {
         mbh=MBHOptions(20, 3, 3, 3, (75, 10), (0.13, 0.09)),
         lm=LMOptions(3, 3, 3),
     ),
-    # A small test that does not always give good results: 6 seconds on a Raspberry Pi 5
+    # A first example that takes seconds. Its arcs met within the tolerances in 28 of 30 runs with different seeds
     "demo_short": _T2_INDIRECT_SHORT,
     "demo_long": _T2_INDIRECT_LONG,
     "custom": _EARTH_MARS,
+    # Five legs. The engine is too weak for a spacecraft of 20,000 kg on the last one, so this does not close. With
+    # 6,000 kg it does
     "EVMVEJ_IN": replace(
         _T2_INDIRECT_LONG,
         bodies=("Earth", "Venus", "Mars", "Venus", "Earth", "Jupiter"),
@@ -115,7 +118,7 @@ MISSIONS = {
         mbh=MBH["10000_800"],
         lm=LM["40_200"],
     ),
-    "LT_STOpS_IN_SHORT": _LT_INDIRECT,
+    "LT_STOpS_IN_SHORT": _LT_INDIRECT,  # needs a little more than the 700 days that it may take, so it does not close
     "LT_STOpS_DIR_SHORT": _LT_DIRECT,
     "LT_STOpS_DIR_SOLAR": _LT_SOLAR,
 }

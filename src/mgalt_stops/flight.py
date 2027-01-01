@@ -84,6 +84,8 @@ class Flyby:
 
 @dataclass(frozen=True)
 class Flight:
+    """One trajectory as people look at it: arcs, gaps, planets and flybys."""
+
     tracks: list[tuple[Track, ...]]  # by leg: one or two arcs
     gaps: list[Gap]  # one for each leg
     encounters: list[Encounter]
@@ -92,6 +94,7 @@ class Flight:
 
     @property
     def dates(self):
+        """Julian dates of the departure, each flyby and the arrival."""
         return [encounter.date for encounter in self.encounters]
 
     @property
@@ -136,6 +139,7 @@ def describe_flight(problem: Problem, evaluation: Evaluation, points: int = 400,
 
 
 def _track(problem, leg, arc, is_backward, points):
+    """An arc in the order of the flight. Calculates the thrust again from the genes or the costates."""
     setup, solver = problem.setup, problem.mission.solver
     if solver in SEGMENTED:
         segments = len(arc.thrust)
@@ -176,6 +180,7 @@ def _track(problem, leg, arc, is_backward, points):
 
 
 def _revolutions(arc):
+    """How often an arc goes around the Sun."""
     return float(np.ptp(arc.states[:, -4]) / 360)
 
 

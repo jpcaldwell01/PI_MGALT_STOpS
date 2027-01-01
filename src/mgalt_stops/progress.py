@@ -15,6 +15,8 @@ SECOND_STAGE = "PROPELLANT"
 
 @dataclass(frozen=True)
 class Progress:
+    """State of a run after one step of an island."""
+
     migration: int  # 0 is the round before the first migration
     migrations: int
     island: int  # from 0, in the order of the mission's algorithms
@@ -52,10 +54,12 @@ def short_score(goal: str, score: float) -> str:
 
 
 def describe_score(goal: str, score: float) -> str:
+    """'cost 1.8e-08' or 'propellant 19.51 %', see ``short_score``."""
     return f"{'propellant' if goal == 'propellant' and score < 1 else 'cost'} {short_score(goal, score)}"
 
 
 def log_progress(progress: Progress):
+    """Write one line for each step to the log. This is what ``optimize`` does if it gets no other function."""
     p = progress
     if p.algorithm == SECOND_STAGE:
         this, best = (describe_score("propellant", score) for score in (p.best_cost, p.best_score))

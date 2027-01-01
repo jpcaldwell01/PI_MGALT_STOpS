@@ -8,6 +8,7 @@ LOW_MASS = 1  # [kg], a trajectory that burns almost everything has not converge
 
 
 def format_report(result: RunResult) -> str:
+    """What a run has found, as text: the search, the best trajectory, the choices if there are any, and the inputs."""
     parts = _optimization(result), _trajectory(result), _choices(result), _inputs(result.problem.mission)
     return "\n\n".join("\n".join(part) for part in parts if part)
 

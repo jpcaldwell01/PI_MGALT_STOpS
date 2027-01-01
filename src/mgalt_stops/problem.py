@@ -23,6 +23,12 @@ LEARNING = ("SURROGATE", "GENERATIVE")  # islands that need the experience of th
 
 @dataclass
 class Problem:
+    """A mission that is ready to be solved. All islands of a run share it.
+
+    While they run, they add to ``best_legs`` and ``experience``, and cluster pruning makes the limits in ``space``
+    smaller.
+    """
+
     mission: Mission
     setup: SolverSetup
     space: SearchSpace
@@ -64,6 +70,7 @@ class Problem:
 
 
 def build_problem(mission: Mission) -> Problem:
+    """Load the planet data of a mission, set the limits of its variables and prepare the input of the solver."""
     if mission.ephemeris == "jplEphem":
         ephemeris = sample_spk(mission.ephemeris_file, mission.bodies, *mission.date_span)
     else:
@@ -76,6 +83,7 @@ def build_problem(mission: Mission) -> Problem:
 
 
 def solver_setup(mission: Mission, ephemeris: Ephemeris, layout: GeneLayout) -> SolverSetup:
+    """The numbers of a mission that the compiled solvers need, in the units of ``SolverSetup``."""
     bodies = [BODIES[name] for name in mission.bodies]
     thrust, cost = mission.thrust, mission.cost
     return SolverSetup(

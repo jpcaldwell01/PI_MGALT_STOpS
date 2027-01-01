@@ -37,6 +37,8 @@ ALGORITHMS = {
 
 @dataclass(frozen=True)
 class RunResult:
+    """What ``optimize`` returns: the best trajectory, and what every island found in every round."""
+
     problem: Problem
     # The cheapest trajectory of the last migration. With the goal 'propellant', the closed one that burns least of all
     # that were found, or the cheapest if none is closed
@@ -50,6 +52,7 @@ class RunResult:
 
     @property
     def evaluations(self) -> int:
+        """Number of trajectories that were calculated, in all islands and in the second stage."""
         by_islands = sum(island.evaluations for migration in self.islands for island in migration)
         return by_islands + self.second_stage_evaluations
 
@@ -57,7 +60,13 @@ class RunResult:
 def optimize(
     mission: Mission, seed: int | np.random.Generator | None = None, on_progress: ProgressCallback = log_progress
 ) -> RunResult:
-    """Search for the best trajectory of a mission, see ``Mission.goal``. The same seed gives the same result."""
+    """Search for the best trajectory of a mission, see ``Mission.goal``.
+
+    This is the island model of section 3.5 of the thesis. There is one round more than there are migrations.
+
+    ``seed`` makes a run repeatable: the same seed gives the same result, on any number of threads. Without one, every
+    run is different. ``on_progress`` is called with a ``Progress`` after every step of an island.
+    """
     start = time.perf_counter()
     mission = copy.deepcopy(mission)
     mission.validate()

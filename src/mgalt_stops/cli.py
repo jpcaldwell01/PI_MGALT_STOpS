@@ -21,6 +21,7 @@ NO_DISPLAY = "There is no display, so the plots cannot be shown. --save-plots FO
 
 
 def main(arguments=None):
+    """Run the command line. ``arguments`` is a list of words, by default those that the program was started with."""
     parser = _parser()
     options = parser.parse_args(arguments)
     if options.command == "list":
@@ -120,6 +121,7 @@ def report(
 
 
 def _show(result):
+    """Open the plots in windows, if there can be any."""
     import matplotlib.pyplot as plt
 
     from mgalt_stops.plotting import plot_result

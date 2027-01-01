@@ -1,4 +1,12 @@
-"""Tested option sets. Copy one and change it with ``dataclasses.replace``."""
+"""Tested option sets. Copy one and change it with ``dataclasses.replace``.
+
+The sets come from version 1.3, except for LM, SURROGATE, GENERATIVE and 'Yam-GALLOP-throttled'. A few of their values
+are not those that the thesis prints:
+
+- MBH '10000_800' has wider tolerances and changes than Table 7.5: there they are 20, 5, 2.25, 1.00 and 0.09, 0.06,
+  0.03, 0.01.
+- 'Yam-GALLOP' leaves without the 0.2 km/s from the launch vehicle that section 7.1 gives for the test case.
+"""
 
 from dataclasses import replace
 
@@ -34,7 +42,7 @@ THRUST = {
     ),
 }
 
-# For the solvers with that prefix
+# For the solvers whose names begin like this
 COST = {
     "MGALT": CostOptions(),
     "LT": CostOptions(
@@ -46,7 +54,8 @@ COST = {
     ),
 }
 
-# Migrations, all four algorithms
+# Migrations, with the four algorithms of the thesis: DE, GA, PSO and MBH. It uses 3M-all with the direct solver, and
+# 4M-all with the indirect one
 ISLANDS = {
     "2M-all": IslandOptions(2),
     "3M-all": IslandOptions(3),
@@ -79,7 +88,7 @@ PSO = {
     "350_150": PSOOptions(350, 150, informants=5),
 }
 
-# Members and tries of the global search
+# Members and tries of the global search. See ``MBHOptions`` for the other numbers
 MBH = {
     "15000_1500": MBHOptions(15000, 1500, 200, 125, (75.0, 10.0, 2.2, 1.3, 1.0), (0.13, 0.09, 0.06, 0.03, 0.01)),
     "1450_75": MBHOptions(1450, 75, 175, 100, (75.0, 10.0, 2.2), (0.13, 0.09, 0.06)),

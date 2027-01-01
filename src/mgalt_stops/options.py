@@ -1,7 +1,7 @@
 """Options of a mission. Each class checks its values when it is created.
 
-``GA``, ``DE``, ``PSO``, ``MBH``, ``THRUST`` and ``ISLANDS`` in ``presets`` hold tested settings.
-Appendix A of the thesis describes the methods in detail.
+``presets`` has tested settings for the spacecraft, the cost, the islands and every algorithm. Appendix A of the thesis
+describes the options of GA, DE, PSO and MBH (Tables A.1 to A.4). The other islands are newer than the thesis.
 """
 
 from collections.abc import Sequence
@@ -11,6 +11,7 @@ from mgalt_stops.solvers.engine import STANDARD_GRAVITY
 
 
 def check_choice(option, value, choices):
+    """Raise ValueError if the ``value`` of an option is not one of its ``choices``."""
     if value not in choices:
         raise ValueError(f"{option} must be one of {', '.join(map(repr, choices))}, not {value!r}")
 
@@ -58,6 +59,7 @@ class ThrustOptions:
         self.validate()
 
     def validate(self):
+        """Raise ValueError for values that do not fit together, and NotImplementedError for forced revolutions."""
         check_choice("thrust method", self.method, ("constant", "variable", "equation"))
         check_choice("mass flow method", self.mass_flow_method, ("constant", "equation"))
         check_choice("duty cycle method", self.duty_cycle_method, ("calculated", "constant"))
@@ -100,14 +102,20 @@ class ThrustOptions:
 
 @dataclass
 class CostOptions:
-    """Errors at the match point, each divided by its tolerance, squared and weighted."""
+    """How much each error of a trajectory counts.
+
+    The cost of a leg is the sum of weight * (error / tolerance)^2 over the gaps between its two arcs at the match
+    point, and over the difference from the wanted flight time: Eqs. 2.14 to 2.19 of the thesis. An error as large as
+    its tolerance costs 1. The defaults are for the solvers with flybys, and ``presets.COST`` has those for a single
+    leg.
+    """
 
     radius_tolerance: float = 0.001  # [DU]
     angle_tolerance: float = 0.05  # [deg]
     radial_velocity_tolerance: float = 0.001  # [DU/TU]
     tangential_velocity_tolerance: float = 0.001  # [DU/TU]
     radius_weight: float = 1
-    angle_weight: float = 1  # 0 lets the trajectory end anywhere on the planet's orbit
+    angle_weight: float = 1  # 0 lets a trajectory with forward shooting end anywhere on the planet's orbit
     radial_velocity_weight: float = 1
     tangential_velocity_weight: float = 1
     time_weight: float = 0  # of the difference from the wanted time of flight
@@ -117,7 +125,7 @@ class CostOptions:
 
 @dataclass
 class GAOptions:
-    """Genetic algorithm."""
+    """Genetic algorithm, see section 3.1 and Table A.2 of the thesis."""
 
     population: int
     generations: int
@@ -140,6 +148,7 @@ class GAOptions:
         self.validate()
 
     def validate(self):
+        """Raise ValueError for settings that cannot work."""
         check_choice(
             "GA generation method",
             self.generation_method,
@@ -158,7 +167,7 @@ class GAOptions:
 
 @dataclass
 class DEOptions:
-    """Differential evolution."""
+    """Differential evolution, see section 3.2 and Table A.1 of the thesis."""
 
     population: int
     generations: int
@@ -179,6 +188,7 @@ class DEOptions:
         self.validate()
 
     def validate(self):
+        """Raise ValueError for settings that cannot work."""
         if self.population < 4:
             raise ValueError("DE needs a population of at least 4: it combines four different members")
         check_choice("DE base method", self.base_method, ("random_best_blend", "random", "best_so_far"))
@@ -191,7 +201,7 @@ class DEOptions:
 
 @dataclass
 class PSOOptions:
-    """Particle swarm. Its members are called bees."""
+    """Particle swarm, see section 3.3 and Table A.3 of the thesis. Its members are called bees."""
 
     population: int
     steps: int
@@ -209,6 +219,7 @@ class PSOOptions:
         self.validate()
 
     def validate(self):
+        """Raise ValueError for settings that cannot work."""
         if self.population < 2 or self.informants < 1:
             raise ValueError("PSO needs at least 2 bees and 1 informant")
         if self.final_own_confidence is not None and not 0 <= self.final_own_confidence <= 1:
@@ -217,8 +228,12 @@ class PSOOptions:
 
 @dataclass
 class MBHOptions:
-    """Monotonic basin hopping: a global search, a local search around each feasible
-    member, then the same again around the best of them."""
+    """Monotonic basin hopping, see section 3.4 and Table A.4 of the thesis.
+
+    A global search, a local search around each feasible member, then the same again around the best of them. On
+    missions with flybys hardly any random member is feasible with these tolerances. Then there are no local searches,
+    and the LM island does better.
+    """
 
     global_members: int
     global_tries: int  # tries without improvement before a basin is left
@@ -260,6 +275,7 @@ class LMOptions:
         self.validate()
 
     def validate(self):
+        """Raise ValueError for settings that cannot work."""
         for name in ("searches", "steps", "candidates", "patience", "longest"):
             _check_positive(self, name)
         if self.turn_rate is not None and self.turn_rate < 0:
@@ -273,6 +289,7 @@ class LMOptions:
 
     @property
     def island(self):
+        """Name of the island in messages."""
         return "LM"
 
 
@@ -287,6 +304,7 @@ class PropellantOptions:
         self.validate()
 
     def validate(self):
+        """Raise ValueError for settings that cannot work."""
         for name in ("starts", "choices"):
             value = getattr(self, name)
             if not isinstance(value, int) or value < 1:
@@ -313,6 +331,7 @@ class SurrogateOptions(LMOptions):
     epochs: int = 60  # times the networks see each example
 
     def validate(self):
+        """Raise ValueError for settings that cannot work."""
         super().validate()
         for name in ("copies", "epochs"):
             _check_positive(self, name)
@@ -324,6 +343,7 @@ class SurrogateOptions(LMOptions):
 
     @property
     def island(self):
+        """Name of the island in messages."""
         return "SURROGATE"
 
 
@@ -343,6 +363,7 @@ class GenerativeOptions(LMOptions):
     training: int = 500  # steps in which that network learns
 
     def validate(self):
+        """Raise ValueError for settings that cannot work."""
         super().validate()
         _check_positive(self, "training")
         if not isinstance(self.trained, bool):
@@ -353,14 +374,20 @@ class GenerativeOptions(LMOptions):
 
     @property
     def island(self):
+        """Name of the island in messages."""
         return "GENERATIVE"
 
 
 @dataclass
 class IslandOptions:
-    """Which algorithms run, in which order, and how they share solutions."""
+    """Which algorithms run, in which order, and how they share solutions.
+
+    This is the Island Model Paradigm, section 3.5 of the thesis. In each round all islands run one after the other.
+    Between two rounds, which is a migration, every island takes in some of the solutions that the others offer.
+    """
 
     migrations: int  # rounds after the first one
+    # By default the four of the thesis. The missions of this package have LM in place of MBH, which closes more of them
     algorithms: list[str] = field(default_factory=lambda: ["DE", "GA", "PSO", "MBH"])
     # Solutions each island offers and takes in. All settings from here on can be given for each island, or
     # once for all of them. For the methods with a threshold this is that threshold instead.
@@ -386,12 +413,15 @@ class IslandOptions:
         self.validate()
 
     def selection_of(self, island: int) -> str:
+        """How an island, counted from 0, chooses what it offers."""
         return self.selection_method if isinstance(self.selection_method, str) else self.selection_method[island]
 
     def replacement_of(self, island: int) -> str:
+        """How an island, counted from 0, chooses what it takes in."""
         return self.replacement_method if isinstance(self.replacement_method, str) else self.replacement_method[island]
 
     def validate(self):
+        """Raise ValueError for settings that cannot work."""
         for name in self.algorithms:
             check_choice("algorithm", name, ("GA", "DE", "PSO", "MBH", "LM", "SURROGATE", "GENERATIVE"))
         count = len(self.algorithms)

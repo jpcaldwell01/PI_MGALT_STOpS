@@ -10,11 +10,16 @@ from mgalt_stops.ephemeris.tables import Ephemeris
 from mgalt_stops.solvers.layout import GeneLayout
 from mgalt_stops.solvers.setup import DIRECT, LT_INDIRECT, SEGMENTED
 
-PRUNED_ANGLES = (-45, 75)  # thrust angle from the local horizontal [deg]
+# Thrust angles that Thruster Angle Pruning allows on the way to an outer planet, from the local horizontal [deg]. From
+# section 4.2 of the thesis, which found them with trajectories to Mars, Jupiter, Saturn and Mercury. It measures them
+# from the velocity, which is nearly horizontal while the orbit is nearly a circle
+PRUNED_ANGLES = (-45, 75)
 
 
 @dataclass
 class SearchSpace:
+    """Limits of every variable, in the order of ``layout`` and with the units of its variables."""
+
     layout: GeneLayout
     low: np.ndarray  # (genes,)
     high: np.ndarray
