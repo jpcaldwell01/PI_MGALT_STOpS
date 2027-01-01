@@ -26,11 +26,14 @@ from scipy.stats import wilcoxon
 
 from mgalt_stops.missions import get_mission
 from mgalt_stops.optimizer import optimize
-from mgalt_stops.options import IslandOptions, SurrogateOptions
+from mgalt_stops.options import IslandOptions, LMOptions, SurrogateOptions
 
 REFERENCE = "four"
 SETS = {
     REFERENCE: ("DE", "GA", "PSO", "MBH"),
+    "four+lm": ("DE", "GA", "PSO", "MBH", "LM"),
+    "lm for MBH": ("DE", "GA", "PSO", "LM"),
+    "lm": ("LM",),
     "four+surrogate": ("DE", "GA", "PSO", "MBH", "SURROGATE"),
     "for GA": ("DE", "SURROGATE", "PSO", "MBH"),
     "for PSO": ("DE", "GA", "SURROGATE", "MBH"),
@@ -45,20 +48,25 @@ MISSIONS = (
     "demo_short",
     "MGALT_STOpS_T2_DIR_SHORT",
     "EVMVEJ_IN",
+    "EVMVEJ_IN_6t",
     "LT_STOpS_IN_SHORT",
     "LT_STOpS_DIR_SHORT",
     "custom",
 )
+LIGHTER = "EVMVEJ_IN_6t"  # with 6,000 kg instead of 20,000, so that the engine can close all five legs
 BUDGETS = ("evaluations", "seconds")
 POPULATION, GENERATIONS = 75, 30  # of the surrogate island before scaling, as DE has in the short missions
+SEARCHES, STEPS = 20, 40  # of the LM island
 TRIAL_SEEDS = (500, 501, 502, 503)
 FIRST_SEED, LAST_SEED = 1000, 1012  # the last one is not included
 
 
 def build(name, islands, scale, parallel):
     """A mission with a set of islands, and all generations times ``scale``."""
-    mission = get_mission(name)
-    if name == "EVMVEJ_IN":  # its own settings take minutes
+    mission = get_mission(name.removesuffix("_6t"))
+    if name == LIGHTER:
+        mission = replace(mission, thrust=replace(mission.thrust, mass=6000))
+    if name.startswith("EVMVEJ"):  # its own settings take minutes
         short = get_mission("demo_short")
         mission = replace(
             mission, islands=short.islands, ga=short.ga, de=short.de, pso=short.pso, mbh=short.mbh, surrogate=None
@@ -75,6 +83,7 @@ def build(name, islands, scale, parallel):
         de=replace(mission.de, generations=scaled(mission.de.generations)),
         pso=replace(mission.pso, steps=scaled(mission.pso.steps)),
         mbh=replace(mission.mbh, global_members=scaled(mission.mbh.global_members)),
+        lm=LMOptions(SEARCHES, scaled(STEPS)),
         surrogate=SurrogateOptions(POPULATION, scaled(GENERATIONS), **VARIANTS.get(islands, {})),
     )
 
