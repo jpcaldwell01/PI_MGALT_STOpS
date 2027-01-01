@@ -21,7 +21,8 @@ COCO needs `pip install -e ".[benchmarks]"` and Python 3.12 or newer. Without it
 | `tops.py` | the three planar problems with an engine of ESA's TOPS | the best published masses | one of them |
 | `optimizers.py` | GA, DE, PSO, MBH and all four on the 24 functions of COCO/BBOB | random search, SciPy's differential evolution | a tiny run |
 | `earth_mars_jupiter.py` | Test Case 2 of the thesis | GALLOP, STOUR-LTGA, earlier versions of STOpS | no |
-| `island_settings.py` | six missions with other settings of GA and MBH | the present settings | no |
+| `island_settings.py` | six missions with other settings of GA and MBH | the settings of that time | no |
+| `default_islands.py` | nine missions with LM in place of MBH | the islands until version 1.3 | no |
 | `cluster_pruning.py` | the dates of 33 runs, and made-up ones that are hard | DBSCAN of scikit-learn | the clusters |
 
 The tests also check that coast arcs conserve energy and angular momentum. `arcs.py` is the only file that calls the
@@ -174,6 +175,34 @@ even on its better leg. The two missions with forward shooting, where passing ne
 | LT_STOpS_DIR_SHORT | by range, not halved | **6.17** | **5.62** | 2.03 | 1.59 |
 
 So halving the step should stay, unlike on the functions of COCO, and steps by range are no clear gain.
+
+**LM in place of MBH.** Commit 071d112, every mission with its own settings, 30 seeds for the short missions and 8 for
+the last three. "Old" are the islands DE, GA, PSO and MBH, "new" are DE, GA, PSO and LM, and "blend" is new with the
+mating method 'blending' in GA. A mission is closed at a cost of at most 1. Medians, one run at a time with 4 threads:
+
+| Mission | closed: old | new | blend | cost: old | new | evaluations: old | new | time [s]: old | new |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| custom | 0 | 30 | 30 | 3,100 | 5e-11 | 25,575 | 32,724 | 2.5 | 3.0 |
+| demo_short | 0 | 28 | 29 | 27,000 | 2e-08 | 25,575 | 40,266 | 2.9 | 3.8 |
+| MGALT_STOpS_T2_DIR_SHORT | 0 | 30 | 30 | 660 | 6e-10 | 23,475 | 82,437 | 2.6 | 4.5 |
+| LT_STOpS_IN_SHORT | 0 | 0 | 0 | 1.21 | 1.21 | 70,560 | 33,523 | 7.3 | 2.5 |
+| LT_STOpS_DIR_SHORT | 29 | 30 | 30 | 0.09 | 6e-07 | 77,108 | 56,536 | 7.9 | 3.3 |
+| LT_STOpS_DIR_SOLAR | 29 | 30 | 30 | 0.12 | 3e-07 | 78,110 | 56,484 | 8.1 | 3.4 |
+| MGALT_STOpS_T2_IN_LONG | 2 | 8 | 8 | 3,800 | 1e-14 | 1,149,750 | 1,379,815 | 128 | 132 |
+| MGALT_STOpS_T2_DIR_LONG | 8 | 8 | 8 | 0.002 | 9e-11 | 598,588 | 1,148,204 | 58 | 61 |
+| EVMVEJ_IN | 0 | 0 | 0 | 9.8e6 | 9.8e6 | 1,149,750 | 1,353,928 | 145 | 163 |
+
+No seed closed with the old islands only. The gain in closed seeds has p < 0.001 on the first three missions and
+p = 0.03 on MGALT_STOpS_T2_IN_LONG (exact McNemar test). Blending adds nothing that can be measured once LM is there.
+The larger LM ("40_200") closes demo_short for all 30 seeds, in 13 s.
+
+- **Two missions cannot close with any islands here.** LT_STOpS_IN_SHORT stops at its limit of 700 days. With time
+  margins of 300 days it reaches 0.38 after 724 days. In EVMVEJ_IN 95% of the cost is the last leg, which stops at its
+  limit of 820 days with a gap of 3 AU. With four times the margins the cost falls by 60%, and is still far from closed.
+  These were a few trial runs after the results, two or three seeds each.
+- **Propellant.** The cost does not see it. On LT_STOpS_DIR_SHORT and LT_STOpS_DIR_SOLAR the closed trajectories of the
+  new islands burn more, by 3.5 and 7.6 percentage points in the median over the seeds (p = 0.003 and 0.014 by a
+  signed-rank test, added after the results were seen). The goal 'propellant' of a mission is made for that.
 
 **Clusters for the pruning.** A list of all pairs of neighbours takes 7 to 23 GB with the long presets and five legs.
 `find_clusters` of the package finds the same clusters with less than 20 MB there, in 0.04 to 0.8 s.
