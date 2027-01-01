@@ -118,7 +118,8 @@ class Searches:
 
         gain = self.costs - costs
         better = gain > 0
-        quality = np.minimum(1, gain / np.maximum(predicted, 1e-300))  # of the prediction
+        with np.errstate(over="ignore"):  # a gain that is far too large counts as 1, and a loss as 0
+            quality = np.minimum(1, gain / np.maximum(predicted, 1e-300))  # of the prediction
         self.damping *= np.where(better, np.maximum(1 / 3, 1 - (2 * np.maximum(quality, 0) - 1) ** 3), self.growth)
         self.damping = np.clip(self.damping, LEAST_DAMPING, 1e300)
         self.growth = np.where(better, 2, 2 * self.growth)
@@ -286,6 +287,7 @@ def match_ends(evaluations, legs):
     return ends
 
 
+@np.errstate(over="ignore")  # the slopes next to failed integrations can be too large. See ``_solve``
 def bounded_step(values, gaps, slopes, damping, unlimited=False):
     """The step of every search, and by how much it lowers the cost if the gaps are as linear as the slopes say.
 

@@ -94,6 +94,7 @@ def test_more_damping_means_shorter_steps():
     assert lengths[0] > 1.5 * lengths[1] > 30 * lengths[2] > 0
 
 
+@pytest.mark.filterwarnings("error")  # nobody can do anything about the large numbers
 @pytest.mark.parametrize("size", [1, 1e150, 1e200])
 def test_step_of_equal_gaps_without_damping(size):
     """Equal rows make the equations singular. Failed integrations can lead to them, and to very large derivatives."""
