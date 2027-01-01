@@ -28,6 +28,7 @@ def _beyond(costate, side):
 
 @generic
 def _furthest_beyond(state, sides):
+    """The largest ``_beyond`` of the three costates."""
     return max(_beyond(state[0], sides[0])[0], _beyond(state[1], sides[1])[0], _beyond(state[2], sides[2])[0])
 
 

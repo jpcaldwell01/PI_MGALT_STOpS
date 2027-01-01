@@ -1,7 +1,7 @@
 """Tested option sets. Copy one and change it with ``dataclasses.replace``.
 
-The sets come from version 1.3, except for LM, SURROGATE, GENERATIVE and 'Yam-GALLOP-throttled'. A few of their values
-are not those that the thesis prints:
+The sets come from version 1.3, except for LM, SURROGATE, GENERATIVE, 'Rauwolf-solar' and 'Yam-GALLOP-throttled'. A few
+of their values are not those that the thesis prints:
 
 - MBH '10000_800' has wider tolerances and changes than Table 7.5: there they are 20, 5, 2.25, 1.00 and 0.09, 0.06,
   0.03, 0.01.

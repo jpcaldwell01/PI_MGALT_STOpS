@@ -1,4 +1,4 @@
-"""Where each variable of a trajectory sits in a member of the population.
+"""Where each variable of a trajectory sits in a member of the population, as in Eqs. 2.10 to 2.13 of the thesis.
 
 A member lists, for each leg: departure date, the leg's steering variables and time of
 flight. Before the time of flight of every leg that ends in a flyby come the periapsis
@@ -28,6 +28,8 @@ class GeneTable(NamedTuple):
 
 
 class GeneLayout(NamedTuple):
+    """The place of each variable in a member. ``leg`` counts from 0, and a flyby belongs to the leg that ends in it."""
+
     legs: int
     steering: int  # steering variables per leg
     sides: bool = False  # whether each flyby has a variable for its side of the planet
@@ -39,9 +41,11 @@ class GeneLayout(NamedTuple):
 
     @property
     def size(self):
+        """Number of variables of a member."""
         return self.legs * self.stride - 3 - self.sides
 
     def departure(self, leg):
+        """Departure date [Julian date]. Only the first one is free, the others follow from the flight times."""
         return leg * self.stride
 
     def leg_genes(self, leg):
@@ -49,9 +53,11 @@ class GeneLayout(NamedTuple):
         return slice(self.departure(leg), min(self.departure(leg + 1), self.size))
 
     def time_of_flight(self, leg):
+        """Time of flight [days]."""
         return self.size - 1 if leg == self.legs - 1 else (leg + 1) * self.stride - 1
 
     def steering_genes(self, leg):
+        """Costates, or thrust and angle of each segment, for the forward arc and then for the backward arc."""
         first = leg * self.stride + 1
         return slice(first, first + self.steering)
 
@@ -68,6 +74,7 @@ class GeneLayout(NamedTuple):
         return slice((leg + 1) * self.stride - 3, (leg + 1) * self.stride - 1)
 
     def table(self) -> GeneTable:
+        """All places as arrays, which the compiled solvers can read."""
         legs, flybys = range(self.legs), range(self.legs - 1)
         return GeneTable(
             np.array([self.departure(leg) for leg in legs]),

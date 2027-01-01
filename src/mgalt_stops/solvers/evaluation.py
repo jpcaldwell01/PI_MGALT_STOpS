@@ -63,6 +63,7 @@ def _dates(setup, members):
 
 
 def _evaluation(member, dates, states, leg_costs, solved):
+    """What the solver has found for one member, and ``FAILURE_COST`` if it could not integrate it."""
     if not solved:
         return Evaluation(FAILURE_COST, leg_costs, member.copy())
     return Evaluation(

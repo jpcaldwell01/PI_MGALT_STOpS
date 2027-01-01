@@ -1,7 +1,9 @@
 """Clusters of points by density, as the DBSCAN of scikit-learn finds them, but with little memory.
 
-scikit-learn keeps a list of all pairs of neighbours. The long presets have 34,500 or 81,000 points, most of them in
-a few small places and often equal, and the list takes 6 to 24 GB. Here equal points count as one with a weight, and
+The method is that of M. Ester et al. (1996), see section 5.1.2 of the thesis.
+
+scikit-learn keeps a list of all pairs of neighbours. The long presets have 34,500 or 81,000 points, most of them in a
+few small places and often equal, and the list takes 6 to 24 GB. Here equal points count as one with a weight, and
 neighbours are looked up again each time instead of kept. The memory only grows with the number of points.
 """
 
@@ -90,6 +92,7 @@ def _window_starts(places, radius):
 
 @compiled
 def _is_core(places, counts, i, start, radius, neighbours):
+    """Whether a place has enough points around it. Stops counting when it has."""
     near, j = 0, start
     while j < len(places) and places[j, 0] - places[i, 0] <= radius:
         if _square(places, i, j) <= radius * radius:
@@ -102,6 +105,7 @@ def _is_core(places, counts, i, start, radius, neighbours):
 
 @compiled
 def _square(places, i, j):
+    """Square of the distance between two places."""
     total = 0.0
     for k in range(places.shape[1]):
         total += (places[i, k] - places[j, k]) ** 2
@@ -110,6 +114,10 @@ def _square(places, i, j):
 
 @compiled
 def _next(follower, i):
+    """The first core from ``i`` on that is not reached yet, or the number of places.
+
+    Halves the way for the next search (path halving), so that long rows of reached cores are not walked through again.
+    """
     while follower[i] != i:
         follower[i] = follower[follower[i]]
         i = follower[i]

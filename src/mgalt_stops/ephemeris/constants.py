@@ -1,4 +1,8 @@
-"""Units and physical constants of the Sun and the planets."""
+"""Units and physical constants of the Sun and the planets.
+
+The solvers calculate in DU and TU. With these values the gravitational parameter of the Sun is very nearly 1
+DU^3/TU^2, and 1 DU/TU is 29.79 km/s, the speed on a circular orbit of 1 DU.
+"""
 
 from typing import NamedTuple
 
@@ -11,6 +15,8 @@ SUN_RADIUS = 695800  # [km]
 
 
 class Body(NamedTuple):
+    """A planet, as a flyby needs it."""
+
     radius: float  # [km]
     mu: float  # gravitational parameter [km^3/s^2]
     min_flyby_radius: float  # smallest allowed periapsis of a flyby, from the centre [km]

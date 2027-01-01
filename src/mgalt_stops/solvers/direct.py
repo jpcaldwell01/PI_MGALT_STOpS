@@ -1,4 +1,8 @@
-"""Direct solver: thrust and thrust angle are constant in each segment of a leg."""
+"""Direct solver: thrust and thrust angle are constant in each segment of a leg.
+
+The Direct Method, section 2.1.1 of the thesis. With N segments a leg has 2 N steering variables, Eq. 2.1, and with
+that a large search space. But the engine can be throttled or stop, so it can save propellant.
+"""
 
 import math
 
@@ -40,6 +44,7 @@ def _segment(setup, member, leg, is_forward, i):
 
 @compiled
 def _advance(constants, state, duration, step):
+    """Move ``state`` through a segment. Returns whether that succeeded, and a good first step to continue with."""
     mu, thrust, sin_phi, cos_phi, mass_flow, solar = constants
     if solar != 0:
         solved, _, step = integrate(solar_direct_rates, no_exit, constants, state, duration, step, TOLERANCE)
@@ -51,6 +56,7 @@ def _advance(constants, state, duration, step):
 
 @compiled
 def _fly_segments(setup, member, leg, is_forward, start, duration, count):
+    """Fly the first ``count`` segments of an arc. Returns whether that succeeded and the state at the end."""
     state, step = start.copy(), FIRST_STEP
     for i in range(count):
         constants = _segment(setup, member, leg, is_forward, i)
@@ -83,7 +89,11 @@ def sample_direct(setup, member, leg, is_forward, start, duration, samples):
 
 @compiled
 def direct_masses(setup, member, leg, start_mass, match_mass, half_time, excess):
-    """The segments that thrust in the second half burn the rest."""
+    """Arrival mass [kg] and duty cycle, see ``shooting``.
+
+    The segments that thrust in the second half burn the rest. The duty cycle is the share of the segments that thrust,
+    if the engine is on or off. For variable thrust it is 1, as in the original.
+    """
     first, half = setup.genes.steering[leg], setup.segments // 2
     thrust_genes = member[first : first + 2 * setup.segments : 2]
     arrival_mass = match_mass
@@ -99,21 +109,23 @@ def direct_masses(setup, member, leg, start_mass, match_mass, half_time, excess)
 
 @compiled
 def _shoot(setup, member, states, leg_costs):
+    """``shooting.shoot`` with the functions of this solver."""
     return shoot(fly_half, direct_masses, setup, member, states, leg_costs)
 
 
 @compiled
 def solve_direct(setup, members, states, leg_costs, solved):
-    """See ``shooting.evaluate_rows``."""
+    """Evaluate members of the solver DIRECT, see ``shooting.evaluate_rows``."""
     evaluate_rows(_shoot, setup, members, states, leg_costs, solved)
 
 
 @compiled
 def _shoot_forward(setup, member, states, leg_costs):
+    """``forward.shoot_forward`` with the functions of this solver."""
     return shoot_forward(fly_all, setup, member, states, leg_costs)
 
 
 @compiled
 def solve_lt_direct(setup, members, states, leg_costs, solved):
-    """A single leg from start to end. See ``shooting.evaluate_rows``."""
+    """Evaluate members of the solver LT_DIRECT, a single leg from start to end. See ``shooting.evaluate_rows``."""
     evaluate_rows(_shoot_forward, setup, members, states, leg_costs, solved)

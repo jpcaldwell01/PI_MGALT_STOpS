@@ -24,7 +24,10 @@ MU = SUN_MU * (TU**2 / AU**3)  # Sun [DU^3/TU^2]
 
 
 class SolverSetup(NamedTuple):
-    """Numba compiles again for every new combination of types, so keep the types given here."""
+    """A mission as the solvers see it. ``problem.solver_setup`` makes it.
+
+    Numba compiles again for every new combination of types, so keep the types given here.
+    """
 
     legs: int
     genes: GeneTable

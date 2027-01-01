@@ -1,5 +1,10 @@
 """Indirect solvers: three costates per arc steer a constant thrust.
 
+The Indirect Method, section 2.1.2 of the thesis, after Conway, Spacecraft Trajectory Optimization (2010). The costates
+at the start of an arc are its only steering variables. Equations of motion change them along the way, and they give
+the direction of the thrust at every moment. That makes a small search space: 6 steering variables for a leg with two
+arcs.
+
 The engine never stops, so these solvers have no coast arcs. What a trajectory burns depends on its flight time alone,
 or with solar power also on its distances from the Sun. So with the goal 'propellant' they find shorter flights, not
 better use of the engine. The direct solvers can switch it off.
@@ -54,7 +59,7 @@ def _advance(constants, state, duration, step):
 
 @compiled
 def fly_indirect(setup, member, leg, is_forward, start, duration):
-    """See ``shooting``."""
+    """Fly an arc with costates that count as -1 or 1 beyond these limits, see ``shooting``."""
     state, constants = _start(setup, member, leg, is_forward, start)
     solved, _ = _advance(constants, state, duration, FIRST_STEP)
     return solved, state[3:]
@@ -81,7 +86,7 @@ def _advance_free(constants, state, duration, step):
 
 @compiled
 def fly_free(setup, member, start, duration):
-    """See ``forward``."""
+    """Fly the whole leg with costates of any size, see ``forward``."""
     state, constants = _start(setup, member, 0, True, start)
     solved, _ = _advance_free(constants, state, duration, FIRST_STEP)
     return solved, state[3:]
@@ -96,28 +101,33 @@ def sample_free(setup, member, leg, is_forward, start, duration, samples):
 
 @compiled
 def indirect_masses(setup, member, leg, start_mass, match_mass, half_time, excess):
-    """The engine never stops, so both halves of a leg burn the same."""
+    """Arrival mass [kg] and duty cycle, see ``shooting``.
+
+    The engine never stops, so both halves of a leg burn the same.
+    """
     duty_cycle = 1.0 if np.isnan(setup.duty_cycle) else setup.duty_cycle
     return start_mass - 2 * (start_mass - match_mass) - excess, duty_cycle
 
 
 @compiled
 def _shoot(setup, member, states, leg_costs):
+    """``shooting.shoot`` with the functions of this solver."""
     return shoot(fly_indirect, indirect_masses, setup, member, states, leg_costs)
 
 
 @compiled
 def solve_indirect(setup, members, states, leg_costs, solved):
-    """See ``shooting.evaluate_rows``."""
+    """Evaluate members of the solver INDIRECT, see ``shooting.evaluate_rows``."""
     evaluate_rows(_shoot, setup, members, states, leg_costs, solved)
 
 
 @compiled
 def _shoot_forward(setup, member, states, leg_costs):
+    """``forward.shoot_forward`` with the functions of this solver."""
     return shoot_forward(fly_free, setup, member, states, leg_costs)
 
 
 @compiled
 def solve_lt_indirect(setup, members, states, leg_costs, solved):
-    """A single leg from start to end. See ``shooting.evaluate_rows``."""
+    """Evaluate members of the solver LT_INDIRECT, a single leg from start to end. See ``shooting.evaluate_rows``."""
     evaluate_rows(_shoot_forward, setup, members, states, leg_costs, solved)

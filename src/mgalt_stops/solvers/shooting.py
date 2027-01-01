@@ -1,4 +1,4 @@
-"""Forward-backward shooting over all legs, shared by the indirect and the direct solver.
+"""Forward-backward shooting over all legs, shared by the indirect and the direct solver. Section 2.2 of the thesis.
 
 Each leg is integrated forward from its departure planet and backward from its arrival
 planet to the match point in the middle. The cost is the gap between both arcs.

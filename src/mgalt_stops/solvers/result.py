@@ -18,10 +18,12 @@ class Arc:
 
     @property
     def start(self):
+        """State at the planet, without costates."""
         return self.states[0, -5:]
 
     @property
     def end(self):
+        """State at the match point, without costates."""
         return self.states[-1, -5:]
 
 
@@ -37,6 +39,8 @@ class SegmentedArc(Arc):
 
 @dataclass(frozen=True)
 class Leg:
+    """The flight from one planet to the next."""
+
     departure: float  # Julian date
     arrival: float  # Julian date
     departure_planet: np.ndarray  # position [km] and velocity [km/s]
@@ -46,11 +50,12 @@ class Leg:
 
     @property
     def arcs(self) -> tuple[Arc, ...]:
+        """The forward arc and, if there is one, the backward arc."""
         return (self.forward,) if self.backward is None else (self.forward, self.backward)
 
     @property
     def arrival_mass(self) -> float:
-        """[kg]"""
+        """Mass that is left at the next planet [kg]."""
         return self.forward.end[4] if self.backward is None else self.backward.start[4]
 
 

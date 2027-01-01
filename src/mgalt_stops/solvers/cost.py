@@ -1,4 +1,8 @@
-"""Cost of a trajectory: how far the forward and backward arcs miss each other."""
+"""Cost of a trajectory: how far the forward and backward arcs miss each other, section 2.3 of the thesis.
+
+The thesis subtracts the squared difference from the wanted flight time where the flight is too long, Eq. 2.18. Here it
+is always added, so that neither shorter nor longer flights are rewarded.
+"""
 
 import numpy as np
 

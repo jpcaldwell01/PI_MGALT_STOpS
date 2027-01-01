@@ -49,6 +49,7 @@ def compiled(function):
 
 @functools.cache  # once is enough
 def _warn_without_cache():
+    """Say once that the compiled code cannot be kept."""
     log.warning(
         "Every run has to compile the solvers again, because the compiled code cannot be kept. "
         "Set NUMBA_CACHE_DIR to a folder that can be written."

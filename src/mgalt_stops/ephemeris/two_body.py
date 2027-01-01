@@ -21,6 +21,7 @@ def two_body_rates(state, mu, derivative):
 
 @compiled
 def _advance(mu, state, seconds, step):
+    """Move ``state`` by ``seconds``. Returns whether that succeeded, and a good first step to continue with."""
     solved, _, step = integrate(two_body_rates, no_exit, mu, state, seconds, step, TOLERANCE)
     return solved, step
 

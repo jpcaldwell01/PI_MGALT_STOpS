@@ -1,12 +1,12 @@
 """Equations of motion in polar coordinates.
 
-Trajectory states are radius [DU], angle [deg], radial and tangential velocity [DU/TU]
-and mass [kg]. Thrust is a force in kg*DU/TU^2 and mass flow is in kg/TU.
-All functions fill in the derivative, as ``numerics.integrator`` needs it.
+Trajectory states are radius [DU], angle [deg], radial and tangential velocity [DU/TU] and mass [kg]. Thrust is a force
+in kg*DU/TU^2 and mass flow is in kg/TU. The thrust angle phi counts from the local horizontal, and is positive away
+from the Sun. All functions fill in the derivative, as ``numerics.integrator`` needs it.
 
-The functions with ``solar`` in their name are for thrust from solar power. The thrust and mass flow
-in their ``constants`` are those at 1 DU, and one more constant comes from ``engine.solar_parts``.
-The equations of the costates leave the change of the thrust with the radius out, as in MATLAB.
+The functions with ``solar`` in their name are for thrust from solar power. The thrust and mass flow in their
+``constants`` are those at 1 DU, and one more constant comes from ``engine.solar_parts``. The equations of the costates
+leave the change of the thrust with the radius out, as in MATLAB.
 """
 
 import math
@@ -28,6 +28,7 @@ def costate_side(costate):
 
 @compiled
 def _limited(costate, side):
+    """A costate as the equations see it: its limit if it is beyond one, and never exactly 0."""
     if side != 0:
         return side
     return SMALLEST_COSTATE if costate == 0 else costate
@@ -59,6 +60,11 @@ def free_costate_rates(state, constants, derivative):
 
 @compiled
 def _steered_rates(costates, radius, state, mu, thrust, mass_flow, pi, derivative):
+    """The equations of the Indirect Method, Eqs. 2.3 to 2.7 of the thesis, and the motion of the spacecraft.
+
+    ``costates`` and ``radius`` are those that the equations use, which can differ from the ones in ``state``. ``pi``
+    turns the angle into degrees: the original uses 3.14159 for the missions with flybys.
+    """
     l1, l2, l3 = costates
     v_rad, v_tan, mass = state[5], state[6], state[7]
     norm = math.sqrt(l1**2 + l2**2)
@@ -93,6 +99,7 @@ def direct_rates(state, constants, derivative):
 
 @compiled
 def solar_indirect_rates(state, constants, derivative):
+    """``indirect_rates`` for an engine that runs on solar power."""
     mu, thrust, mass_flow, sides, solar = constants
     thrust, mass_flow = solar_engine(state[3], thrust, mass_flow, solar)
     indirect_rates(state, (mu, thrust, mass_flow, sides), derivative)
@@ -100,6 +107,7 @@ def solar_indirect_rates(state, constants, derivative):
 
 @compiled
 def solar_free_costate_rates(state, constants, derivative):
+    """``free_costate_rates`` for an engine that runs on solar power."""
     mu, thrust, mass_flow, solar = constants
     thrust, mass_flow = solar_engine(state[3], thrust, mass_flow, solar)
     free_costate_rates(state, (mu, thrust, mass_flow), derivative)
@@ -107,6 +115,7 @@ def solar_free_costate_rates(state, constants, derivative):
 
 @compiled
 def solar_direct_rates(state, constants, derivative):
+    """``direct_rates`` for an engine that runs on solar power."""
     mu, thrust, sin_phi, cos_phi, mass_flow, solar = constants
     thrust, mass_flow = solar_engine(state[0], thrust, mass_flow, solar)
     direct_rates(state, (mu, thrust, sin_phi, cos_phi, mass_flow), derivative)

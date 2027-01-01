@@ -69,6 +69,7 @@ def integrate(rates, find_exit, constants, state, duration, step, tolerance):
 
 @generic
 def no_exit(rates, constants, state, step, slopes, new):
+    """A ``find_exit`` that never ends a step early, for equations without kinks."""
     return step
 
 
@@ -121,6 +122,7 @@ def _error(state, new, step, slopes, tolerance):
 
 @generic
 def _step_factor(error):
+    """How much longer or shorter the next step should be, from the ``_error`` of this one."""
     if error == 0:
         return LARGEST_FACTOR
     if not math.isfinite(error):
