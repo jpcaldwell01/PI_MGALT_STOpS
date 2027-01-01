@@ -3,9 +3,9 @@
 import logging
 
 import numpy as np
-from sklearn.cluster import DBSCAN
 
 from mgalt_stops.ephemeris.dates import from_jd
+from mgalt_stops.numerics.clusters import find_clusters
 
 log = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ def prune_to_clusters(problem, dates):
     space = problem.space
     columns = space.layout.dates[: problem.setup.legs + 1]
     dates = dates[:, : len(columns)]
-    labels = DBSCAN(eps=RADIUS, min_samples=NEIGHBOURS, n_jobs=-1).fit(dates).labels_
+    labels = find_clusters(dates, RADIUS, NEIGHBOURS)
     clusters = [
         label for label in np.unique(labels) if label != -1 and np.sum(labels == label) >= SMALLEST_SHARE * len(dates)
     ]

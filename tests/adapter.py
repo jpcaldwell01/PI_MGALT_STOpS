@@ -32,7 +32,7 @@ from mgalt_stops.ephemeris.two_body import propagate
 from mgalt_stops.islands import best_legs, de, ga, lm, mbh, pso, surrogate
 from mgalt_stops.islands.island import IslandRun
 from mgalt_stops.islands.population import put_best_legs, random_members
-from mgalt_stops.islands.pruning import prune_to_clusters
+from mgalt_stops.islands.pruning import find_clusters, prune_to_clusters  # noqa: F401  (one is used by tests)
 from mgalt_stops.islands.random import roulette as roulette_wheel
 from mgalt_stops.islands.repair import repair_dates, repair_member, repair_members
 from mgalt_stops.islands.sharing import BestSolutions, choose_offer, empty_offers, receive_offers
