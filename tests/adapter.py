@@ -308,8 +308,12 @@ def _island_spec(options):
 
 
 def algorithm_presets():
+    """Presets with the names of the original options. One that the original does not have only shows if it is set."""
     return {
-        name: {preset: _to_spec(options, _ALGORITHMS[name][1]) for preset, options in presets.items()}
+        name: {
+            preset: {key: value for key, value in _to_spec(options, _ALGORITHMS[name][1]).items() if value is not None}
+            for preset, options in presets.items()
+        }
         for name, presets in (("GA", GA), ("DE", DE), ("PSO", PSO), ("MBH", MBH))
     }
 
