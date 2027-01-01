@@ -1076,6 +1076,20 @@ def lm_hops(mission, homes):
     return _lm_searches(mission)._hop(np.array(homes))
 
 
+def lm_after_descents(mission, ends):
+    """Let one search end its descents at the given members, one after the other.
+
+    Returns, after each, where it goes on, and how many descents in a row have found nothing better.
+    """
+    searches, place, states = _lm_searches(mission), np.array([0]), []
+    searches.home_costs[0], searches.failures[0] = np.inf, 0
+    for end in ends:
+        searches._start(place, np.array([end]))
+        searches._go_on(place)
+        states.append((searches.members[0].copy(), int(searches.failures[0])))
+    return states
+
+
 def gaps_of(mission, members):
     """Gaps at the match points in tolerances (members, 4 * legs)."""
     results = problem_module.solve(mission.config.solver, mission.problem.setup, np.array(members, dtype=float))

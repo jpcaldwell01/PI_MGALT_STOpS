@@ -128,7 +128,7 @@ class _Searches:
         self.failures[places] += 1
         self.failures[improved] = 0
         self._settle(improved)
-        is_over = (self.failures[places] >= max(1, options.hops)) | (self.home_costs[places] < options.good_enough)
+        is_over = (self.failures[places] >= options.hops) | (self.home_costs[places] < options.good_enough)
         over, rest = places[is_over], places[~is_over]
         if len(rest):
             self._start(rest, self._hop(self.homes[rest]))

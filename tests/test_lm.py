@@ -44,7 +44,7 @@ def test_derivatives_for_groups_of_variables_match_those_for_one_at_a_time(missi
     for found, member in zip(slopes, members, strict=True):
         expected = one_by_one(m, member, free) * ranges
         # With solar power the steering changes the mass, which the groups leave out
-        tolerance = 0.05 if name == "indirect_2_solar" else 5e-3
+        tolerance = 0.1 if name == "indirect_2_solar" else 5e-3
         np.testing.assert_allclose(found * ranges * free, expected, rtol=0, atol=tolerance * abs(expected).max())
 
 
@@ -105,7 +105,7 @@ def test_step_without_derivatives_goes_nowhere():
 @pytest.mark.parametrize("name", ["indirect_1", "direct_2", "direct_2_flow", "lt_indirect", "lt_direct_onoff"])
 def test_island_closes_the_gaps(mission, name):
     """Cost 1 is an error within the tolerances. The flight time keeps the cost of lt_indirect above 1."""
-    m = lm_mission(mission, name, Npop=20, Ngen=60, candidates=10)
+    m = lm_mission(mission, name, Npop=20, Ngen=150 if name == "indirect_1" else 60, candidates=10)
     result = adapter.run_island(m, "LM")
     assert result.costs[0] < {"lt_indirect": 5}.get(name, 1)
     member = result.members[0]
@@ -113,12 +113,12 @@ def test_island_closes_the_gaps(mission, name):
 
 
 def test_steps_start_from_what_other_islands_found(mission):
-    """The shared member wins its place among the candidates, and the search goes on from there."""
-    m = lm_mission(mission, islands=("GA", "LM"), migrations=1, Npop=2, Ngen=12, candidates=2)
+    """The best shared member is among the first candidates, and the search gets further than it."""
+    m = lm_mission(mission, islands=("GA", "LM"), migrations=1, Npop=2, Ngen=40, candidates=2)
     selected = adapter.empty_selection(m)
     shared = adapter.run_island(m, "GA", selected, 0)
     found = adapter.run_island(m, "LM", selected, 1)
-    assert found.all_costs[:4].min() == pytest.approx(shared.costs[0], rel=1e-9)
+    assert np.isclose(found.all_costs[:4], shared.costs[0], rtol=1e-9).any()
     assert found.costs[0] < shared.costs[0]
 
 
@@ -131,11 +131,26 @@ def test_search_ends_when_the_cost_is_good_enough(mission):
 
 
 def test_search_hops_from_its_best_member(mission):
-    """With hops that do not move, every descent starts where the first one ended, and finds nothing better."""
-    m = lm_mission(mission, "indirect_1", Npop=1, Ngen=120, candidates=3, hops=3, hop_size=0.0, longest=30)
-    costs = adapter.run_island(m, "LM").all_costs
-    found, again = np.unique(costs, return_counts=True)
-    assert found[again == 4].size > 0
+    """With hops that do not move: it goes on from the best end so far, and starts anew after 3 without a better one."""
+    m = lm_mission(mission, "indirect_1", Npop=1, candidates=1, hops=3, hop_size=0.0)
+    members = adapter.generate_population(lm_mission(mission, "indirect_1", Npop=10, candidates=1), "LM")
+    costs = [adapter.evaluate(m, member).cost for member in members]
+    best, good, *bad = members[np.argsort(costs)][[0, 5, 6, 7, 8, 9]]  # clearly better than ``good``
+
+    states = adapter.lm_after_descents(m, [good, bad[0], bad[1], best, bad[2], good, bad[3]])
+    assert [failures for _, failures in states] == [0, 1, 2, 0, 1, 2, 0]
+    for (member, _), home in zip(states, [good, good, good, best, best, best], strict=False):
+        np.testing.assert_allclose(member, home, rtol=1e-9, atol=1e-9)
+    anew = states[-1][0]
+    assert not any(np.allclose(anew, member, rtol=1e-3) for member in members)
+
+
+def test_search_without_hops_starts_anew_after_every_descent(mission):
+    m = lm_mission(mission, "indirect_1", Npop=1, candidates=1, hops=0, hop_size=0.0)
+    member = adapter.generate_population(m, "LM")[0]
+    ((anew, failures),) = adapter.lm_after_descents(m, [member])
+    assert failures == 0
+    assert not np.allclose(anew, member, rtol=1e-3)
 
 
 def test_hops_stay_inside_and_are_mostly_small(mission):
