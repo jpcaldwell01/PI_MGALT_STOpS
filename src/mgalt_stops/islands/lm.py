@@ -15,9 +15,11 @@ for Non-Linear Least Squares Problems, 2nd edition, Technical University of Denm
 
 A descent ends when its member is good enough or hardly gets better. Mostly the gaps are not closed then: it has
 found a local minimum. So the search hops away by a small random change and descends again, always from its best
-member so far. This is monotonic basin hopping with a local solver, as in C. H. Yam, D. Di Lorenzo and D. Izzo,
-Low-thrust trajectory design as a constrained global optimization problem (2011). The changes have a Cauchy
-distribution, mostly small and sometimes large, as J. Englander proposed for such trajectories.
+member so far. This is monotonic basin hopping with a local solver. C. H. Yam, D. Di Lorenzo and D. Izzo used it for
+low-thrust trajectories in 2011, as B. M. Burhani et al. report (arXiv 2305.18368). The changes have a Cauchy
+distribution, mostly small and sometimes large. J. A. and A. C. Englander compared distributions for such
+trajectories in 2014. Pareto was the most robust, which they put down to its heavy tail, as R. Beeson et al. report
+(arXiv 2412.20023). Cauchy has one too.
 
 After some hops without success, or with a member that is good enough, a new search starts from the best of a few
 random members. In the first step of a round, members from other islands compete for the starts too. Switches only
@@ -226,9 +228,9 @@ def bounded_step(values, gaps, slopes, damping, unlimited=False):
     """The step of every search, and by how much it lowers the cost if the gaps are as linear as the slopes say.
 
     ``values`` (searches, variables) lie between 0 and 1, and so do they after the step, except for those that
-    ``unlimited`` (variables,) marks. ``gaps`` are (searches,
-    gaps) and ``slopes`` (searches, gaps, variables). The step dx lowers |g + J dx|^2 + damping * |dx|^2. It is the
-    usual -(J^T J + damping)^-1 J^T g, in the form -J^T (J J^T + damping)^-1 g that has one equation for each gap.
+    ``unlimited`` (variables,) marks. ``gaps`` are (searches, gaps) and ``slopes`` (searches, gaps, variables).
+    The step dx lowers |g + J dx|^2 + damping * |dx|^2. It is the usual -(J^T J + damping)^-1 J^T g, in the form
+    -J^T (J J^T + damping)^-1 g that has one equation for each gap.
     """
     unlimited = np.asarray(unlimited)
     change, stopped = np.zeros_like(values), np.zeros(values.shape, dtype=bool)
