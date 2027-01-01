@@ -42,6 +42,13 @@ def test_clusters_are_those_of_dbscan(kind, dimensions):
     assert max(numbers) >= 1
 
 
+def test_groups_that_only_differ_in_the_last_dimension():
+    """The search parts points by the widest dimension, whichever that is."""
+    points = np.random.normal(0, 2, (400, 3))
+    points[::2, 2] += 100
+    assert assert_same_as_reference(points).max() == 1
+
+
 @pytest.mark.parametrize("name", ["indirect_2", "direct_2", "indirect_5"])
 def test_clusters_of_the_dates_of_a_search(mission, monkeypatch, name):
     """Every member that DE has tried, as the pruning gets them."""

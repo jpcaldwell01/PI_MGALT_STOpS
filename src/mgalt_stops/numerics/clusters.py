@@ -17,6 +17,8 @@ def find_clusters(points, radius, neighbours):
     Cores up to ``radius`` apart share their cluster. Other points that close to a core belong to its cluster, and
     to the one with the lowest number if there are several. Clusters are numbered in the order of their first core.
     """
+    # The widest dimension goes first, because the search only parts points by the first one. Distances stay the same
+    points = points[:, np.argsort(points.min(axis=0) - points.max(axis=0))]
     places, first, place, counts = np.unique(points, axis=0, return_index=True, return_inverse=True, return_counts=True)
     # np.unique sorts by the first dimension, which the search needs. The numbers follow the order of ``points``
     clusters = _find(np.ascontiguousarray(places, dtype=float), counts, first, float(radius), neighbours)
