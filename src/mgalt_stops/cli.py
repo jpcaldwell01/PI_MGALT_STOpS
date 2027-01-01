@@ -2,6 +2,8 @@
 
 import argparse
 import logging
+import os
+import sys
 from pathlib import Path
 
 from mgalt_stops.missions import MISSIONS, get_mission
@@ -9,6 +11,9 @@ from mgalt_stops.optimizer import RunResult, optimize
 from mgalt_stops.report import format_report
 
 log = logging.getLogger(__name__)
+
+WITHOUT_WINDOWS = ("agg", "cairo", "pdf", "pgf", "ps", "svg", "template")  # backends of Matplotlib that only save
+NO_DISPLAY = "There is no display, so the plots cannot be shown. --save-plots FOLDER saves them instead."
 
 
 def main(arguments=None):
@@ -29,6 +34,7 @@ def main(arguments=None):
         options.plots,
         options.save_plots,
         options.goal,
+        options.plot_format,
     )
 
 
@@ -40,6 +46,7 @@ def run_mission(
     plots: bool = True,
     save_plots: Path | None = None,
     goal: str | None = None,
+    plot_format: str = "png",
 ) -> RunResult:
     """Run a mission that comes with the package, print the report and show or save the plots.
 
@@ -52,32 +59,46 @@ def run_mission(
         mission.workers = workers
     if goal is not None:
         mission.goal = goal
-    return report(optimize(mission, seed), plots, save_plots)
+    if plots and not save_plots and not has_display():
+        log.warning("%s", NO_DISPLAY)  # now, as the run can take hours
+    return report(optimize(mission, seed), plots, save_plots, plot_format)
 
 
-def report(result: RunResult, plots: bool = True, save_plots: Path | None = None) -> RunResult:
+def report(
+    result: RunResult, plots: bool = True, save_plots: Path | None = None, plot_format: str = "png"
+) -> RunResult:
     """Print the report of a run and show its plots, or save them in a folder."""
     print(format_report(result))
-    if plots or save_plots:
-        _plot(result, save_plots)
+    # Importing Matplotlib is slow, so only runs with plots do it
+    if save_plots:
+        from mgalt_stops.plotting import save_plots as save
+
+        save(result, save_plots, plot_format)
+        log.info("Plots saved in %s", Path(save_plots).resolve())
+    elif plots:
+        _show(result)
     return result
 
 
-def _plot(result, folder):
-    # Importing pyplot is slow and picks a display, so only runs with plots do it.
+def _show(result):
     import matplotlib.pyplot as plt
 
     from mgalt_stops.plotting import plot_result
 
-    figures = plot_result(result)
-    if folder is None:
-        plt.show()
+    if plt.get_backend().lower() in WITHOUT_WINDOWS:
+        log.warning("%s", NO_DISPLAY)
         return
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, figure in figures.items():
-        figure.savefig(folder / f"{name}.png", dpi=150)
-        plt.close(figure)
-    log.info("Plots saved in %s", folder.resolve())
+    plot_result(result)
+    plt.show()
+
+
+def has_display() -> bool:
+    """Whether windows can open, as far as one can tell without Matplotlib. Only Linux can be without a display."""
+    backend = os.environ.get("MPLBACKEND", "").lower()
+    if backend in WITHOUT_WINDOWS:
+        return False
+    screen = os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+    return bool(backend or screen or not sys.platform.startswith("linux"))
 
 
 def _parser():
@@ -95,7 +116,8 @@ def _parser():
         "--goal", choices=("cost", "propellant"), help="'propellant': closed trajectories first, then least propellant"
     )
     run.add_argument("--no-plots", dest="plots", action="store_false", help="do not show the plots")
-    run.add_argument("--save-plots", type=Path, metavar="FOLDER", help="save the plots as PNG instead of showing them")
+    run.add_argument("--save-plots", type=Path, metavar="FOLDER", help="save the plots instead of showing them")
+    run.add_argument("--plot-format", choices=("png", "pdf", "svg"), default="png", help="of the saved plots")
     run.add_argument("--quiet", action="store_true", help="only print the result and warnings")
     return parser
 

@@ -80,7 +80,8 @@ def test_command_line_runs_a_mission(mission, monkeypatch, capsys, tmp_path):
     adapter.add_mission(monkeypatch, "tiny", m)
     adapter.command_line(["run", "tiny", "--seed", "1", "--serial", "--save-plots", str(tmp_path / "plots")])
     first = capsys.readouterr().out
-    assert {p.name for p in (tmp_path / "plots").iterdir()} == {"trajectory.png", "thrust_angle.png", "leg_costs.png"}
+    names = "summary", "trajectory", "time_history", "flybys", "convergence", "leg_costs"
+    assert {p.name for p in (tmp_path / "plots").iterdir()} == {f"{name}.png" for name in names}
     adapter.command_line(["run", "tiny", "--seed", "1", "--parallel", "--workers", "2", "--no-plots"])
     second = capsys.readouterr().out
     assert "Best Total Cost" in first and "Best Total Cost" in second

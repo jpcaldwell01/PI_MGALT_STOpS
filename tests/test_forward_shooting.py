@@ -346,5 +346,5 @@ def test_report_and_plots(mission, name):
     assert f"Mass at End:       {mass:.2f} kg" in report
     points, times = adapter.plotted_flight(m, x)
     end = cartesian(adapter.evaluate(m, x).forward_end[0])[0]
-    np.testing.assert_allclose(points[-1], end, atol=1e-6)
-    assert max(times) == pytest.approx(x[-1] * 86400 / adapter.TU, rel=1e-9)
+    assert np.min(np.linalg.norm(points - end, axis=1)) < 1e-6
+    assert (min(times), max(times)) == pytest.approx((0, x[-1]), abs=1e-6)

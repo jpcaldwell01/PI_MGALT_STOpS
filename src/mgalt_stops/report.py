@@ -1,6 +1,7 @@
 """Text summary of a run."""
 
 from mgalt_stops.ephemeris.dates import from_jd
+from mgalt_stops.flight import describe_flight
 from mgalt_stops.optimizer import RunResult
 
 LOW_MASS = 1  # [kg], a trajectory that burns almost everything has not converged
@@ -35,7 +36,8 @@ def _optimization(result):
         *_clusters(result.problem),
         f"Leg Tracking:        {_on(mission.best_leg_tracking)}",
         f"Total Evaluations:   {result.evaluations}",
-        f"Best Total Cost: {best.cost:.2f}",
+        f"Best Total Cost: {best.cost:.2f}" if best.cost >= 0.01 else f"Best Total Cost: {best.cost:.2g}",
+        f"  {'Closed' if result.problem.is_closed(best) else 'NOT CLOSED'} within the tolerances",
     ]
     if mission.goal == "propellant":
         closed = "closed, least propellant" if result.choices else "NOT CLOSED within the tolerances, lowest cost"
@@ -74,6 +76,7 @@ def _trajectory(result):
         return [*lines, "The best member could not be integrated."]
     layout, member = result.problem.space.layout, result.best.member
     lines.append(f"Departure from {mission.bodies[0]}: {_date(legs[0].departure)}")
+    flybys = describe_flight(result.problem, result.best, points=2, orbit_points=2).flybys
     for number, (leg, body) in enumerate(zip(legs, mission.bodies[1:], strict=True), 1):
         end_mass = leg.arrival_mass
         lines += [
@@ -86,6 +89,13 @@ def _trajectory(result):
             lines.append(
                 f"  Around the Planet: {'clockwise' if member[layout.side(number - 1)] else 'counterclockwise'}"
             )
+        if number < len(legs):
+            flyby = flybys[number - 1]
+            lines += [
+                f"  Periapsis Height:  {flyby.height:.0f} km",
+                f"  V Infinity:        {flyby.v_infinity:.3f} km/s, turned by {flyby.turn:.2f} deg",
+                f"  Heliocentric Speed: {flyby.speed_before:.3f} km/s before, {flyby.speed_after:.3f} km/s after",
+            ]
         if end_mass <= LOW_MASS:
             lines.append(
                 f"  WARNING: almost no mass is left. The trajectory to {body} has most likely not converged. "

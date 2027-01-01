@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from mgalt_stops import cli, propellant
+from mgalt_stops import cli, plotting, propellant
 from mgalt_stops import problem as problem_module
 from mgalt_stops.config import Mission as Config
 from mgalt_stops.ephemeris.constants import AU, BODIES, SUN_MU, SUN_RADIUS, TU_DAYS
@@ -29,7 +29,9 @@ from mgalt_stops.ephemeris.spk import sample_spk
 from mgalt_stops.ephemeris.state import body_state as project_body_state
 from mgalt_stops.ephemeris.tables import Ephemeris, load_ephemeris
 from mgalt_stops.ephemeris.two_body import propagate
+from mgalt_stops.flight import describe_flight
 from mgalt_stops.islands import best_legs, de, ga, generative, lm, mbh, pso, surrogate
+from mgalt_stops.islands.island import IslandResult as ProjectIslandResult
 from mgalt_stops.islands.island import IslandRun
 from mgalt_stops.islands.population import put_best_legs, random_members
 from mgalt_stops.islands.pruning import find_clusters, prune_to_clusters  # noqa: F401  (one is used by tests)
@@ -54,7 +56,7 @@ from mgalt_stops.options import (
     SurrogateOptions,
     ThrustOptions,
 )
-from mgalt_stops.plotting.orbits import plot_thrust_angle, plot_trajectory
+from mgalt_stops.plotting import history, plot_time_history, plot_trajectory
 from mgalt_stops.presets import COST, DE, GA, ISLANDS, MBH, PSO, THRUST
 from mgalt_stops.report import format_report
 from mgalt_stops.search_space import search_space
@@ -583,15 +585,66 @@ def fly_back(mission, member, end):
     return fly_half(setup, np.array(member, dtype=float), 0, False, np.array(end), -half_time)[1]
 
 
+def result_of(mission, member):
+    """A finished run without islands whose best member is ``member``."""
+    return RunResult(mission.problem, _evaluate_changed(mission, np.array(member, dtype=float)), [], 0.0)
+
+
+def drawn(axes, name):
+    """Points (n, 2) of every line with that name in its ``gid``, one below the other, without the gaps."""
+    points = np.vstack([line.get_xydata() for line in axes.lines if (line.get_gid() or "") == name])
+    return points[np.isfinite(points).all(axis=1)]
+
+
 def plotted_flight(mission, member):
-    """Points of the spacecraft in the plot of the trajectory [DU], and times in that of the thrust angle [TU]."""
-    result = RunResult(mission.problem, _evaluate_changed(mission, np.array(member, dtype=float)), [], 0.0)
-    label = f"Transfer {mission.config.bodies[0]} to {mission.config.bodies[1]}"
-    trajectory, angles = (
-        next(line for line in plot(result).axes[0].lines if line.get_label() == label).get_xydata()
-        for plot in (plot_trajectory, plot_thrust_angle)
+    """Points of the spacecraft in the plot of the trajectory [DU], and its days since departure in that of the mass."""
+    result = result_of(mission, member)
+    view = plot_trajectory(result).axes[0]
+    flight = np.vstack([drawn(view, f"leg 1 {part}") for part in ("thrust", "coast")])
+    mass = next(axes for axes in plot_time_history(result).axes if axes.get_ylabel() == "Mass (kg)")
+    return flight, drawn(mass, "leg 1")[:, 0] - (member[0] - 2440587.5)
+
+
+def loosened_result(mission, member):
+    """The same, with tolerances so large that every trajectory is closed."""
+    problem = loosen_tolerances(mission, 1e9).problem
+    return RunResult(problem, problem_module.evaluate_with_trajectory(problem, np.array(member, dtype=float)), [], 0.0)
+
+
+def failed_result(result):
+    """The same run, as if the best trajectory could not be integrated."""
+    return replace(result, best=Evaluation(FAILED_COST, result.best.leg_costs, result.best.member))
+
+
+def result_with_island(mission, members):
+    """A finished run with one island that has found these members."""
+    problem, members = mission.problem, np.array(members, dtype=float)
+    results = [problem_module.evaluate_with_trajectory(problem, member) for member in members]
+    costs, leg_costs = problem_module.costs_of(results)
+    order = np.argsort(costs)
+    record = np.array([[len(costs), min(costs)]])
+    island = ProjectIslandResult(
+        costs[order], members[order], len(costs), costs, costs, costs, leg_costs, convergence=record
     )
-    return trajectory, angles[:, 0]
+    return RunResult(problem, results[order[0]], [[island]], 0.0)
+
+
+def flight_of(mission, member, points=400):
+    """The best trajectory as the figures and the report get it."""
+    result = result_of(mission, member)
+    return describe_flight(result.problem, result.best, points)
+
+
+def figure_of(result, name):
+    return plotting.figures_of(result)[name](result)
+
+
+def save_plots(result, folder, file_format="png"):
+    return [file.name for file in plotting.save_plots(result, folder, file_format)]
+
+
+def rows_of_labels(x, lengths):
+    return history._rows(np.array(x, dtype=float), lengths)
 
 
 def evaluate(mission, member):
