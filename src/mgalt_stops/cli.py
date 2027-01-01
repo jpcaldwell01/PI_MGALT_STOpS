@@ -8,6 +8,7 @@ import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 
+from mgalt_stops.ephemeris.download import FIRST_YEAR, LAST_YEAR, planet_file
 from mgalt_stops.missions import MISSIONS, get_mission
 from mgalt_stops.monitoring import LivePage, Monitor, TerminalView, can_rewrite_lines, combine
 from mgalt_stops.optimizer import RunResult, optimize
@@ -28,6 +29,13 @@ def main(arguments=None):
     if options.command == "list":
         for name, mission in MISSIONS.items():
             print(f"{name:26} {mission.solver:18} {' - '.join(mission.bodies)}")
+        return
+    if options.command == "planet-data":
+        logging.basicConfig(level=logging.INFO, format="%(message)s")
+        try:
+            print(f"Planet positions for {FIRST_YEAR} to {LAST_YEAR}: {planet_file()}")
+        except ConnectionError as error:
+            parser.exit(1, f"{parser.prog}: error: {error}\n")
         return
     try:  # before the run, which can take hours
         _check_folder(options.save_plots)
@@ -152,6 +160,11 @@ def _parser():
     parser = argparse.ArgumentParser(prog="mgalt-stops", description="Low-thrust gravity-assist trajectory search.")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="list the missions")
+    commands.add_parser(
+        "planet-data",
+        help="download the planet positions for missions before 1970 or after 2030. A run does this by itself when it "
+        "needs them, so this is for computers that will have no internet then",
+    )
     run = commands.add_parser("run", help="run a mission")
     run.add_argument("mission", choices=MISSIONS, metavar="mission", help="name from the list")
     run.add_argument("--seed", type=int, help="number that makes the run repeatable")

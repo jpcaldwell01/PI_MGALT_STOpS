@@ -212,8 +212,28 @@ leaves on 21 June 2028 and arrives on 11 February 2030.
 `result.best` has the numbers: `result.best.propellant`, `result.best.flight_time`, `result.best.dates`, and
 `result.best.legs` with every point of the path. `result.choices` has the other trajectories of the table.
 
-Wrong options raise an error with an explanation when the mission is created. The planet tables cover 1970 to 2030, and
-the latest arrival must lie within them. For later missions see [other planet data](docs/options.md#planet-positions).
+Wrong options raise an error with an explanation when the mission is created.
+
+### Missions after 2030
+
+The package knows where the planets are from 1970 to 2030. For every other date from 1850 to 2149, it downloads a file of
+JPL by itself, the first time a mission needs it: 33 MB, kept for all later runs. You only set the dates:
+
+```python
+from dataclasses import replace
+
+later = replace(mission, window_start=datetime(2040, 1, 1), window_end=datetime(2042, 1, 1))
+report(optimize(later, seed=1))
+```
+
+If the computer will have no internet when you run a mission, fetch the file before:
+
+```bash
+mgalt-stops planet-data
+```
+
+[Planet positions](docs/options.md#planet-positions) explains how to copy the file to another computer, and how to use a
+newer or longer one of JPL.
 
 Three more examples are in [examples](examples): [another mission](examples/own_mission.py), a
 [run that reports its progress](examples/live_progress.py) to your own function, and a
@@ -319,7 +339,7 @@ To repeat the first ones: `python benchmarks/standard/run.py quick --only propag
   (patched conics). There are no other planets, moons, solar pressure or relativity on the way.
 - **The ends of the mission.** A flight starts at a planet with the planet's velocity, plus what the launch vehicle
   adds, and ends at a planet with the same velocity. There is no escape from Earth and no orbit around the target.
-- **Dates after 2030**, unless you give it a [file of JPL](docs/options.md#planet-positions).
+- **Dates before 1850 or after 2149**, unless you give it a [file of JPL](docs/options.md#planet-positions).
 - **A proof.** The search finds good trajectories, not provably the best. Propellant ends in the local optimum next to
   where it started.
 - **Coast arcs with the indirect solvers.** Their engine never stops. With a constant mass flow only a shorter flight

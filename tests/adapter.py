@@ -23,6 +23,7 @@ import numpy as np
 from mgalt_stops import cli, plotting, propellant
 from mgalt_stops import problem as problem_module
 from mgalt_stops.config import Mission as Config
+from mgalt_stops.ephemeris import download  # noqa: F401  (used by tests)
 from mgalt_stops.ephemeris.constants import AU, BODIES, SUN_MU, SUN_RADIUS, TU_DAYS
 from mgalt_stops.ephemeris.dates import from_jd, to_jd  # noqa: F401  (from_jd is used by tests)
 from mgalt_stops.ephemeris.spk import sample_spk

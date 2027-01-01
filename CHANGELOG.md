@@ -75,7 +75,8 @@ costs, dates and propellant in the thesis come from the old physics. Do not comp
 - **Solvers for a single leg**, `LT_IN_FSM_2D` and `LT_DIR_FSM_2D`, from the MATLAB version of Low-Thrust STOpS.
 - **Engines on solar power**, and a mass flow that follows the thrust.
 - **Flybys on both sides** of a planet, `both_flyby_sides=True`.
-- **Planet positions from a JPL file** for dates outside 1970 to 2030.
+- **Missions from 1850 to 2149**: outside 1970 to 2030, the program downloads the planet positions from JPL once. You can
+  also name your own file of JPL. See [docs/options.md](docs/options.md#planet-positions).
 - The remaining methods of GA, DE and of sharing between islands that Appendix A of the thesis describes, and MBH for the
   single-leg solvers.
 - **Plots**: new figures, a summary on one page, and files as PNG, PDF or SVG.
@@ -90,7 +91,7 @@ costs, dates and propellant in the thesis come from the old physics. Do not comp
 - The program is a package: `pip install .`, then `mgalt-stops run demo_short`. Before, you edited and started a script.
 - Options have types and longer names, and are checked. [docs/options.md](docs/options.md#names-in-the-thesis-and-in-version-13)
   lists old and new ones.
-- It needs Python 3.11 to 3.15 and Numba. The packages `julian`, `IPython` and `joblib` are no longer needed.
+- It needs Python 3.11 to 3.15 and Numba. The packages `julian`, `IPython` and `joblib` are no longer needed, and `jplephem` is new.
 - Forced revolutions around the Sun raise an error. Version 1.3 printed a warning and ignored them.
 
 ### Removed

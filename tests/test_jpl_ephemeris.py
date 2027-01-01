@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 from test_physics import random_member
 
-pytest.importorskip("jplephem")
 PLANETS = ("Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto")
 DATES = (2440600.0, 2462500.0)  # 1970 to 2029
 
@@ -82,11 +81,5 @@ def test_years_after_the_tables_and_after_the_file(mission):
             adapter.rebuild(m)
             assert adapter.evaluate(m, random_member(m)).cost > 0
         else:
-            with pytest.raises(ValueError, match="no planet data"):
+            with pytest.raises(ValueError, match="no planet data.* 2049 to 2052: it covers 1950.0 to 2050.0"):
                 adapter.rebuild(m)
-
-
-def test_missing_package_is_explained(monkeypatch):
-    monkeypatch.setitem(sys.modules, "jplephem.spk", None)
-    with pytest.raises(ImportError, match=r"pip install 'pi-mgalt-stops\[jplephem\]'"):
-        adapter.jpl_table(["Earth"], DATES)

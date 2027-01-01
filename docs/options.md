@@ -105,14 +105,33 @@ solvers with flybys and 1 for the single-leg ones.
 
 ## Planet positions
 
-The package has tables of all planets and Pluto from JPL Horizons, 1970 to 2030. The launch and the latest arrival that
-the window and the margins allow must lie within them.
+All dates from the earliest launch to the latest arrival that the window and the margins allow need planet data, always for
+whole calendar years. The option `ephemeris` says where it comes from:
 
-For other dates, read a file of JPL. The repository has one that covers 1950 to 2049. This needs one more package:
+| `ephemeris` | Planet positions from | Years |
+| --- | --- | --- |
+| `"auto"` (default) | the tables if they cover the mission, otherwise DE440s | 1850 to 2149 |
+| `"JPL_Horizons"` | only the tables in the package, so never from the internet | 1970 to 2030 |
+| `"jplEphem"` | your own file of JPL, `ephemeris_file` | those of the file |
 
-```bash
-pip install ".[jplephem]"
-```
+### The download
+
+DE440s is an ephemeris that JPL published in 2021. The first mission that needs it downloads it from
+[JPL](https://ssd.jpl.nasa.gov/planets/eph_export.html), 33 MB, and checks that the file is complete and the right one.
+Nothing about your mission is sent. Later runs use the saved file, which is in
+
+- `%LOCALAPPDATA%\mgalt-stops` on Windows,
+- `~/Library/Caches/mgalt-stops` on a Mac,
+- `~/.cache/mgalt-stops` on Linux,
+- or the folder in the environment variable `MGALT_STOPS_DATA`, if you set it.
+
+`mgalt-stops planet-data` downloads the file without a mission, and prints where it is. For a computer without internet, run
+this on another one and copy `de440s.bsp` to the same folder there.
+
+### Other files of JPL
+
+You can use other planetary ephemerides of JPL in the format `.bsp`, for example the newer DE442 (120 MB), which covers 1550
+to 2649. They are at <https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/>. Download one and name it in the mission:
 
 ```python
 from dataclasses import replace
@@ -130,6 +149,12 @@ mission = replace(
 )
 print(optimize(mission, seed=1).best.cost)
 ```
+
+The file in this example, DE432s, is in the repository and covers 1950 to 2049. DE441 covers thousands of years, but this
+program can only use the part of it after July 1969.
+
+The choice hardly matters: in 2030, the tables and DE440s agree to 1 km for the planets up to Mars, 310 km for Jupiter and
+Saturn, 1,010 km for Uranus and Neptune, and 5,800 km for Pluto.
 
 ## Running
 

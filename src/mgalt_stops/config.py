@@ -8,6 +8,7 @@ from pathlib import Path
 
 from mgalt_stops.ephemeris.constants import BODIES
 from mgalt_stops.ephemeris.dates import to_jd
+from mgalt_stops.ephemeris.download import FIRST_YEAR, LAST_YEAR
 from mgalt_stops.ephemeris.tables import FIRST_JD, LAST_JD
 from mgalt_stops.options import (
     CostOptions,
@@ -53,8 +54,10 @@ class Mission:
     generative: GenerativeOptions | None = None
     solver: str = INDIRECT  # or DIRECT; LT_INDIRECT or LT_DIRECT for a single leg
     cost: CostOptions | None = None  # default: ``presets.COST`` for the solver
-    ephemeris: str = "JPL_Horizons"  # tables in this package, or 'jplEphem' to read ``ephemeris_file``
-    ephemeris_file: str | Path | None = None  # of JPL, e.g. PlanetData/de432s.bsp of the repository
+    # Planet positions. 'auto': the tables of the package, 1970 to 2030, and for other dates, 1850 to 2149, a file of
+    # JPL that is downloaded once. 'JPL_Horizons': only the tables. 'jplEphem': ``ephemeris_file``
+    ephemeris: str = "auto"
+    ephemeris_file: str | Path | None = None  # of JPL (.bsp), e.g. PlanetData/de432s.bsp of the repository
     # Lets each flyby pass on either side of the planet. Otherwise the spacecraft goes around it in the
     # direction in which planets go around the Sun, which gains speed only on the way out.
     both_flyby_sides: bool = False
@@ -89,6 +92,12 @@ class Mission:
         longest = sum(self.times_of_flight) + sum(margin[1] for margin in self.time_margins)
         return to_jd(self.window_start), to_jd(self.window_end) + longest
 
+    @property
+    def in_tables(self) -> bool:
+        """Whether the planet tables of the package cover all dates of the mission."""
+        first, last = self.date_span
+        return FIRST_JD <= first and last <= LAST_JD
+
     def validate(self):
         """Raise ValueError or NotImplementedError for options that cannot work.
 
@@ -107,7 +116,7 @@ class Mission:
         check_choice("solver", self.solver, (INDIRECT, DIRECT, LT_INDIRECT, LT_DIRECT))
         if self.solver in FORWARD_ONLY and self.legs != 1:
             raise ValueError(f"{self.solver} cannot fly by planets: use two bodies, or {INDIRECT} or {DIRECT}")
-        check_choice("ephemeris", self.ephemeris, ("JPL_Horizons", "jplEphem"))
+        check_choice("ephemeris", self.ephemeris, ("auto", "JPL_Horizons", "jplEphem"))
         if (self.ephemeris == "jplEphem") != (self.ephemeris_file is not None):
             raise ValueError("ephemeris_file must be given for the ephemeris 'jplEphem', and only for that one")
         if self.ephemeris_file is not None and not Path(self.ephemeris_file).is_file():
@@ -198,7 +207,13 @@ class Mission:
         if self.ephemeris == "jplEphem":
             return  # the file has its own limits
         first, last = self.date_span
-        if first < FIRST_JD:
-            raise ValueError("launches before 1 Jan 1970 are not supported: there is no planet data")
-        if last > LAST_JD:
-            raise ValueError("arrivals after 31 Dec 2030 are not supported: there is no planet data")
+        if self.ephemeris == "auto":
+            if first < to_jd(datetime(FIRST_YEAR, 1, 1)) or last >= to_jd(datetime(LAST_YEAR + 1, 1, 1)):
+                raise ValueError(
+                    f"there is planet data for {FIRST_YEAR} to {LAST_YEAR}. For other years, name a file of JPL with "
+                    "ephemeris='jplEphem' and ephemeris_file"
+                )
+        elif first < FIRST_JD:
+            raise ValueError("the tables 'JPL_Horizons' begin on 1 Jan 1970. For earlier launches use ephemeris='auto'")
+        elif last > LAST_JD:
+            raise ValueError("the tables 'JPL_Horizons' end on 31 Dec 2030. For later arrivals use ephemeris='auto'")

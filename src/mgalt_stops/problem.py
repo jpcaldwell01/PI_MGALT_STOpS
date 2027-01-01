@@ -7,6 +7,7 @@ import numpy as np
 
 from mgalt_stops.config import Mission
 from mgalt_stops.ephemeris.constants import BODIES
+from mgalt_stops.ephemeris.download import planet_file
 from mgalt_stops.ephemeris.spk import sample_spk
 from mgalt_stops.ephemeris.tables import Ephemeris, load_ephemeris
 from mgalt_stops.islands.best_legs import BestLegs
@@ -73,8 +74,10 @@ def build_problem(mission: Mission) -> Problem:
     """Load the planet data of a mission, set the limits of its variables and prepare the input of the solver."""
     if mission.ephemeris == "jplEphem":
         ephemeris = sample_spk(mission.ephemeris_file, mission.bodies, *mission.date_span)
-    else:
+    elif mission.ephemeris == "JPL_Horizons" or mission.in_tables:
         ephemeris = load_ephemeris(mission.bodies, *mission.date_span)
+    else:
+        ephemeris = sample_spk(planet_file(), mission.bodies, *mission.date_span)
     space = search_space(mission, ephemeris)
     setup = solver_setup(mission, ephemeris, space.layout)
     learns = any(name in LEARNING for name in mission.islands.algorithms)

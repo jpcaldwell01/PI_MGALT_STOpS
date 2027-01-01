@@ -84,18 +84,6 @@ def test_thrust_must_fit_the_method(mission, method, thrust):
         adapter.check_inputs(m)
 
 
-@pytest.mark.parametrize(
-    "window",
-    [(datetime(1969, 12, 31), datetime(1970, 6, 1)), (datetime(2025, 1, 1), datetime(2025, 3, 1))],
-    ids=["before_1970", "after_2030"],
-)
-def test_dates_outside_the_ephemeris_are_rejected(valid, window):
-    adapter.change_input(valid, "window1", window[0])
-    adapter.change_input(valid, "window2", window[1])  # 2025 + 2600 days of flight ends in 2032
-    with pytest.raises(Exception):
-        adapter.check_inputs(valid)
-
-
 @pytest.mark.parametrize("key", ["constraint_Pruning", "best_Leg_Tracking"])
 def test_switches_must_be_y_or_n(valid, key):
     adapter.change_input(valid, key, "maybe")
@@ -185,16 +173,19 @@ def test_time_of_flight_must_stay_positive(valid):
 
 
 @pytest.mark.parametrize(
-    "window, message",
+    "ephemeris, window, message",
     [
-        (("1969-12-31", "1970-06-01"), "before 1 Jan 1970"),
-        (("2025-01-01", "2025-03-01"), "after 31 Dec 2030"),
+        ("JPL_Horizons", (1969, 1970), "begin on 1 Jan 1970"),
+        ("JPL_Horizons", (2025, 2026), "end on 31 Dec 2030"),
+        ("auto", (1849, 1850), "1850 to 2149"),
+        ("auto", (2144, 2145), "1850 to 2149"),
     ],
 )
-def test_missions_outside_the_planet_table_cannot_be_created(mission, window, message):
-    spec = {**mission("indirect_2").spec, "window1": window[0], "window2": window[1]}
+def test_missions_without_planet_data_are_rejected(valid, ephemeris, window, message):
+    config = valid.config
+    dates = {"window_start": datetime(window[0], 12, 1), "window_end": datetime(window[1], 2, 1)}
     with pytest.raises(ValueError, match=message):
-        adapter.build_mission(spec)
+        replace(config, ephemeris=ephemeris, **dates)
 
 
 def test_ephemeris_and_its_file_must_match(valid, tmp_path):
