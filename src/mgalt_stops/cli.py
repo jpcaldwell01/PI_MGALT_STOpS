@@ -4,6 +4,7 @@ import argparse
 import logging
 import os
 import sys
+import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -26,6 +27,11 @@ def main(arguments=None):
         for name, mission in MISSIONS.items():
             print(f"{name:26} {mission.solver:18} {' - '.join(mission.bodies)}")
         return
+    try:  # before the run, which can take hours
+        _check_folder(options.save_plots)
+        _check_folder(options.live_page and options.live_page.parent)
+    except OSError as error:
+        parser.error(f"cannot write to {error.filename}: {error.strerror}")
     live = options.progress == "live" or (options.progress == "auto" and can_rewrite_lines(sys.stderr))
     view = TerminalView(sys.stderr) if live and not options.quiet else None
     logging.basicConfig(
@@ -46,6 +52,14 @@ def main(arguments=None):
         view or log_progress,
         options.live_page,
     )
+
+
+def _check_folder(folder):
+    """Make the folder, and fail if no file can be written there."""
+    if folder is not None:
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=folder):
+            pass
 
 
 def run_mission(
