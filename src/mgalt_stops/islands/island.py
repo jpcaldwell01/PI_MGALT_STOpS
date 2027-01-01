@@ -92,6 +92,7 @@ class IslandRun:
                 model_quality,
                 self.best_score,
                 partial(evaluate_with_trajectory, self.problem, self.best_member),
+                self.problem,
             )
         )
 

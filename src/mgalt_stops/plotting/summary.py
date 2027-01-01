@@ -15,7 +15,7 @@ from mgalt_stops.plotting.history import (
     mark_planets,
 )
 from mgalt_stops.plotting.style import date_axis, headline, styled
-from mgalt_stops.plotting.trajectory import draw_itinerary, draw_view, key, views_of
+from mgalt_stops.plotting.trajectory import draw_itinerary, draw_view, key
 
 SIZE = 14, 10  # [inches]
 
@@ -23,7 +23,7 @@ SIZE = 14, 10  # [inches]
 @styled
 def plot_summary(result, new_figure=plt.figure):
     flight = describe_flight(result.problem, result.best)
-    views = views_of(flight)
+    views = flight.views
     figure = new_figure(figsize=SIZE, layout="constrained")
     top, bottom = figure.add_gridspec(2, 1, height_ratios=[1.15, 1])
     left, middle, right = top.subgridspec(1, 3, width_ratios=[1, 1, 0.68])

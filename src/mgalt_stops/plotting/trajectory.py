@@ -13,8 +13,6 @@ from mgalt_stops.plotting.style import HALO, Placer, badge, headline, styled
 ARROW = 0.3  # length for the largest thrust [inches]
 MOST_ARROWS = 24  # for each arc
 SPACING = 30  # between the arrows of a thrust that turns steadily [points]
-FAR_APART = 2.2  # ratio of two planet orbits, from which on the inner ones get their own view
-MARGIN = 1.12  # around the orbits
 PANEL = 5.2  # width of a view [inches]
 
 
@@ -22,7 +20,7 @@ PANEL = 5.2  # width of a view [inches]
 def plot_trajectory(result, new_figure=plt.figure):
     """Orbits and trajectory seen from the north, a closer view if they are small, and the planets with dates."""
     flight = describe_flight(result.problem, result.best)
-    views = views_of(flight)
+    views = flight.views
     figure = new_figure(figsize=(PANEL * len(views) + 3.1, PANEL + 0.9), layout="constrained")
     grid = figure.add_gridspec(1, len(views) + 1, width_ratios=[PANEL] * len(views) + [2.9])
     for i, axes in enumerate(figure.add_subplot(grid[i]) for i in range(len(views))):
@@ -31,17 +29,6 @@ def plot_trajectory(result, new_figure=plt.figure):
     figure.legend(handles=key(flight), loc="outside lower left", ncols=6)
     headline(figure, result, "trajectory")
     return figure
-
-
-def views_of(flight):
-    """Half the width of each view [AU]. The second one is for planets much closer to the Sun than the others."""
-    sizes = sorted(np.max(np.hypot(*e.orbit.T)) for e in flight.encounters)
-    flown = max(np.max(track.radius) for leg in flight.tracks for track in leg)
-    views = [MARGIN * max(sizes[-1], flown)]
-    jumps = [outer / inner for inner, outer in zip(sizes, sizes[1:], strict=False)]
-    if jumps and max(jumps) > FAR_APART:
-        views.append(1.3 * sizes[int(np.argmax(jumps))])
-    return views
 
 
 def draw_view(axes, flight, views, view, width):

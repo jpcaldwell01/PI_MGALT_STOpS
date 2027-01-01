@@ -4,10 +4,13 @@ import argparse
 import logging
 import os
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 from mgalt_stops.missions import MISSIONS, get_mission
+from mgalt_stops.monitoring import LivePage, Monitor, TerminalView, can_rewrite_lines, combine
 from mgalt_stops.optimizer import RunResult, optimize
+from mgalt_stops.progress import ProgressCallback, log_progress
 from mgalt_stops.report import format_report
 
 log = logging.getLogger(__name__)
@@ -23,8 +26,13 @@ def main(arguments=None):
         for name, mission in MISSIONS.items():
             print(f"{name:26} {mission.solver:18} {' - '.join(mission.bodies)}")
         return
+    live = options.progress == "live" or (options.progress == "auto" and can_rewrite_lines(sys.stderr))
+    view = TerminalView(sys.stderr) if live and not options.quiet else None
     logging.basicConfig(
-        level=logging.WARNING if options.quiet else logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S"
+        level=logging.WARNING if options.quiet else logging.INFO,
+        format="%(asctime)s %(message)s",
+        datefmt="%H:%M:%S",
+        stream=view or sys.stderr,
     )
     run_mission(
         options.mission,
@@ -35,6 +43,8 @@ def main(arguments=None):
         options.save_plots,
         options.goal,
         options.plot_format,
+        view or log_progress,
+        options.live_page,
     )
 
 
@@ -47,10 +57,13 @@ def run_mission(
     save_plots: Path | None = None,
     goal: str | None = None,
     plot_format: str = "png",
+    on_progress: ProgressCallback = log_progress,
+    live_page: Path | None = None,
 ) -> RunResult:
     """Run a mission that comes with the package, print the report and show or save the plots.
 
-    ``parallel``, ``workers`` and ``goal`` replace the settings of the mission.
+    ``parallel``, ``workers`` and ``goal`` replace the settings of the mission. ``live_page`` is a file for
+    ``LivePage``.
     """
     mission = get_mission(name)
     if parallel is not None:
@@ -61,7 +74,19 @@ def run_mission(
         mission.goal = goal
     if plots and not save_plots and not has_display():
         log.warning("%s", NO_DISPLAY)  # now, as the run can take hours
-    return report(optimize(mission, seed), plots, save_plots, plot_format)
+    return report(_watch(mission, seed, on_progress, live_page), plots, save_plots, plot_format)
+
+
+def _watch(mission, seed, on_progress, live_page):
+    """Run the mission with its monitors, and finish them also if the run is stopped."""
+    with on_progress if isinstance(on_progress, Monitor) else nullcontext():
+        if live_page is None:
+            return optimize(mission, seed, on_progress)
+        with LivePage(live_page, mission) as page:
+            log.info("Live page: open %s in a browser", page.file.resolve().as_uri())
+            result = optimize(mission, seed, combine(on_progress, page))
+            page.finish(result)
+            return result
 
 
 def report(
@@ -118,6 +143,16 @@ def _parser():
     run.add_argument("--no-plots", dest="plots", action="store_false", help="do not show the plots")
     run.add_argument("--save-plots", type=Path, metavar="FOLDER", help="save the plots instead of showing them")
     run.add_argument("--plot-format", choices=("png", "pdf", "svg"), default="png", help="of the saved plots")
+    run.add_argument(
+        "--progress",
+        choices=("auto", "live", "log"),
+        default="auto",
+        help="'live': one line that is always up to date; 'log': a line for each step; 'auto': live in a terminal, and "
+        "log if the output goes to a file",
+    )
+    run.add_argument(
+        "--live-page", type=Path, metavar="FILE", help="also write the state of the run to this HTML file all the time"
+    )
     run.add_argument("--quiet", action="store_true", help="only print the result and warnings")
     return parser
 

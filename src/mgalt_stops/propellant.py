@@ -135,6 +135,7 @@ def _progress(problem, results, steps, evaluations):
         evaluations,
         best_score=float(scores[best]),
         best_trajectory=partial(evaluate_with_trajectory, problem, results[best].member),
+        problem=problem,
     )
 
 

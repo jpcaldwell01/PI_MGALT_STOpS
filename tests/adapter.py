@@ -42,6 +42,8 @@ from mgalt_stops.learning import encoding, legs, network, regression
 from mgalt_stops.learning.experience import Experience
 from mgalt_stops.learning.flow import Flow
 from mgalt_stops.missions import MISSIONS, get_mission
+from mgalt_stops.monitoring import LivePage, TerminalView, can_rewrite_lines, combine  # noqa: F401
+from mgalt_stops.monitoring.tracker import Tracker, clock_time  # noqa: F401
 from mgalt_stops.optimizer import ALGORITHMS, RunResult, optimize
 from mgalt_stops.options import (
     CostOptions,
@@ -58,6 +60,7 @@ from mgalt_stops.options import (
 )
 from mgalt_stops.plotting import history, plot_time_history, plot_trajectory
 from mgalt_stops.presets import COST, DE, GA, ISLANDS, MBH, PSO, THRUST
+from mgalt_stops.progress import Progress
 from mgalt_stops.report import format_report
 from mgalt_stops.search_space import search_space
 from mgalt_stops.solvers import conditions, encounter, engine, eom, flyby
@@ -1462,3 +1465,33 @@ def propellant_slopes(mission):
         after, before = near.look(values + change), near.look(values - change)
         differences.append([*(after.gaps - before.gaps), after.propellant - before.propellant])
     return np.vstack((point.slopes, point.propellant_slopes)), np.array(differences).T / sizes / 2, dates
+
+
+def run_monitored(mission, *monitors, seed=1):
+    """A run with the real monitors. Returns its result, like ``run_with_progress``."""
+    return optimize(mission.config, seed, combine(*monitors))
+
+
+def problem_with_goal(mission, goal):
+    return replace(mission.problem, goal=goal)
+
+
+def island_step(
+    migration, island, step, *, score, evaluations, steps=10, algorithms=("DE", "GA"), migrations=2, **more
+):
+    """What an island tells after a step."""
+    return Progress(
+        migration,
+        migrations,
+        island,
+        len(algorithms),
+        algorithms[island] if island < len(algorithms) else "PROPELLANT",
+        more.pop("phase", "generation"),
+        step,
+        steps,
+        score,
+        score,
+        evaluations,
+        best_score=score,
+        **more,
+    )

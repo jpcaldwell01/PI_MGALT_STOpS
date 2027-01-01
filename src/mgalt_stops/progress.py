@@ -4,6 +4,8 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from mgalt_stops.colors import short_number
+from mgalt_stops.problem import Problem
 from mgalt_stops.solvers.result import Evaluation
 
 log = logging.getLogger(__name__)
@@ -38,19 +40,26 @@ class Progress:
     best_score: float | None = None
     # Calculates the trajectory with that score. Costs about as much as one more evaluation, and does not change the run
     best_trajectory: Callable[[], Evaluation] | None = None
+    problem: Problem | None = None  # what is solved, for example for ``Problem.is_closed`` and ``describe_flight``
 
 
 ProgressCallback = Callable[[Progress], None]
 
 
+def short_score(goal: str, score: float) -> str:
+    """'1.8e-08' for a cost, '19.51 %' for the propellant of a closed trajectory. See ``Problem.scores``."""
+    return f"{100 * score:.2f} %" if goal == "propellant" and score < 1 else short_number(score)
+
+
+def describe_score(goal: str, score: float) -> str:
+    return f"{'propellant' if goal == 'propellant' and score < 1 else 'cost'} {short_score(goal, score)}"
+
+
 def log_progress(progress: Progress):
     p = progress
     if p.algorithm == SECOND_STAGE:
-        this, best = (
-            f"{100 * score:.2f} percent" if score < 1 else f"not closed, cost {score:.3g}"
-            for score in (p.best_cost, p.best_score)
-        )
-        log.info("Saving propellant: trajectory %d of %d, %s  best %s", p.step, p.steps, this, best)
+        this, best = (describe_score("propellant", score) for score in (p.best_cost, p.best_score))
+        log.info("Saving propellant: trajectory %d of %d, %s, best %s", p.step, p.steps, this, best)
         return
     quality = "" if p.model_quality is None else f"  model quality {p.model_quality:.2f}"
     log.info(

@@ -22,6 +22,8 @@ from mgalt_stops.solvers.setup import INDIRECT, SEGMENTED, TU
 SPEED_UNIT = AU / TU  # DU/TU [km/s]
 PER_REVOLUTION = 72  # points at least, so that it looks round
 ORBIT_MARGIN = 1.01  # draws a little more than one revolution, so that the orbits close
+VIEW_MARGIN = 1.12  # around the orbits
+FAR_APART = 2.2  # ratio of two planet orbits, from which on the inner ones get their own view
 
 
 @dataclass(frozen=True)
@@ -91,6 +93,18 @@ class Flight:
     @property
     def dates(self):
         return [encounter.date for encounter in self.encounters]
+
+    @property
+    def views(self) -> list[float]:
+        """Half the width of the views that show it all [AU]. There is a second one, if some of the planets are much
+        closer to the Sun than the others."""
+        sizes = sorted(np.max(np.hypot(*encounter.orbit.T)) for encounter in self.encounters)
+        flown = max(np.max(track.radius) for leg in self.tracks for track in leg)
+        views = [VIEW_MARGIN * max(sizes[-1], flown)]
+        jumps = [outer / inner for inner, outer in zip(sizes, sizes[1:], strict=False)]
+        if jumps and max(jumps) > FAR_APART:
+            views.append(1.3 * sizes[int(np.argmax(jumps))])
+        return views
 
 
 def describe_flight(problem: Problem, evaluation: Evaluation, points: int = 400, orbit_points: int = 500) -> Flight:

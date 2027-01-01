@@ -18,7 +18,7 @@ from mgalt_stops.islands.pso import run_pso
 from mgalt_stops.islands.sharing import empty_offers
 from mgalt_stops.islands.surrogate import run_surrogate
 from mgalt_stops.problem import Problem, build_problem, evaluate_with_trajectory
-from mgalt_stops.progress import ProgressCallback, log_progress
+from mgalt_stops.progress import ProgressCallback, describe_score, log_progress, short_score
 from mgalt_stops.propellant import least_propellant
 from mgalt_stops.solvers.result import Evaluation
 
@@ -75,10 +75,14 @@ def optimize(
             ]
         )
         log.info(
-            "Migration %d of %d done, best %s",
+            "Migration %d of %d done, best %s (%s)",
             migration,
             mission.islands.migrations,
-            _describe(mission, min(island.costs[0] for island in results[-1])),
+            describe_score(mission.goal, min(island.costs[0] for island in results[-1])),
+            "; ".join(
+                f"{name} {short_score(mission.goal, island.costs[0])}"
+                for name, island in zip(mission.islands.algorithms, results[-1], strict=True)
+            ),
         )
 
     closed = evaluations = 0
@@ -90,9 +94,3 @@ def optimize(
         members, closed, evaluations = least_propellant(problem, everything, on_progress)
     found = [evaluate_with_trajectory(problem, member) for member in members]
     return RunResult(problem, found[0], results, time.perf_counter() - start, found[:closed], evaluations)
-
-
-def _describe(mission, score):
-    if mission.goal == "propellant" and score < 1:
-        return f"propellant {100 * score:.2f} percent"
-    return f"cost {score:.2f}"
