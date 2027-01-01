@@ -187,10 +187,11 @@ class PSOOptions:
     informants: int  # bees that share their best position with each bee
     max_velocity: float = 0.7  # share of the range of each variable
     own_confidence: float = 0.9  # share of its velocity a bee keeps, 0 to 1
-    # If given, the confidence falls in a straight line from ``own_confidence`` to this, from the first move of each
-    # round to the last one. Bees then explore at first and settle later. Table A.3 of the thesis says that it
-    # decreases, but not how far. From 0.9 to 0.4 is the convention that goes back to Shi and Eberhart.
-    final_own_confidence: float | None = None
+    # The confidence falls in a straight line from ``own_confidence`` to this, from the first move of each round to the
+    # last one, so that bees explore at first and settle later. None, or a value above ``own_confidence``, keeps it
+    # constant, as in the original code. Table A.3 of the thesis says that it decreases, but not how far. From 0.9 to
+    # 0.4 is the standard convention according to S. Sengupta et al. (arXiv 1804.05319, section 4.1.2).
+    final_own_confidence: float | None = 0.4
     others_confidence: float = 0.7  # pull towards the best known positions, 0 to 1
 
     def __post_init__(self):
@@ -199,8 +200,8 @@ class PSOOptions:
     def validate(self):
         if self.population < 2 or self.informants < 1:
             raise ValueError("PSO needs at least 2 bees and 1 informant")
-        if self.final_own_confidence is not None and not 0 <= self.final_own_confidence <= self.own_confidence:
-            raise ValueError("final_own_confidence of PSO must lie between 0 and own_confidence")
+        if self.final_own_confidence is not None and not 0 <= self.final_own_confidence <= 1:
+            raise ValueError("final_own_confidence of PSO must lie between 0 and 1")
 
 
 @dataclass

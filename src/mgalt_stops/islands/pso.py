@@ -52,7 +52,7 @@ def own_confidence(options, step):
     Falls in a straight line from ``own_confidence`` to ``final_own_confidence``, which it reaches in the last move
     that leads to an evaluation. Each round starts with a new swarm, so it starts at the top again.
     """
-    if options.final_own_confidence is None:
+    if options.final_own_confidence is None or options.final_own_confidence >= options.own_confidence:
         return options.own_confidence
     share = min(1, step / max(1, options.steps - 2))
     return options.own_confidence + share * (options.final_own_confidence - options.own_confidence)

@@ -133,6 +133,8 @@ def test_option_presets():
             return {k: plain(v) for k, v in value.items() if k != "feas_check"}
         return [plain(v) for v in value] if isinstance(value, (list, tuple)) else value
 
+    # The original kept the confidence of the bees constant, against its own thesis. All else is as it was
+    assert {preset.pop("cl_end") for preset in presets["PSO"].values()} == {0.4}
     assert plain(presets) == stored["algorithms"]
     assert {n: plain(adapter.island_options(n)) for n in stored["islands"]} == stored["islands"]
     assert {

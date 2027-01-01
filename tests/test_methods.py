@@ -437,8 +437,9 @@ def test_wrong_ways_of_sharing_are_refused(changes, message):
 def test_bees_lose_confidence_in_their_own_velocity(mission):
     m = adapter.set_algorithms(mission("indirect_1"), PSO={"tspan": 6, "cl": 0.9, "cl_end": 0.4})
     np.testing.assert_allclose(adapter.pso_confidences(m), [0.9, 0.775, 0.65, 0.525, 0.4])
-    adapter.change_input(m, "PSO.cl_end", None)
-    assert adapter.pso_confidences(m) == [0.9] * 5
+    for end in (None, 0.9, 0.95):  # it never grows
+        adapter.change_input(m, "PSO.cl_end", end)
+        assert adapter.pso_confidences(m) == [0.9] * 5
 
 
 @pytest.mark.parametrize("steps", [1, 2, 3])
@@ -447,7 +448,7 @@ def test_pso_with_few_steps_and_falling_confidence(mission, steps):
     assert adapter.run_island(m, "PSO").evaluations == 6 * steps
 
 
-@pytest.mark.parametrize("end", [-0.1, 0.95])
-def test_confidence_cannot_rise_or_be_negative(mission, end):
+@pytest.mark.parametrize("end", [-0.1, 1.1])
+def test_final_confidence_is_a_share(mission, end):
     with pytest.raises(ValueError, match="final_own_confidence"):
         adapter.set_algorithms(mission("indirect_1"), PSO={"cl": 0.9, "cl_end": end})
