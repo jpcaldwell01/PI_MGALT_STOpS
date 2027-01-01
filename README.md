@@ -31,7 +31,7 @@ equations](docs/model.md), [benchmarks](benchmarks/standard/README.md), [changes
 ## First run
 
 You need [Python](https://www.python.org/downloads/) 3.11 to 3.15 and [Git](https://git-scm.com/downloads). The
-download is about 270 MB, most of it planet data and the thesis.
+download is about 120 MB, most of it planet data and the thesis. Everything together takes about 900 MB on the disk.
 
 Linux, macOS and Raspberry Pi:
 
@@ -72,18 +72,19 @@ tested on macOS.
 After a run you get a report like this one, here shortened:
 
 ```text
-Total Evaluations:   40416
-Best Total Cost: 1.5e-10
+Total Evaluations:   40041
+Best Total Cost: 4.9e-08
   Closed within the tolerances
+  Largest gap: 72 km and 0.0023 m/s, from Mars to Jupiter
 
-Departure from Earth: 25/12/2021 15:30:09
-Flyby of Mars: 12/10/2023 21:47:41
-  Periapsis Height:  315655 km
-  V Infinity:        6.282 km/s, turned by 0.39 deg
-  Heliocentric Speed: 24.244 km/s before, 24.284 km/s after
-Arrival at Jupiter: 11/02/2028 05:14:08
-Total Flight Time: 2238.57 days (6.13 years)
-Propellant Mass Fraction: 37.14 percent
+Departure from Earth: 21/10/2021 00:58:04
+Flyby of Mars: 20/12/2023 23:30:09
+  Periapsis Height:  266080 km
+  V Infinity:        6.256 km/s, turned by 0.46 deg
+  Heliocentric Speed: 25.427 km/s before, 25.476 km/s after
+Arrival at Jupiter: 20/09/2027 13:17:31
+Total Flight Time: 2160.51 days (5.92 years)
+Propellant Mass Fraction: 35.84 percent
 ```
 
 **Cost.** Each leg is flown from both ends: forward from one planet and backward from the next, to a point in the middle.
@@ -99,8 +100,8 @@ It is **not** propellant or money. (The `LT` solvers fly forward only and compar
 
 1 DU is the mean distance of the Earth from the Sun, and 1 DU/TU its speed, see [the units](docs/model.md).
 
-If the report says **NOT CLOSED**, the trajectory jumps in the middle and no spacecraft can fly it. Try another
-`--seed`, a longer search, a wider launch window or flight time, or a lighter spacecraft. The thesis of version 1.3 calls
+If the report says **NOT CLOSED**, the trajectory jumps in the middle and no spacecraft can fly it. The report then lists
+what could help: another `--seed`, a longer search, a wider launch window or flight time, or a lighter spacecraft. The thesis of version 1.3 calls
 costs below 10,000 valid, which is a much weaker test.
 
 **Propellant.** The propellant mass fraction is the share of the mass at launch that the engine burns. By default the
@@ -167,47 +168,51 @@ report(optimize(mission, seed=1))
 
 ## Your own mission
 
-A spacecraft of 3,000 kg with an engine of 0.4 N goes to Mars in 2028 and should save propellant. Save this as
-`mars_2028.py` and start it with `python mars_2028.py`:
+Write a file to start from, and run it:
+
+```bash
+mgalt-stops new my_mission.py
+mgalt-stops run my_mission.py --seed 1
+```
+
+The file has a mission that works, with a comment for every value: a spacecraft of 3,000 kg with an engine of 0.4 N goes
+to Mars in 2028. Open it in any text editor and change the planets, the launch window, the flight times and the
+spacecraft. All options of `run` work with it too. This asks for a flight that saves propellant:
+
+```bash
+mgalt-stops run my_mission.py --seed 1 --goal propellant --save-plots plots
+```
+
+It takes about 8 seconds on a Raspberry Pi 5 and finds a flight of 599 days that burns 17.3 percent of the mass. It
+leaves on 22 June 2028 and arrives on 11 February 2030.
+
+If you make a mistake, the program names the line and says what is wrong. If no flight closes, the report says how far
+the best one is off and what could help. This is the same spacecraft with an engine of 0.05 N:
+
+```text
+  NOT CLOSED within the tolerances
+  Largest gap: 82,685,376 km and 6,149 m/s, from Earth to Mars
+
+What Could Help
+---------------
+- The flight from Earth to Mars takes the longest time that is allowed, 600 days. Allow longer ones.
+- The engine runs at full thrust all the time. Try more thrust, or a lighter spacecraft.
+- Search again with another seed, or longer, with more migrations or larger islands.
+```
+
+### In Python
+
+`optimize` runs a mission from your own program:
 
 ```python
-from datetime import datetime
-
 from mgalt_stops.cli import report
-from mgalt_stops.config import Mission
+from mgalt_stops.missions import load_mission
 from mgalt_stops.optimizer import optimize
-from mgalt_stops.options import IslandOptions, ThrustOptions
-from mgalt_stops.presets import DE, GA, LM, PSO
-from mgalt_stops.solvers.setup import DIRECT
 
-mission = Mission(
-    bodies=("Earth", "Mars"),  # add planets in between for flybys
-    window_start=datetime(2028, 3, 1),
-    window_end=datetime(2028, 12, 1),
-    times_of_flight=[500],  # days, one for each leg
-    time_margins=[(100, 100)],  # days less and more, one pair for each leg
-    solver=DIRECT,
-    thrust=ThrustOptions(
-        mass=3000,  # at launch [kg]
-        method="variable",
-        thrust=(0, 0.4),  # lowest and highest [N]
-        isp=3000,  # specific impulse [s]
-        mass_flow_method="equation",  # less thrust burns less propellant
-        mass_flow=None,
-    ),
-    goal="propellant",
-    islands=IslandOptions(migrations=2, algorithms=["DE", "GA", "PSO", "LM"]),
-    de=DE["75_30"],
-    ga=GA["75_30"],
-    pso=PSO["50_50"],
-    lm=LM["20_40"],
-)
+mission = load_mission("my_mission.py")  # or make a Mission here
 result = optimize(mission, seed=1)
 report(result, save_plots="plots")
 ```
-
-It takes about 15 seconds on a Raspberry Pi 5 and finds a flight of 600 days that burns 17.3 percent of the mass. It
-leaves on 21 June 2028 and arrives on 11 February 2030.
 
 `result.best` has the numbers: `result.best.propellant`, `result.best.flight_time`, `result.best.dates`, and
 `result.best.legs` with every point of the path. `result.choices` has the other trajectories of the table.
@@ -220,10 +225,8 @@ The package knows where the planets are from 1970 to 2030. For every other date 
 JPL by itself, the first time a mission needs it: 33 MB, kept for all later runs. You only set the dates:
 
 ```python
-from dataclasses import replace
-
-later = replace(mission, window_start=datetime(2040, 1, 1), window_end=datetime(2042, 1, 1))
-report(optimize(later, seed=1))
+window_start = (datetime(2040, 1, 1),)
+window_end = (datetime(2042, 1, 1),)
 ```
 
 If the computer will have no internet when you run a mission, fetch the file before:

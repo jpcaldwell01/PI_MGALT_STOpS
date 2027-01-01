@@ -90,7 +90,7 @@ def test_command_line_runs_a_mission(mission, monkeypatch, capsys, tmp_path):
 def test_command_line_rejects_unknown_missions(capsys):
     with pytest.raises(SystemExit):
         adapter.command_line(["run", "nowhere"])
-    assert "demo_short" in capsys.readouterr().err
+    assert "'mgalt-stops list' shows all" in capsys.readouterr().err
 
 
 def test_unknown_methods_are_rejected(mission):
@@ -117,3 +117,24 @@ def test_folders_are_checked_before_the_run(capsys, tmp_path, option):
     with pytest.raises(SystemExit):
         adapter.command_line(["run", "demo_long", option, str(tmp_path / "file" / "results")])
     assert "cannot write to" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("seed", ["-1", "1.5", "one"])
+def test_command_line_rejects_seeds_that_are_no_whole_numbers(capsys, seed):
+    with pytest.raises(SystemExit) as stopped:
+        adapter.command_line(["run", "tiny", "--seed", seed])
+    assert stopped.value.code == 2 and "--seed: must be a whole number of at least 0" in capsys.readouterr().err
+
+
+def test_command_line_knows_its_version(capsys):
+    with pytest.raises(SystemExit):
+        adapter.command_line(["--version"])
+    assert capsys.readouterr().out.startswith("mgalt-stops 2.")
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_result_is_the_best_of_all_rounds(mission, seed):
+    """Islands that share nothing can end worse than they were after an earlier round."""
+    m = adapter.set_algorithms(mission("indirect_1"), islands=("DE", "LM"), migrations=2, share=0)
+    result = adapter.optimize(m.config, seed, lambda progress: None)
+    assert result.best.cost == min(island.costs[0] for migration in result.islands for island in migration)

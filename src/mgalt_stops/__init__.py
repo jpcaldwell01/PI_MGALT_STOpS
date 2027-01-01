@@ -14,3 +14,5 @@ Spacecraft Trajectory Optimization Suite (2023). Its PDF is in the repository. I
 (2015), its version for low thrust by S. P. Sheehan (2017), and that with gravity assists by M. G. Malloy (2020). File
 names that end in .m belong to their MATLAB code, from which these parts were ported.
 """
+
+__version__ = "2.0.0.dev0"

@@ -227,7 +227,7 @@ def test_command_line_chooses_how_to_show_progress(monkeypatch, options, is_term
     if term:
         monkeypatch.setenv("TERM", term)
     calls = []
-    monkeypatch.setattr(adapter.cli, "run_mission", lambda *arguments: calls.append(arguments))
+    monkeypatch.setattr(adapter.cli, "run_mission", lambda *_, **options: calls.append(options.values()))
     adapter.command_line(["run", "tiny", *options])
     assert any(isinstance(argument, TerminalView) for argument in calls[0]) == live
 

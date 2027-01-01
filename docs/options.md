@@ -64,12 +64,13 @@ All closed flights are equally good to it.
 
 `goal="propellant"` prefers closed flights, and among them those that burn least. After the islands, a second stage
 improves the 10 best of them one by one. It takes longer: for `MGALT_STOpS_T2_DIR_SHORT` 29 seconds instead of 6, on a
-Raspberry Pi 5. `result.choices` then has up to 5 flights that trade propellant for time.
+Raspberry Pi 5. `result.choices` then has up to 5 flights that trade propellant for time. Flights at the edge of the
+tolerances would seem to burn less than they really need, so those with small gaps come first.
 
 | With seed 1 | `goal="cost"` | `goal="propellant"` |
 | --- | ---: | ---: |
 | `MGALT_STOpS_T2_DIR_SHORT` | 37.0 % | 19.5 % |
-| `LT_STOpS_DIR_SHORT` | 22.6 % | 13.9 % |
+| `LT_STOpS_DIR_SHORT` | 22.6 % | 14.4 % |
 
 It needs something to save: an engine that can stop or be throttled, or flight times with margins. With an indirect
 solver and a constant engine only a shorter flight burns less.

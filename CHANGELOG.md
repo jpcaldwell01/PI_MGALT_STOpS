@@ -23,6 +23,7 @@ costs, dates and propellant in the thesis come from the old physics. Do not comp
 - Indirect solver, single legs and legs between two flybys: every leg uses its own costates and mass. Missions with one
   flyby were not affected.
 - Angles at the match point are compared the short way around: 359 and 1 degree differ by 2 degrees, not by 358.
+- Indirect solver: angles use the exact pi. Before, it was 3.14159, which moved the end of a flight by up to 2,300 km.
 - Indirect solver: a tighter tolerance of the integration. Costs were off by up to 0.03 percent.
 - Cost of the flight time: it counts the whole flight of a leg. Before, one of the two arcs was missing. Included
   missions of version 1.3 did not use this part of the cost.
@@ -56,7 +57,8 @@ costs, dates and propellant in the thesis come from the old physics. Do not comp
 ### Other corrections
 
 - The report shows the right arrival date, and says whether a trajectory is closed.
-- Impossible missions raise an error with an explanation before the run.
+- Impossible missions raise an error with an explanation before the run. Before, a negative mass was accepted, for example.
+- The result is the best trajectory of all rounds, not only of the last one.
 - Cluster Pruning with large populations needs about 25 MB instead of 6 to 24 GB.
 - Plots: no thrust angle where the engine is off, costates within their limits, and any number of legs.
 - The direct solver can switch engines with a constant thrust on and off.
@@ -69,6 +71,8 @@ costs, dates and propellant in the thesis come from the old physics. Do not comp
 
 ### New
 
+- **Your own mission from the command line**: `mgalt-stops new my_mission.py` writes a file to change, and
+  `mgalt-stops run my_mission.py` runs it. If nothing closes, the report says what could help.
 - **Goal `propellant`**: closed flights that burn as little as possible, and a list of choices between propellant and time.
 - **Three islands**: LM follows the derivatives of the gaps, SURROGATE learns where to start, and GENERATIVE proposes
   flights with a neural network that comes with the package. See [docs/islands.md](docs/islands.md).

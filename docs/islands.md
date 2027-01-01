@@ -127,4 +127,4 @@ python benchmarks/islands.py run results.jsonl --missions demo_short --sets lm g
 python benchmarks/islands.py report results.jsonl --reference lm
 ```
 
-[examples/learning_islands.py](../examples/learning_islands.py) is a smaller comparison that takes half a minute.
+[examples/learning_islands.py](../examples/learning_islands.py) is a smaller comparison that takes 40 seconds.

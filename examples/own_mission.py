@@ -1,6 +1,6 @@
 """Define a mission and run it: Earth to Mars with small populations. Takes seconds, but the first run compiles.
 
-The search is so small that it does not always succeed. Of the seeds 1 to 20, 17 find a closed trajectory. If one
+The search is so small that it does not always succeed. Of the seeds 1 to 20, 18 find a closed trajectory. If one
 does not, try another seed, or more generations and steps.
 """
 

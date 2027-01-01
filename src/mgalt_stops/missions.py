@@ -1,8 +1,10 @@
 """The missions that come with the package. Use them as examples for your own."""
 
 import copy
+import runpy
 from dataclasses import replace
 from datetime import datetime
+from pathlib import Path
 
 from mgalt_stops.config import Mission
 from mgalt_stops.options import DEOptions, GAOptions, IslandOptions, LMOptions, MBHOptions, PSOOptions
@@ -131,3 +133,19 @@ def get_mission(name: str) -> Mission:
     if name not in MISSIONS:
         raise ValueError(f"there is no mission {name!r}; choose from {', '.join(MISSIONS)}")
     return copy.deepcopy(MISSIONS[name])
+
+
+def load_mission(file: str | Path) -> Mission:
+    """The mission that a Python file makes, like the one that ``mgalt-stops new`` writes.
+
+    Runs the file. Raises ValueError if it does not make exactly one mission, or none with the name ``mission``.
+    """
+    names = runpy.run_path(str(file), run_name="mission_file")  # not "__main__", so that it does not start a run itself
+    found = {name: value for name, value in names.items() if isinstance(value, Mission)}
+    for name in ("mission", "MISSION"):
+        if name in found:
+            return copy.deepcopy(found[name])
+    if len(found) != 1:
+        many = f"it has several missions ({', '.join(found)})" if found else "it has no mission"
+        raise ValueError(f"{many}. Call the one to run 'mission'")
+    return copy.deepcopy(*found.values())

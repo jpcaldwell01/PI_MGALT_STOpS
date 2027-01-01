@@ -1,15 +1,22 @@
 """Text summary of a run."""
 
+import numpy as np
+
+from mgalt_stops.ephemeris.constants import AU
 from mgalt_stops.ephemeris.dates import from_jd
 from mgalt_stops.flight import describe_flight
 from mgalt_stops.optimizer import RunResult
+from mgalt_stops.solvers.setup import SEGMENTED
 
+AT_LIMIT = 0.01  # share of the range next to a limit where a value counts as at the limit
+MUCH_PROPELLANT = 0.9  # share of the mass at launch
 LOW_MASS = 1  # [kg], a trajectory that burns almost everything has not converged
 
 
 def format_report(result: RunResult) -> str:
     """What a run has found, as text: the search, the best trajectory, the choices if there are any, and the inputs."""
-    parts = _optimization(result), _trajectory(result), _choices(result), _inputs(result.problem.mission)
+    mission = result.problem.mission
+    parts = _optimization(result), _advice(result), _trajectory(result), _choices(result), _inputs(mission)
     return "\n\n".join("\n".join(part) for part in parts if part)
 
 
@@ -39,6 +46,7 @@ def _optimization(result):
         f"Total Evaluations:   {result.evaluations}",
         f"Best Total Cost: {best.cost:.2f}" if best.cost >= 0.01 else f"Best Total Cost: {best.cost:.2g}",
         f"  {'Closed' if result.problem.is_closed(best) else 'NOT CLOSED'} within the tolerances",
+        *_largest_gap(result),
     ]
     if mission.goal == "propellant":
         closed = "closed, least propellant" if result.choices else "NOT CLOSED within the tolerances, lowest cost"
@@ -49,6 +57,62 @@ def _optimization(result):
             for start, end, cost in zip(mission.bodies, mission.bodies[1:], best.leg_costs, strict=False)
         ]
     return lines
+
+
+def _largest_gap(result):
+    """How far the arcs miss each other on the leg where that costs most."""
+    problem, best = result.problem, result.best
+    if best.dates is None:
+        return []
+    leg = int(np.argmax(best.leg_costs))
+    gap = describe_flight(problem, best, points=2, orbit_points=2).gaps[leg]
+    distance, where = gap.distance * AU, " to ".join(problem.mission.bodies[leg : leg + 2])
+    if not problem.mission.cost.angle_weight:  # any place on the orbit of the planet will do
+        distance = abs(best.forward_end[leg, 0] - best.backward_end[leg, 0]) * AU
+    return [f"  Largest gap: {_short(distance)} km and {_short(gap.speed * 1000)} m/s, from {where}"]
+
+
+def _short(number):
+    return f"{number:,.0f}" if number >= 10 else f"{number:.2g}"
+
+
+def _advice(result):
+    """What to change if the trajectory is not closed: limits of the mission that it has run into."""
+    problem, best = result.problem, result.best
+    if best.dates is None or problem.is_closed(best):
+        return []
+    mission, space, member = problem.mission, problem.space, best.member
+    lines = _title("What Could Help")
+    for leg in range(mission.legs):
+        gene = space.layout.time_of_flight(leg)
+        way = f"The flight from {mission.bodies[leg]} to {mission.bodies[leg + 1]} takes the"
+        if at := _limit_reached(member, space, gene):
+            lines.append(f"- {way} {at}est time that is allowed, {member[gene]:.0f} days. Allow {at}er ones.")
+    if at := _limit_reached(member, space, 0):
+        day, other = ("first", "earlier") if at == "short" else ("last", "later")
+        lines.append(f"- It leaves at the {day} days of the launch window. Allow {other} ones.")
+    if best.propellant > MUCH_PROPELLANT:
+        lines.append(f"- It burns {100 * best.propellant:.0f} percent of the mass. Try a higher isp or less thrust.")
+    if _always_at_full_thrust(problem, member):
+        lines.append("- The engine runs at full thrust all the time. Try more thrust, or a lighter spacecraft.")
+    return [*lines, "- Search again with another seed, or longer, with more migrations or larger islands."]
+
+
+def _limit_reached(member, space, gene):
+    """'short' or 'long' if a date or a flight time lies at its lower or upper limit."""
+    low, high = space.low[gene], space.high[gene]
+    if high == low:
+        return None
+    place = (member[gene] - low) / (high - low)
+    return "short" if place < AT_LIMIT else "long" if place > 1 - AT_LIMIT else None
+
+
+def _always_at_full_thrust(problem, member):
+    mission, layout = problem.mission, problem.space.layout
+    if mission.solver not in SEGMENTED:
+        return True  # these engines never stop
+    genes = np.concatenate([np.arange(layout.size)[layout.steering_genes(leg)][::2] for leg in range(mission.legs)])
+    return np.mean(member[genes] >= 0.95 * problem.space.high[genes]) >= 0.9
 
 
 def _clusters(problem):

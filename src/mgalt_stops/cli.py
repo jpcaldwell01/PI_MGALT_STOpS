@@ -1,19 +1,25 @@
 """Command line: list the missions and run one."""
 
 import argparse
+import copy
 import logging
 import os
 import sys
 import tempfile
+import traceback
 from contextlib import nullcontext
+from functools import partial
 from pathlib import Path
 
+from mgalt_stops import __version__
+from mgalt_stops.config import Mission
 from mgalt_stops.ephemeris.download import FIRST_YEAR, LAST_YEAR, planet_file
-from mgalt_stops.missions import MISSIONS, get_mission
+from mgalt_stops.missions import MISSIONS, get_mission, load_mission
 from mgalt_stops.monitoring import LivePage, Monitor, TerminalView, can_rewrite_lines, combine
 from mgalt_stops.optimizer import RunResult, optimize
 from mgalt_stops.progress import ProgressCallback, log_progress
 from mgalt_stops.report import format_report
+from mgalt_stops.starter import __file__ as starter_file
 
 log = logging.getLogger(__name__)
 
@@ -34,13 +40,17 @@ def main(arguments=None):
         logging.basicConfig(level=logging.INFO, format="%(message)s")
         try:
             print(f"Planet positions for {FIRST_YEAR} to {LAST_YEAR}: {planet_file()}")
-        except ConnectionError as error:
+        except OSError as error:
             parser.exit(1, f"{parser.prog}: error: {error}\n")
         return
+    if options.command == "new":
+        _write_starter(options.file, parser)
+        return
+    mission = _chosen_mission(options, parser)
     try:  # before the run, which can take hours
         _check_folder(options.save_plots)
         if options.live_page:
-            LivePage(options.live_page, get_mission(options.mission))  # the run does the same again
+            LivePage(options.live_page, mission)  # the run does the same again
     except OSError as error:
         parser.error(f"cannot write to {error.filename2 or error.filename}: {error.strerror}")
     live = options.progress == "live" or (options.progress == "auto" and can_rewrite_lines(sys.stderr))
@@ -53,20 +63,59 @@ def main(arguments=None):
     )
     try:
         run_mission(
-            options.mission,
+            mission,
             options.seed,
-            options.parallel,
-            options.workers,
-            options.plots,
-            options.save_plots,
-            options.goal,
-            options.plot_format,
-            view or log_progress,
-            options.live_page,
+            plots=options.plots,
+            save_plots=options.save_plots,
+            plot_format=options.plot_format,
+            on_progress=view or log_progress,
+            live_page=options.live_page,
         )
     except KeyboardInterrupt:  # the monitors have shown their last state already
         print("Stopped with Ctrl+C. There is no result.", file=sys.stderr)
         sys.exit(INTERRUPTED)
+
+
+def _write_starter(file, parser):
+    """Write the file of a new mission, but never over another one."""
+    if file.suffix != ".py":
+        parser.error(f"the name of the file must end in .py, such as {file.stem or 'my_mission'}.py")
+    text = Path(starter_file).read_text(encoding="utf-8").replace("THIS_FILE", file.name)
+    try:
+        with open(file, "x", encoding="utf-8") as new:
+            new.write(text)
+    except FileExistsError:
+        parser.error(f"{file} exists already. Choose another name")
+    except OSError as error:
+        parser.error(f"cannot write to {file}: {error.strerror}")
+    print(f"Wrote {file}. Change the mission in it, then: mgalt-stops run {file}")
+
+
+def _chosen_mission(options, parser):
+    """The mission of the command line with its changes. Ends the program if something is wrong with it."""
+    name = options.mission
+    if name not in MISSIONS and not name.endswith(".py"):
+        parser.error(f"there is no mission {name!r}. 'mgalt-stops list' shows all, and a file of your own ends in .py")
+    if name not in MISSIONS and not Path(name).is_file():
+        parser.error(f"there is no file {name}. 'mgalt-stops new {name}' makes one")
+    try:
+        mission = get_mission(name) if name in MISSIONS else load_mission(name)
+        for option in ("parallel", "workers", "goal"):
+            if getattr(options, option) is not None:
+                setattr(mission, option, getattr(options, option))
+        mission.validate()
+    except Exception as error:  # the file can hold any mistake
+        reason = error.msg if isinstance(error, SyntaxError) else str(error) or type(error).__name__
+        parser.error(f"{name}{_line_of(error, name)}: {reason}")
+    return mission
+
+
+def _line_of(error, file):
+    """', line 12' if the error comes from that line of the file."""
+    lines = [frame.lineno for frame in traceback.extract_tb(error.__traceback__) if frame.filename == file]
+    if isinstance(error, SyntaxError) and error.filename == file:
+        lines = [error.lineno]
+    return f", line {lines[-1]}" if lines else ""
 
 
 def _check_folder(folder):
@@ -78,7 +127,7 @@ def _check_folder(folder):
 
 
 def run_mission(
-    name: str,
+    name: str | Mission,
     seed: int | None = None,
     parallel: bool | None = None,
     workers: int | None = None,
@@ -89,12 +138,12 @@ def run_mission(
     on_progress: ProgressCallback = log_progress,
     live_page: Path | None = None,
 ) -> RunResult:
-    """Run a mission that comes with the package, print the report and show or save the plots.
+    """Run a mission, or one that comes with the package by its name, print the report and show or save the plots.
 
     ``parallel``, ``workers`` and ``goal`` replace the settings of the mission. ``live_page`` is a file for
     ``LivePage``.
     """
-    mission = get_mission(name)
+    mission = copy.deepcopy(name) if isinstance(name, Mission) else get_mission(name)
     if parallel is not None:
         mission.parallel = parallel
     if workers is not None:
@@ -158,20 +207,23 @@ def has_display() -> bool:
 
 def _parser():
     parser = argparse.ArgumentParser(prog="mgalt-stops", description="Low-thrust gravity-assist trajectory search.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="list the missions")
+    new = commands.add_parser("new", help="write a file with a mission of your own to change")
+    new.add_argument("file", type=Path, help="such as my_mission.py")
     commands.add_parser(
         "planet-data",
         help="download the planet positions for missions before 1970 or after 2030. A run does this by itself when it "
         "needs them, so this is for computers that will have no internet then",
     )
     run = commands.add_parser("run", help="run a mission")
-    run.add_argument("mission", choices=MISSIONS, metavar="mission", help="name from the list")
-    run.add_argument("--seed", type=int, help="number that makes the run repeatable")
+    run.add_argument("mission", help="name from the list, or a file of your own, such as my_mission.py")
+    run.add_argument("--seed", type=partial(_whole_number, 0), help="number that makes the run repeatable")
     mode = run.add_mutually_exclusive_group()
     mode.add_argument("--parallel", action="store_true", default=None, help="use several cores")
     mode.add_argument("--serial", dest="parallel", action="store_false", help="use one core")
-    run.add_argument("--workers", type=_workers, help="number of threads (default: one per core)")
+    run.add_argument("--workers", type=partial(_whole_number, 1), help="number of threads (default: one per core)")
     run.add_argument(
         "--goal", choices=("cost", "propellant"), help="'propellant': closed trajectories first, then least propellant"
     )
@@ -192,8 +244,11 @@ def _parser():
     return parser
 
 
-def _workers(text):
-    count = int(text)
-    if count < 1:
-        raise argparse.ArgumentTypeError("must be at least 1")
-    return count
+def _whole_number(least, text):
+    try:
+        number = int(text)
+    except ValueError:
+        number = least - 1
+    if number < least:
+        raise argparse.ArgumentTypeError(f"must be a whole number of at least {least}, not {text}")
+    return number
