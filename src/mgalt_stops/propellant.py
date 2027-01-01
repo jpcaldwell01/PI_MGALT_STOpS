@@ -46,7 +46,9 @@ PROPELLANT_UNIT = 10
 PRECISION = 1e-7  # in these units
 STEPS = 200  # of SLSQP at most. It ends before if nothing has changed for a while:
 PATIENCE, LEAST_GAIN = 25, 2e-5  # steps, share of the mass at launch
-SMALL_GAPS = 0.01  # cost of the gaps at which a step of SLSQP counts as closed
+# Cost of the gaps at which a step of SLSQP counts as closed. Gaps at the edge of the tolerances can save a lot of
+# propellant, which the real flight would need. So a result with smaller gaps comes before all with larger ones
+SMALL_GAPS = 0.01
 
 # Steps to where the arcs meet, as in the LM island. They end when the gaps cost less than CLOSED or hardly change
 CLOSED = 1e-6
@@ -72,12 +74,14 @@ def least_propellant(
     starts = _different(problem, members, mission.propellant.starts)
     improved, evaluations = save_propellant(problem, starts, mission.workers if mission.parallel else 1, on_progress)
 
-    scores = np.concatenate((problem.scores(improved)[0], scores))
-    members = np.vstack(([evaluation.member for evaluation in improved], members))
-    closed = np.flatnonzero(scores < 1)
+    others = members[scores < 1]  # once more, as the islands do not say how large the gaps are
+    results = improved + (solve(mission.solver, problem.setup, others.copy()) if len(others) else [])
+    order, accurate = _best_first(problem, results)
+    closed = [i for i in order if accurate[i]] or [i for i in order if problem.is_closed(results[i])]
+    members = np.array([result.member for result in results])
     days = np.sum(members[:, problem.setup.genes.time_of_flight], axis=1)
     choices, fastest = [], np.inf
-    for i in closed[np.argsort(scores[closed], kind="stable")]:
+    for i in closed:
         if days[i] <= (1 - FASTER) * fastest:
             choices.append(i)
             fastest = days[i]
@@ -85,8 +89,15 @@ def least_propellant(
         choices = [choices[int(i)] for i in np.linspace(0, len(choices) - 1, mission.propellant.choices)]
     if not choices:
         log.warning("No trajectory is closed within the tolerances. The result is the one with the lowest cost.")
-        return members[[np.argmin(scores)]], 0, evaluations
+        return members[order[:1]], 0, evaluations
     return members[choices], len(choices), evaluations
+
+
+def _best_first(problem, results):
+    """Order of the results, and which of them close with small gaps. Those come first, and then the lowest score."""
+    scores = problem.scores(results)[0]
+    accurate = (scores < 1) & (problem.gap_costs(results) <= SMALL_GAPS)
+    return np.lexsort((scores, ~accurate)), accurate
 
 
 def _different(problem, members, count):
@@ -127,7 +138,7 @@ def _progress(problem, results, step, steps, evaluations):
     and the best score is that of all of them."""
     options = problem.mission.islands
     scores, _ = problem.scores(results)
-    best = int(np.argmin(scores))
+    best = int(_best_first(problem, results)[0][0])
     return Progress(
         options.migrations,
         options.migrations,
@@ -163,7 +174,7 @@ def _improve(problem, member, stop=None):
             start.save_propellant()
         # Closing the gaps further can burn a little more, and an engine that never stops may not win that back
         results = (start.point.evaluation, original)
-        return results[int(np.argmin(problem.scores(results)[0]))], start.evaluations
+        return results[_best_first(problem, results)[0][0]], start.evaluations
 
     unit = 1 if setup.variable_thrust else setup.thrust  # of the variables: thrust [N], or a switch
     low, high, member = (values.copy() for values in (*limits, member))
@@ -204,8 +215,8 @@ def _improve(problem, member, stop=None):
     if not any(neighbourhood.is_closed for neighbourhood in found):
         start.close()
     evaluations = easy.evaluations + sum(neighbourhood.evaluations for neighbourhood in found)
-    scores = problem.scores([neighbourhood.point.evaluation for neighbourhood in found])[0]
-    return found[np.argmin(scores)].point.evaluation, evaluations
+    results = [neighbourhood.point.evaluation for neighbourhood in found]
+    return results[_best_first(problem, results)[0][0]], evaluations
 
 
 def _throttles(problem):

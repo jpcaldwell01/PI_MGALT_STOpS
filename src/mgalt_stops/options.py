@@ -4,8 +4,10 @@
 describes the options of GA, DE, PSO and MBH (Tables A.1 to A.4). The other islands are newer than the thesis.
 """
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from numbers import Integral, Real
 
 from mgalt_stops.solvers.engine import STANDARD_GRAVITY
 
@@ -16,20 +18,45 @@ def check_choice(option, value, choices):
         raise ValueError(f"{option} must be one of {', '.join(map(repr, choices))}, not {value!r}")
 
 
+def check_number(option, value, low=-math.inf, high=math.inf, above=None):
+    """Raise ValueError if the ``value`` of an option is no finite number from ``low`` to ``high``, and more than
+    ``above`` if that is given."""
+    if isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value):
+        if low <= value <= high and (above is None or value > above):
+            return
+    if math.isfinite(low) and math.isfinite(high):
+        limits = f" from {low} to {high}"
+    else:
+        limits = f" of at least {low}" * math.isfinite(low) + f" above {above}" * (above is not None)
+    raise ValueError(f"{option} must be a number{limits}, not {value!r}")
+
+
+def check_whole(option, value, low):
+    """Raise ValueError if the ``value`` of an option is no whole number of at least ``low``."""
+    if not isinstance(value, Integral) or isinstance(value, bool) or value < low:
+        raise ValueError(f"{option} must be a whole number of at least {low}, not {value!r}")
+
+
 def _check_count(option, value, method):
-    if not isinstance(value, int) or value < 0:
+    if not isinstance(value, Integral) or value < 0:
         raise ValueError(f"{option} must be a number of solutions for the method {method!r}, not {value!r}")
 
 
+def _check_numbers(options, island, **limits):
+    """Check several options of an island. ``limits`` are those of ``check_number``, for each of them."""
+    for name, (low, high) in limits.items():
+        check_number(f"{name} of {island}", getattr(options, name), low, high)
+
+
 def _check_positive(options, name):
-    value = getattr(options, name)
-    if not isinstance(value, int) or value < 1:
-        raise ValueError(f"{name} of {options.island} must be a whole number of at least 1, not {value!r}")
+    check_whole(f"{name} of {options.island}", getattr(options, name), 1)
 
 
 def _check_hidden(options):
-    if any(size < 1 for size in options.hidden):
-        raise ValueError(f"every hidden layer of {options.island} needs at least 1 value")
+    if not isinstance(options.hidden, Sequence):
+        raise ValueError(f"hidden of {options.island} must be a size for each layer, not {options.hidden!r}")
+    for size in options.hidden:
+        check_whole(f"every hidden layer of {options.island}", size, 1)
 
 
 @dataclass
@@ -69,14 +96,33 @@ class ThrustOptions:
         ):
             if (method == "equation") != (value is None):
                 raise ValueError(f"{name} must be None if its method is 'equation', and be given otherwise")
-        if "equation" in (self.method, self.mass_flow_method) and not (self.isp > 0 and self.power > 0):
-            raise ValueError("the equations for thrust and mass flow need a positive isp and power")
-        if self.mass_flow_method == "equation" and not self.full_thrust > 0:
-            raise ValueError("the equation for the mass flow needs an engine with thrust")
         if (self.method == "variable") != isinstance(self.thrust, Sequence):
             raise ValueError("thrust must be a lowest and highest value for variable thrust, and one number otherwise")
+        self._check_numbers()
+        if self.mass_flow_method == "equation" and not self.full_thrust > 0:
+            raise ValueError("the equation for the mass flow needs an engine with thrust")
         if self.force_revolutions:
             raise NotImplementedError("forced revolutions around the Sun are not supported")
+
+    def _check_numbers(self):
+        for name in ("mass", "isp", "power"):
+            check_number(f"{name} of the spacecraft", getattr(self, name), above=0)
+        if self.method == "variable":
+            if len(self.thrust) != 2 or self.thrust[0] > self.thrust[1]:
+                raise ValueError(f"variable thrust must be its lowest and highest value, not {self.thrust!r}")
+            for thrust in self.thrust:
+                check_number("thrust", thrust, 0)
+        elif self.thrust is not None:
+            check_number("thrust", self.thrust, 0)
+        if self.mass_flow is not None:
+            check_number("mass_flow", self.mass_flow, 0)
+        check_whole("segments", self.segments, 1)
+        if self.engines is not None:  # only flybys need these two, see ``validate_for_flybys``
+            check_whole("engines", self.engines, 0)
+        if self.duty_cycle is not None:
+            check_number("duty_cycle", self.duty_cycle, 0, 1)
+        for name in ("launch_dv_radial", "launch_dv_tangential"):
+            check_number(name, getattr(self, name))
 
     @property
     def full_thrust(self) -> float:
@@ -94,10 +140,8 @@ class ThrustOptions:
 
     def validate_for_flybys(self):
         """The velocity change before a flyby depends on these."""
-        if not self.duty_cycle:
-            raise ValueError("the duty cycle of the engines must be given")
-        if not self.engines:
-            raise ValueError("the number of engines must be given")
+        check_number("duty_cycle", self.duty_cycle, 0, 1, above=0)
+        check_whole("engines", self.engines, 1)
 
 
 @dataclass
@@ -121,6 +165,19 @@ class CostOptions:
     time_weight: float = 0  # of the difference from the wanted time of flight
     time_tolerance: float = 3.5  # [TU]
     control_step: float = 0.005  # step for shrinking flyby controls to the unit circle
+
+    def __post_init__(self):
+        self.validate()
+
+    def validate(self):
+        """Raise ValueError for settings that cannot work."""
+        gaps = "radius", "angle", "radial_velocity", "tangential_velocity"
+        for name in (*gaps, "time"):
+            check_number(f"{name}_tolerance", getattr(self, f"{name}_tolerance"), above=0)
+            check_number(f"{name}_weight", getattr(self, f"{name}_weight"), 0)
+        check_number("control_step", self.control_step, above=0)
+        if not any(getattr(self, f"{name}_weight") for name in gaps):
+            raise ValueError("at least one gap needs a weight above 0. Otherwise every trajectory counts as closed")
 
 
 @dataclass
@@ -154,6 +211,13 @@ class GAOptions:
             self.generation_method,
             ("tournament", "total_random_replacement", "natural_selection", "thresholding", "weighted_random"),
         )
+        for name, least in (("population", 2), ("generations", 1), ("tournament_size", 1), ("elite", 0)):
+            check_whole(f"{name} of GA", getattr(self, name), least)
+        for name in ("cross_points", "keep"):
+            check_whole(f"{name} of GA", getattr(self, name), 0)
+        chance = 0, 1
+        _check_numbers(self, "GA", crossover_probability=chance, mutation_probability=chance)
+        check_number("threshold of GA", self.threshold)
         if self.elite >= self.population:
             raise ValueError("the elite of GA must be smaller than its population")
         if self.generation_method in ("natural_selection", "weighted_random"):
@@ -161,8 +225,7 @@ class GAOptions:
                 raise ValueError("keep of GA must be at least 1 and leave room for the elite in the population")
         check_choice("GA weight", self.weight, ("cost", "rank"))
         check_choice("GA mating method", self.mating_method, ("random_crossover", "uniform_crossover", "blending"))
-        if self.out_of_bounds < 0:
-            raise ValueError("out_of_bounds of GA cannot be negative")
+        check_number("out_of_bounds of GA", self.out_of_bounds, 0)
 
 
 @dataclass
@@ -189,14 +252,22 @@ class DEOptions:
 
     def validate(self):
         """Raise ValueError for settings that cannot work."""
-        if self.population < 4:
-            raise ValueError("DE needs a population of at least 4: it combines four different members")
+        check_whole("population of DE", self.population, 4)  # it combines four different members
+        for name in ("generations", "tournament_size"):
+            check_whole(f"{name} of DE", getattr(self, name), 1)
+        check_number("crossover_probability of DE", self.crossover_probability, 0, 1)
         check_choice("DE base method", self.base_method, ("random_best_blend", "random", "best_so_far"))
         check_choice("DE scale method", self.scale_method, ("jitter", "dither", "constant"))
         if (self.scale_method == "constant") == isinstance(self.scale, Sequence):
             raise ValueError("scale of DE must be one number for the scale method 'constant', and a range otherwise")
+        for scale in self.scale if isinstance(self.scale, Sequence) else [self.scale]:
+            check_number("scale of DE", scale)
+        if isinstance(self.scale, Sequence) and (len(self.scale) != 2 or self.scale[0] > self.scale[1]):
+            raise ValueError(f"the range scale of DE must be its lowest and highest value, not {self.scale!r}")
         check_choice("DE survival method", self.survival_method, ("tournament", "natural_selection", "weighted_random"))
         check_choice("DE weight", self.weight, ("cost", "rank"))
+        if self.survival_method == "tournament" and self.tournament_size >= 2 * self.population:
+            raise ValueError("tournament_size of DE must be smaller than its members and trials together")
 
 
 @dataclass
@@ -220,10 +291,13 @@ class PSOOptions:
 
     def validate(self):
         """Raise ValueError for settings that cannot work."""
-        if self.population < 2 or self.informants < 1:
-            raise ValueError("PSO needs at least 2 bees and 1 informant")
-        if self.final_own_confidence is not None and not 0 <= self.final_own_confidence <= 1:
-            raise ValueError("final_own_confidence of PSO must lie between 0 and 1")
+        for name, least in (("population", 2), ("steps", 1), ("informants", 1)):
+            check_whole(f"{name} of PSO", getattr(self, name), least)
+        check_number("max_velocity of PSO", self.max_velocity, above=0)
+        confidence = 0, 1
+        _check_numbers(self, "PSO", own_confidence=confidence, others_confidence=confidence)
+        if self.final_own_confidence is not None:
+            check_number("final_own_confidence of PSO", self.final_own_confidence, 0, 1)
 
 
 @dataclass
@@ -258,8 +332,8 @@ class MBHOptions:
             _check_positive(self, name)
         for name in ("feasibility_percent", "perturbation_percent", "feasibility_tolerance"):
             values = getattr(self, name)
-            if any(value < 0 for value in (values if isinstance(values, Sequence) else [values])):
-                raise ValueError(f"{name} of MBH cannot be negative")
+            for value in values if isinstance(values, Sequence) else [values]:
+                check_number(f"{name} of MBH", value, 0)
 
 
 @dataclass
@@ -292,14 +366,13 @@ class LMOptions:
         """Raise ValueError for settings that cannot work."""
         for name in ("searches", "steps", "candidates", "patience", "longest"):
             _check_positive(self, name)
-        if self.turn_rate is not None and self.turn_rate < 0:
-            raise ValueError(f"turn_rate of {self.island} cannot be negative")
-        if not self.damping > 0:
-            raise ValueError(f"damping of {self.island} must be positive")
+        if self.turn_rate is not None:
+            check_number(f"turn_rate of {self.island}", self.turn_rate, 0)
+        check_number(f"damping of {self.island}", self.damping, above=0)
         if not 0 <= self.least_progress < 1:
             raise ValueError(f"least_progress of {self.island} must be at least 0 and less than 1")
-        if not isinstance(self.hops, int) or min(self.hops, self.hop_size, self.good_enough) < 0:
-            raise ValueError(f"hops, hop_size and good_enough of {self.island} cannot be negative")
+        check_whole(f"hops of {self.island}", self.hops, 0)
+        _check_numbers(self, self.island, hop_size=(0, math.inf), good_enough=(0, math.inf))
 
     @property
     def island(self):
@@ -320,11 +393,7 @@ class PropellantOptions:
     def validate(self):
         """Raise ValueError for settings that cannot work."""
         for name in ("starts", "choices"):
-            value = getattr(self, name)
-            if not isinstance(value, int) or value < 1:
-                raise ValueError(
-                    f"{name} of the propellant options must be a whole number of at least 1, not {value!r}"
-                )
+            check_whole(f"{name} of the propellant options", getattr(self, name), 1)
 
 
 @dataclass
@@ -349,10 +418,10 @@ class SurrogateOptions(LMOptions):
         super().validate()
         for name in ("copies", "epochs"):
             _check_positive(self, name)
+        check_whole("pool of SURROGATE", self.pool, 1)
         if self.pool < self.candidates:
             raise ValueError("the pool of SURROGATE must hold at least its candidates")
-        if not 0 <= self.unguided <= 1:
-            raise ValueError("unguided of SURROGATE must lie between 0 and 1")
+        check_number("unguided of SURROGATE", self.unguided, 0, 1)
         _check_hidden(self)
 
     @property
@@ -382,8 +451,7 @@ class GenerativeOptions(LMOptions):
         _check_positive(self, "training")
         if not isinstance(self.trained, bool):
             raise ValueError(f"trained of GENERATIVE must be True or False, not {self.trained!r}")
-        if not 0 <= self.learned <= 1:
-            raise ValueError("learned of GENERATIVE must lie between 0 and 1")
+        check_number("learned of GENERATIVE", self.learned, 0, 1)
         _check_hidden(self)
 
     @property
@@ -436,6 +504,9 @@ class IslandOptions:
 
     def validate(self):
         """Raise ValueError for settings that cannot work."""
+        check_whole("migrations", self.migrations, 0)
+        if not self.algorithms:
+            raise ValueError("there must be at least one algorithm")
         for name in self.algorithms:
             check_choice("algorithm", name, ("GA", "DE", "PSO", "MBH", "LM", "SURROGATE", "GENERATIVE"))
         count = len(self.algorithms)
@@ -461,5 +532,7 @@ class IslandOptions:
                 _check_count("share", self.share[i], selection)
             if replacement in ("best_n", "random_n"):
                 _check_count("receive", self.receive[i], replacement)
-            if replacement == "threshold_percent" and not 0 <= self.receive[i] <= 1:
-                raise ValueError("receive must lie between 0 and 1 for the replacement method 'threshold_percent'")
+            check_number("share", self.share[i], 0)
+            check_number("receive", self.receive[i], 0)
+            if replacement == "threshold_percent":
+                check_number("receive for the replacement method 'threshold_percent'", self.receive[i], 0, 1)

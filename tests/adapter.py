@@ -42,7 +42,7 @@ from mgalt_stops.islands.sharing import BestSolutions, choose_offer, empty_offer
 from mgalt_stops.learning import encoding, legs, network, regression
 from mgalt_stops.learning.experience import Experience
 from mgalt_stops.learning.flow import Flow
-from mgalt_stops.missions import MISSIONS, get_mission
+from mgalt_stops.missions import MISSIONS, get_mission, load_mission  # noqa: F401  (one is used by tests)
 from mgalt_stops.monitoring import LivePage, TerminalView, can_rewrite_lines, combine  # noqa: F401
 from mgalt_stops.monitoring.tracker import Tracker, clock_time  # noqa: F401
 from mgalt_stops.numerics.threads import map_as_finished
@@ -1428,6 +1428,47 @@ def scores_of(mission, gaps, burned, cost=None):
     rest = [0.0] * (mission.legs - 1)
     results = [_made_up(mission, [g, *rest], [b, *rest], cost) for g, b in zip(gaps, burned, strict=True)]
     return mission.problem.scores(results)[0]
+
+
+def is_closed(mission, gap, burned, cost=None):
+    """Whether a trajectory counts as closed whose first leg misses by ``gap`` tolerances and burns ``burned``."""
+    rest = [0.0] * (mission.legs - 1)
+    return mission.problem.is_closed(_made_up(mission, [gap, *rest], [burned, *rest], cost))
+
+
+def best_first(mission, gaps, burned):
+    """Order in which the second stage takes trajectories, and which of them close with small gaps."""
+    rest = [0.0] * (mission.legs - 1)
+    results = [_made_up(mission, [g, *rest], [b, *rest], None) for g, b in zip(gaps, burned, strict=True)]
+    return propellant._best_first(mission.problem, results)
+
+
+def gap_cost(mission, member):
+    return mission.problem.gap_costs([problem_module.evaluate(mission.problem, np.array(member))])[0]
+
+
+def edge_of_the_tolerances(mission, member):
+    """A member near a closed one that only just closes."""
+    change = 1e-3 * (mission.high - mission.low) * np.where(member > (mission.high + mission.low) / 2, -1, 1)
+    near, far = 0.0, 1.0
+    while gap_cost(mission, member + far * change) <= 1:
+        far *= 2
+    for _ in range(30):
+        middle = (near + far) / 2
+        near, far = (middle, far) if gap_cost(mission, member + middle * change) <= 1 else (near, middle)
+    return member + near * change
+
+
+def kept_by_second_stage(mission, member, monkeypatch):
+    """Cost of the gaps of the trajectory that SLSQP has kept, before its gaps are closed again."""
+    problem = mission.problem
+    near = propellant._Neighbourhood(problem, problem.setup, problem.space.low, problem.space.high, member)
+    near.close()
+    before = near.point.propellant
+    monkeypatch.setattr(near, "close", lambda: None)
+    near.save_propellant()
+    assert near.point.propellant < before
+    return near.point.gap_cost
 
 
 def leg_scores_of(mission, gaps, burned):

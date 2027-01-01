@@ -23,7 +23,7 @@ import numpy as np
 from mgalt_stops.ephemeris.constants import AU, SECONDS_PER_DAY, TU_DAYS
 from mgalt_stops.numerics.compiled import compiled
 from mgalt_stops.solvers.engine import power_share
-from mgalt_stops.solvers.setup import FORWARD_ONLY, INDIRECT, LT_INDIRECT, MU, SEGMENTED, TU, force
+from mgalt_stops.solvers.setup import INDIRECT, LT_INDIRECT, MU, SEGMENTED, TU, force
 
 KMS = TU / AU  # km/s in DU/TU
 CIRCUMSTANCES, CHOICES = 13, 10  # numbers for each leg
@@ -222,8 +222,7 @@ def steer(problem, rng, members, draw) -> np.ndarray:
     members = members.copy()
     mass = np.full(len(members), setup.mass)
     start = planet_places(setup.ephemeris, 0, members[:, 0])
-    if solver not in FORWARD_ONLY:
-        start = start._replace(velocity=start.velocity + setup.launch_dv * KMS)
+    start = start._replace(velocity=start.velocity + setup.launch_dv * KMS)
     for leg in range(layout.legs):
         days = members[:, layout.time_of_flight(leg)]
         planet = planet_places(setup.ephemeris, leg + 1, members[:, layout.departure(leg)] + days)

@@ -176,8 +176,8 @@ def test_velocity_change_before_a_flyby_uses_the_thrust_there(mission):
         ({"mass_flow": 2e-5}, "mass_flow must be None"),
         ({"method": "constant"}, "thrust must be None"),
         ({"mass_flow_method": "constant"}, "mass_flow must be None"),
-        ({"isp": 0}, "positive isp"),
-        ({"power": 0}, "positive isp and power"),
+        ({"isp": 0}, "isp of the spacecraft must be a number above 0"),
+        ({"power": 0}, "power of the spacecraft must be a number above 0"),
         ({"method": "constant", "thrust": 0}, "needs an engine"),
     ],
 )

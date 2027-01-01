@@ -8,7 +8,7 @@ from mgalt_stops.config import Mission
 from mgalt_stops.ephemeris.dates import to_jd
 from mgalt_stops.ephemeris.tables import Ephemeris
 from mgalt_stops.solvers.layout import GeneLayout
-from mgalt_stops.solvers.setup import DIRECT, LT_INDIRECT, SEGMENTED
+from mgalt_stops.solvers.setup import LT_INDIRECT, SEGMENTED
 
 # Thrust angles that Thruster Angle Pruning allows on the way to an outer planet, from the local horizontal [deg]. From
 # section 4.2 of the thesis, which found them with trajectories to Mars, Jupiter, Saturn and Mercury. It measures them
@@ -36,8 +36,6 @@ class SearchSpace:
 def search_space(mission: Mission, ephemeris: Ephemeris) -> SearchSpace:
     """Limits from the launch window, the times of flight and the solver's steering variables."""
     direct = mission.solver in SEGMENTED
-    if mission.solver == DIRECT and mission.thrust.segments % 2:
-        raise ValueError(f"the solver {DIRECT} needs an even number of segments")
 
     costates = 3 if mission.solver == LT_INDIRECT else 6
     layout = GeneLayout(mission.legs, 2 * mission.thrust.segments if direct else costates, mission.both_flyby_sides)

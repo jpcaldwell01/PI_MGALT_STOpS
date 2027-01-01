@@ -34,6 +34,22 @@ def test_a_flight_that_burns_more_than_its_mass_is_not_closed(mission):
     assert scores[0] >= 1
 
 
+@pytest.mark.parametrize("goal", ["cost", "propellant"])
+def test_a_trajectory_is_closed_up_to_the_tolerances(mission, goal):
+    """A gap of one tolerance costs 1, which is the limit. What it burns only counts from the whole mass on."""
+    m = adapter.change_goal(propellant_mission(mission), goal)
+    assert adapter.is_closed(m, gap=0.999, burned=0.1)
+    assert not adapter.is_closed(m, gap=1.001, burned=0.1)
+    assert adapter.is_closed(m, gap=CLOSED, burned=0.999)
+    assert not adapter.is_closed(m, gap=CLOSED, burned=1.0)
+
+
+def test_flight_time_does_not_count_for_closing(mission):
+    m = propellant_mission(mission, "lt_indirect")
+    assert adapter.is_closed(m, gap=0.999, burned=0.1, cost=50.0)
+    assert not adapter.is_closed(m, gap=1.001, burned=0.1, cost=50.0)
+
+
 def test_difference_from_the_wanted_flight_time_does_not_open_a_trajectory(mission):
     """The cost of the forward shooting solvers counts it too, and so can be above 1 for arcs that meet."""
     m = propellant_mission(mission, "lt_indirect")
@@ -51,6 +67,32 @@ def test_legs_follow_the_same_order(mission):
 def test_goal_cost_scores_are_the_costs(mission):
     m = adapter.set_algorithms(mission("direct_2_flow"), islands=("LM",))
     assert adapter.scores_of(m, [CLOSED, OPEN], [0.5, 0.1]) == pytest.approx([0, OPEN**2])
+
+
+def test_small_gaps_come_before_less_propellant(mission):
+    """A flight at the edge of the tolerances saves propellant that it would need to really arrive."""
+    m = propellant_mission(mission)
+    gaps, burned = [0.99, 0.05, 0.2, 0.01, OPEN], [0.10, 0.14, 0.12, 0.15, 0.05]
+    order, accurate = adapter.best_first(m, gaps, burned)
+    assert list(order) == [1, 3, 0, 2, 4]
+    assert list(accurate) == [False, True, False, True, False]
+
+
+def test_second_stage_closes_what_only_just_closes(mission):
+    """Members at the edge of the tolerances burn less than is possible with small gaps, but are not the result."""
+    m = propellant_mission(mission, Npop=10, Ngen=60)
+    member = adapter.run_island(m, "LM").members[0]
+    edge = adapter.edge_of_the_tolerances(m, member)
+    assert 0.5 < adapter.gap_cost(m, edge) <= 1
+    improved, _ = adapter.save_propellant(m, edge[None])
+    assert adapter.gap_cost(m, improved[0]) < 0.01
+
+
+def test_steps_with_large_gaps_do_not_count(mission, monkeypatch):
+    """SLSQP passes through open trajectories that burn less. None of them may be kept."""
+    m = propellant_mission(mission, Npop=10, Ngen=60)
+    member = adapter.run_island(m, "LM").members[0]
+    assert adapter.kept_by_second_stage(m, member, monkeypatch) < 0.01
 
 
 @pytest.mark.parametrize("island", ["GA", "DE", "PSO", "MBH", "LM", "SURROGATE", "GENERATIVE"])

@@ -40,8 +40,8 @@ class RunResult:
     """What ``optimize`` returns: the best trajectory, and what every island found in every round."""
 
     problem: Problem
-    # The cheapest trajectory of the last migration. With the goal 'propellant', the closed one that burns least of all
-    # that were found, or the cheapest if none is closed
+    # The cheapest trajectory of all rounds. With the goal 'propellant', the closed one that burns least, or the
+    # cheapest if none is closed. Those that only just close come behind those whose arcs meet well
     best: Evaluation
     islands: list[list[IslandResult]]  # by [migration][island]
     seconds: float
@@ -95,11 +95,10 @@ def optimize(
         )
 
     closed = evaluations = 0
-    last = results[-1]
-    winner = last[np.argmin([island.costs[0] for island in last])]
+    everything = [island for migration in reversed(results) for island in migration]  # the last round counts in a draw
+    winner = everything[np.argmin([island.costs[0] for island in everything])]
     members = winner.members[:1]
     if mission.goal == "propellant":
-        everything = [island for migration in results for island in migration]
         members, closed, evaluations = least_propellant(problem, everything, on_progress)
     found = [evaluate_with_trajectory(problem, member) for member in members]
     return RunResult(problem, found[0], results, time.perf_counter() - start, found[:closed], evaluations)

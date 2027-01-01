@@ -67,6 +67,20 @@ def test_clusters_of_the_dates_of_a_search(mission, monkeypatch, name):
     assert_same_as_reference(seen[0])
 
 
+@pytest.mark.parametrize("size, counts", [(19, False), (21, True)])
+def test_a_cluster_needs_a_tenth_of_the_members(mission, size, counts):
+    """200 members on a line, far apart but for the first ``size``."""
+    m = adapter.set_algorithms(mission("indirect_1"), migrations=1)
+    space = m.problem.space
+    columns = space.layout.dates[: m.legs + 1]
+    dates = space.low[columns] + 20.0 * np.arange(200)[:, None]
+    dates[:size] = space.low[columns] + 3 + 0.01 * np.arange(size)[:, None]
+    adapter.prune_to_clusters(m.problem, dates)
+    assert m.problem.clusters_found == counts
+    first = space.pruned_low[columns] - space.low[columns]
+    assert first == pytest.approx(3) if counts else (space.pruned_low[columns] <= space.low[columns]).all()
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="measures the memory as Linux reports it")
 @pytest.mark.parametrize("places", [81_000, 500])
 def test_memory_for_the_points_of_a_long_run(places):

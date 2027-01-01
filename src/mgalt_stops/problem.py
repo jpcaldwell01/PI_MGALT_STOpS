@@ -41,7 +41,11 @@ class Problem:
     def is_closed(self, evaluation: Evaluation) -> bool:
         """Whether the arcs of a trajectory meet within the tolerances: their gaps cost at most 1, whatever the
         difference from the wanted flight times costs. If it burns more than its mass, it does not count either."""
-        return bool(_gap_costs(self.setup, [evaluation])[0].sum() <= 1 and evaluation.propellant < 1)
+        return bool(self.gap_costs([evaluation])[0] <= 1 and evaluation.propellant < 1)
+
+    def gap_costs(self, results: Sequence[Evaluation]) -> np.ndarray:
+        """Costs of the gaps of each trajectory (members,), without the part for the flight times."""
+        return _gap_costs(self.setup, results).sum(axis=1)
 
     def scores(self, results: Sequence[Evaluation]) -> tuple[np.ndarray, np.ndarray]:
         """What decides which trajectory is better: scores (members,) and leg scores (members, legs), best is lowest.

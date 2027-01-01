@@ -394,7 +394,7 @@ def test_optimization_with_other_ways_of_sharing(mission, selection, replacement
     [
         ("GA.gen_method", "magic", "magic"),
         ("GA.weight", "colour", "colour"),
-        ("GA.OB", -0.1, "negative"),
+        ("GA.OB", -0.1, "at least 0"),
         ("DE.sel_method", "magic", "magic"),
         ("DE.surv_method", "magic", "magic"),
         ("DE.weight", "colour", "colour"),
@@ -423,7 +423,7 @@ def test_ga_cannot_keep_more_than_there_are(mission, keep):
         ({"selection_method": ("random",)}, "one for each"),
         ({"share": 0.5}, "share must be a number of solutions"),
         ({"receive": 2.5}, "receive must be a number of solutions"),
-        ({"receive": 15, "replacement_method": "threshold_percent"}, "between 0 and 1"),
+        ({"receive": 15, "replacement_method": "threshold_percent"}, "from 0 to 1"),
     ],
 )
 def test_wrong_ways_of_sharing_are_refused(changes, message):

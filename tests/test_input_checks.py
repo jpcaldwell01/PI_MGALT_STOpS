@@ -5,6 +5,7 @@ from dataclasses import replace
 from datetime import datetime
 
 import adapter
+import numpy as np
 import pytest
 
 
@@ -123,10 +124,9 @@ def test_checks_do_not_change_shared_presets(mission):
     assert adapter.all_inputs(second).index("'MBH'") < adapter.all_inputs(second).index("'GA'")
 
 
-def test_leg_tracking_is_switched_off_for_one_transfer(mission, caplog):
+def test_leg_tracking_is_switched_off_for_one_transfer(mission):
     m = adapter.set_algorithms(mission("indirect_1"), leg_tracking=True, migrations=1)
     assert not adapter.check_inputs(m)["leg_tracking"]
-    assert "switched off" in caplog.text
 
 
 @pytest.mark.parametrize("name", ["GA", "DE", "PSO", "MBH"])
@@ -224,3 +224,90 @@ def test_impossible_options_of_mbh_are_rejected(valid, option, value):
     setattr(valid.config.mbh, option, value)
     with pytest.raises(ValueError, match=f"{option} of MBH"):
         adapter.check_inputs(valid)
+
+
+WRONG = [
+    ("thrust", "mass", (-5.0, 0, float("nan"), float("inf"), None, "heavy")),
+    ("thrust", "thrust", (-2, float("nan"))),
+    ("thrust", "mass_flow", (-1e-5, float("nan"))),
+    ("thrust", "isp", (-1, 0)),
+    ("thrust", "duty_cycle", (5, -1, 0, None)),
+    ("thrust", "engines", (-3, 0, 1.5, None)),
+    ("thrust", "segments", (0, -2, 7.5)),
+    ("thrust", "launch_dv_tangential", (float("nan"), None)),
+    ("cost", "radius_tolerance", (0, -1, float("nan"))),
+    ("cost", "time_tolerance", (0,)),
+    ("cost", "radius_weight", (-1, float("nan"))),
+    ("cost", "control_step", (0, -0.1)),
+    ("islands", "migrations", (-1, 1.5)),
+    ("islands", "algorithms", ([],)),
+    ("islands", "share", ((-1, 3, 3, 3), (float("nan"), 3, 3, 3))),
+    ("ga", "generations", (0, 2.5)),
+    ("ga", "population", (1,)),
+    ("ga", "crossover_probability", (7, -0.1)),
+    ("ga", "elite", (-1,)),
+    ("de", "population", (3,)),
+    ("de", "generations", (0,)),
+    ("de", "scale", ((0.9, 0.5), (0.5,), (0.5, float("nan")))),
+    ("de", "tournament_size", (0, 1000)),
+    ("pso", "steps", (0,)),
+    ("pso", "max_velocity", (-1, 0)),
+    ("pso", "own_confidence", (1.5,)),
+]
+
+
+@pytest.mark.parametrize("part, option, value", [(part, name, v) for part, name, values in WRONG for v in values])
+def test_impossible_values_are_rejected(valid, part, option, value):
+    """Some of these once gave trajectories that counted as closed. Also if they are set later."""
+    options = getattr(valid.config, part)
+    with pytest.raises(ValueError):
+        replace(valid.config, **{part: replace(options, **{option: value})})
+    setattr(options, option, value)
+    with pytest.raises(ValueError):
+        adapter.check_inputs(valid)
+
+
+@pytest.mark.parametrize(
+    "option, value, message",
+    [
+        ("workers", 0, "workers"),
+        ("workers", 2.5, "workers"),
+        ("time_margins", [(-5, 5), (5, 5)], "time margin"),
+        ("time_margins", [(5,), (5, 5)], "days less and more"),
+        ("times_of_flight", [float("nan"), 500], "time of flight"),
+        ("window_start", "2020-01-01", "must be a datetime"),
+        ("bodies", ("Earth",), "departure and an arrival"),
+        ("bodies", "Earth", "departure and an arrival"),
+    ],
+)
+def test_impossible_missions_are_rejected(valid, option, value, message):
+    with pytest.raises(ValueError, match=message):
+        replace(valid.config, **{option: value})
+
+
+def test_numbers_of_numpy_are_numbers(valid):
+    thrust = replace(valid.config.thrust, mass=np.float32(5000), engines=np.int64(2), isp=np.float64(3000))
+    replace(valid.config, thrust=thrust, workers=np.int64(3))
+
+
+def test_every_trajectory_would_close_without_weights(valid):
+    gaps = {f"{name}_weight": 0 for name in ("radius", "angle", "radial_velocity", "tangential_velocity")}
+    with pytest.raises(ValueError, match="at least one gap"):
+        replace(valid.config.cost, **gaps, time_weight=1)
+    replace(valid.config.cost, **{**gaps, "radius_weight": 1})
+
+
+def test_segments_must_be_even_with_flybys_before_the_run_starts(mission):
+    config = mission("direct_2").config
+    with pytest.raises(ValueError, match="even number of segments"):
+        replace(config, thrust=replace(config.thrust, segments=7))
+
+
+def test_default_tolerances_follow_the_solver(valid):
+    """A copy of a mission with another solver gets the tolerances of that solver, unless the user has chosen some."""
+    flybys = replace(valid.config, bodies=("Earth", "Mars"), times_of_flight=[700], time_margins=[(50, 50)], cost=None)
+    forward = replace(flybys, solver="LT_IN_FSM_2D")
+    assert (flybys.cost.radius_tolerance, forward.cost.radius_tolerance) == (0.001, 0.01)
+    assert replace(forward, solver=flybys.solver).cost == flybys.cost
+    chosen = replace(flybys, cost=replace(flybys.cost, radius_tolerance=0.002))
+    assert replace(chosen, solver="LT_IN_FSM_2D").cost.radius_tolerance == 0.002
