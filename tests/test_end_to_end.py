@@ -43,3 +43,9 @@ def test_complete_run_with_one_transfer(mission, monkeypatch, capsys):
     best = adapter.run_program("main", m, monkeypatch)
     assert np.isfinite(best).all()
     assert "Optimization Complete" in capsys.readouterr().out
+
+
+def test_run_with_the_other_islands(mission, monkeypatch, capsys):
+    """The plot of the leg costs has a color for each of them."""
+    adapter.run_program("main", adapter.set_algorithms(mission("indirect_2"), islands=("LM", "SURROGATE")), monkeypatch)
+    assert "Optimization Complete" in capsys.readouterr().out
