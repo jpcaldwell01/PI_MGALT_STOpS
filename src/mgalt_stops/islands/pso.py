@@ -42,12 +42,27 @@ def run_pso(run: IslandRun) -> IslandResult:
         problem.best_legs.remember(swarm.positions, leg_costs)
         run.report_generation(step + 1, options.steps, costs)
         best.update(costs, swarm.positions, leg_costs)
-        move(problem, run.rng, swarm)
+        move(problem, run.rng, swarm, own_confidence(options, step))
     return run.finish(best)
 
 
-def move(problem, rng, swarm):
-    """Pull every bee towards its own best position and the best one of its informants."""
+def own_confidence(options, step):
+    """Share of its velocity that a bee keeps in the move after a step, counted from 0.
+
+    Falls in a straight line from ``own_confidence`` to ``final_own_confidence``, which it reaches in the last move
+    that leads to an evaluation. Each round starts with a new swarm, so it starts at the top again.
+    """
+    if options.final_own_confidence is None:
+        return options.own_confidence
+    share = min(1, step / max(1, options.steps - 2))
+    return options.own_confidence + share * (options.final_own_confidence - options.own_confidence)
+
+
+def move(problem, rng, swarm, confidence):
+    """Pull every bee towards its own best position and the best one of its informants.
+
+    ``confidence`` is the share of its velocity that it keeps.
+    """
     options, (low, high) = problem.mission.pso, problem.space.limits
     fastest = options.max_velocity * (high - low)
     pull = options.others_confidence
@@ -60,7 +75,7 @@ def move(problem, rng, swarm):
 
         position = swarm.positions[bee]
         velocity = (
-            options.own_confidence * swarm.velocities[bee]
+            confidence * swarm.velocities[bee]
             + rng.random() * pull * (swarm.own_best[bee] - position)
             + rng.random() * pull * (swarm.known_best[bee] - position)
         )

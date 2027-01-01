@@ -154,6 +154,7 @@ _ALGORITHMS = {
             "vmax": "max_velocity",
             "K": "informants",
             "cl": "own_confidence",
+            "cl_end": "final_own_confidence",
             "cmax": "others_confidence",
         },
     ),
@@ -949,6 +950,11 @@ def ga_crossover(mission, parent1, parent2):
     return ga.crossover(mission.config.ga, new_rng(), np.array(parent1, dtype=float), np.array(parent2, dtype=float))
 
 
+def pso_confidences(mission):
+    """Confidence of the bees in their own velocity in every move of a round that leads to an evaluation."""
+    return [pso.own_confidence(mission.config.pso, step) for step in range(mission.config.pso.steps - 1)]
+
+
 def pso_informants(mission, bee):
     options = mission.config.pso
     return pso._informants(new_rng(), bee, options.population, options.informants)
@@ -972,7 +978,7 @@ def pso_shared(mission, costs_by_step):
     for costs in costs_by_step:
         positions.append(swarm.positions.copy())
         swarm.remember(np.array(costs, dtype=float))
-        pso.move(mission.problem, new_rng(), swarm)
+        pso.move(mission.problem, new_rng(), swarm, mission.config.pso.own_confidence)
     return np.array(positions), swarm.known_best, swarm.known_best_costs
 
 
@@ -1010,7 +1016,7 @@ def de_trials(mission, members):
 def pso_moved(mission):
     """Positions of a new swarm after one move."""
     swarm = pso.Swarm(mission.problem, new_rng())
-    pso.move(mission.problem, new_rng(), swarm)
+    pso.move(mission.problem, new_rng(), swarm, mission.config.pso.own_confidence)
     return swarm.positions
 
 
