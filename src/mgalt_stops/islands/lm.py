@@ -297,7 +297,7 @@ def bounded_step(values, gaps, slopes, damping, unlimited=False):
     for _ in range(TRIES):
         moving = np.where(stopped[:, None], 0, slopes)
         rest = gaps + _times(slopes, np.where(stopped, change, 0))
-        weights = np.linalg.solve(moving @ np.swapaxes(moving, 1, 2) + diagonal, rest[:, :, None])
+        weights = _solve(moving @ np.swapaxes(moving, 1, 2) + diagonal, rest[:, :, None])
         change = np.where(stopped, change, -(np.swapaxes(moving, 1, 2) @ weights)[:, :, 0])
         beyond = ~stopped & ~unlimited & ((values + change < 0) | (values + change > 1))
         if not beyond.any():
@@ -306,6 +306,19 @@ def bounded_step(values, gaps, slopes, damping, unlimited=False):
         stopped |= beyond
     change = np.where(unlimited, change, np.clip(values + change, 0, 1) - values)
     return change, np.sum(gaps**2, axis=1) - np.sum((gaps + _times(slopes, change)) ** 2, axis=1)
+
+
+def _solve(matrices, right):
+    """Solve a set of symmetric systems.
+
+    Some have no unique solution if gaps depend on each other and nothing damps, and failed integrations can make the
+    numbers too large. The first get their shortest solution, and the others none: 0.
+    """
+    try:
+        solutions = np.linalg.solve(matrices, right)
+    except np.linalg.LinAlgError:  # raised for all systems if one is singular
+        solutions = np.linalg.pinv(np.nan_to_num(matrices), hermitian=True) @ right
+    return np.where(np.isfinite(solutions), solutions, 0)
 
 
 def _times(matrices, vectors):

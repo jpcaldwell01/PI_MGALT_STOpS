@@ -94,6 +94,13 @@ def test_more_damping_means_shorter_steps():
     assert lengths[0] > 1.5 * lengths[1] > 30 * lengths[2] > 0
 
 
+@pytest.mark.parametrize("size", [1, 1e150, 1e200])
+def test_step_of_equal_gaps_without_damping(size):
+    """Equal rows make the equations singular. Failed integrations can lead to them, and to very large derivatives."""
+    change, _ = adapter.lm_step([0.5, 0.5, 0.5], [0.1, 0.1], size * np.ones((2, 3)), 0)
+    np.testing.assert_allclose(change, -0.1 / 3 / size, atol=1e-12)
+
+
 def test_step_without_derivatives_goes_nowhere():
     change, predicted = adapter.lm_step([0.5, 0.5], [0, 0], np.zeros((2, 2)), 0)
     assert (change == 0).all() and predicted == 0
