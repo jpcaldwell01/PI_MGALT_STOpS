@@ -118,7 +118,6 @@ def save_propellant(
 
 
 def _progress(problem, results, steps, evaluations):
-    """The state of the second stage for ``on_progress``. The best score is that of all trajectories so far."""
     options = problem.mission.islands
     scores, _ = problem.scores(results)
     best = int(np.argmin(scores))
@@ -279,7 +278,6 @@ class _Neighbourhood:
         return self.last
 
     def _solve(self, members, setup=None):
-        """Evaluate members (members, genes), and count them."""
         self.evaluations += len(members)
         return solve(self.problem.mission.solver, setup or self.setup, members)
 
