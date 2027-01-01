@@ -88,7 +88,7 @@ Propellant Mass Fraction: 37.14 percent
 
 **Cost.** Each leg is flown from both ends: forward from one planet and backward from the next, to a point in the middle.
 At a real flight both arcs meet there. The cost measures by how much they miss each other. It is 0 for a perfect match.
-It is **not** propellant or money.
+It is **not** propellant or money. (The `LT` solvers fly forward only and compare the end with the target planet.)
 
 **Closed.** The trajectory is closed if its gaps cost at most 1 together. Then no gap is larger than its tolerance:
 
@@ -96,6 +96,8 @@ It is **not** propellant or money.
 | --- | ---: | ---: | ---: |
 | `MGALT_...`, with flybys | 0.001 DU (150,000 km) | 0.05 deg | 0.001 DU/TU (0.03 km/s) each |
 | `LT_...`, single leg | 0.01 DU (1.5 million km) | 0.1 deg | 0.01 DU/TU (0.3 km/s) each |
+
+1 DU is the mean distance of the Earth from the Sun, and 1 DU/TU its speed, see [the units](docs/model.md).
 
 If the report says **NOT CLOSED**, the trajectory jumps in the middle and no spacecraft can fly it. Try another
 `--seed`, a longer search, a wider launch window or flight time, or a lighter spacecraft. The thesis of version 1.3 calls
