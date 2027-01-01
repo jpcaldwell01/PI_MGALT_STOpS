@@ -21,7 +21,7 @@ def gathered(rng, columns, count):
 
 @pytest.mark.parametrize("columns", [1, 2, 3, 4, 6])
 @pytest.mark.parametrize("kind", ["different", "repeated", "exactly at the radius"])
-def test_the_grid_finds_the_labels_of_scikit_learn(columns, kind):
+def test_ways_without_a_list_of_pairs_find_the_labels_of_scikit_learn(columns, kind):
     rng = np.random.default_rng([columns, len(kind)])
     for _ in range(8):
         dates = gathered(rng, columns, 400)
@@ -29,7 +29,9 @@ def test_the_grid_finds_the_labels_of_scikit_learn(columns, kind):
             dates = dates[rng.integers(0, len(dates), len(dates))]
         if kind == "exactly at the radius":
             dates = np.round(dates / 2.5) * 2.5
-        np.testing.assert_array_equal(clusters.grid(dates), clusters.all_pairs(dates))
+        expected = clusters.all_pairs(dates)
+        np.testing.assert_array_equal(clusters.grid(dates), expected)
+        np.testing.assert_array_equal(clusters.widest_first(dates), expected)
 
 
 def test_the_grid_finds_no_cluster_among_few_members():

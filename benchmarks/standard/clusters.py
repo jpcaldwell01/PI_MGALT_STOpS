@@ -1,6 +1,7 @@
 """Ways to find the clusters of cluster pruning. Each takes the dates and returns a label for each member, or boxes.
 
-``grid`` is the one to use: the labels of scikit-learn's DBSCAN, with memory for the members only.
+The package has ``find_clusters`` for this. ``grid`` finds the same labels in another way, to check it. Both need memory
+for the members only, and not for all pairs of neighbours as scikit-learn's DBSCAN does.
 """
 
 import math
@@ -11,6 +12,7 @@ from sklearn.cluster import DBSCAN
 from sklearn.neighbors import KDTree
 
 from mgalt_stops.islands.pruning import NEIGHBOURS, RADIUS, SMALLEST_SHARE
+from mgalt_stops.numerics.clusters import find_clusters
 
 
 def box(points, labels):
@@ -23,7 +25,7 @@ def box(points, labels):
     return len(large), inside.min(axis=0), inside.max(axis=0)
 
 
-# --- As it is now, and with fewer points ---
+# --- As it was until 2026-12-31, and with fewer points ---
 
 
 def all_pairs(points):
@@ -42,6 +44,18 @@ def unique_points(points):
 
 
 # --- DBSCAN without the list of pairs ---
+
+
+def package(points):
+    return find_clusters(points, RADIUS, NEIGHBOURS)
+
+
+def widest_first(points):
+    """``find_clusters`` only compares members that are close in the first date, so the one that differs most goes there.
+
+    The labels stay the same, because distances do not depend on the order of the dates.
+    """
+    return package(points[:, np.argsort(points.min(axis=0) - points.max(axis=0))])
 
 
 def chunks(points, size=256):
