@@ -140,9 +140,10 @@ def _engine_too_weak(problem):
     can, need = speed_changes(problem)
     if can >= need:
         return None
+    start, end = mission.bodies
     return (
         f"The engine is too weak. At full thrust all the time, the speed changes by {can:.1f} km/s in the longest "
-        f"flight that is allowed, and a flight from {mission.bodies[0]} to {mission.bodies[1]} needs about {need:.1f} km/s. "
+        f"flight that is allowed, and a flight from {start} to {end} needs about {need:.1f} km/s. "
         "Allow longer flights, or try more thrust or a lighter spacecraft."
     )
 
