@@ -126,3 +126,40 @@ def test_gap_in_the_report_is_that_of_the_arcs(mission):
     assert f"Largest gap: {distance * 1.496e8:,.0f} km" in adapter.report_of(m, member)
     m.config.cost = replace(m.config.cost, angle_weight=0)
     assert f"Largest gap: {abs(r1 - r2) * 1.496e8:,.0f} km" in adapter.report_of(m, member)
+
+
+def test_names_with_spaces_are_quoted(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    adapter.command_line(["new", "my trip.py"])
+    assert capsys.readouterr().out.endswith('mgalt-stops run "my trip.py"\n')
+    assert 'mgalt-stops run "my trip.py"\n' in (tmp_path / "my trip.py").read_text()
+    assert adapter.load_mission("my trip.py").legs == 1
+
+
+def test_report_says_if_the_engine_is_too_weak(starter, capsys):
+    """Then the limits that the search has run into say nothing. They could even ask for a shorter flight."""
+    starter.write_text(starter.read_text().replace("thrust=(0, 0.4)", "thrust=(0, 0.05)"))
+    adapter.command_line(["run", "my_mission.py", "--seed", "1", "--no-plots", "--quiet"])
+    report = capsys.readouterr().out
+    hints = report.partition("What Could Help")[2].partition("\n\n")[0]
+    assert "changes by 0.9 km/s" in hints and "needs about 5.6 km/s" in hints and hints.count("\n- ") == 1
+    assert "NOT A FLIGHT" in report
+
+
+@pytest.mark.parametrize("thrust, launch, weak", [(0.25, 0, True), (0.3, 0, False), (0.25, 2, False)])
+def test_engine_is_too_weak_only_if_no_flight_is_possible(starter, thrust, launch, weak):
+    """700 days to Mars. With 0.3 N it closes."""
+    text = starter.read_text().replace("(0, 0.4)", f"(0, {thrust})").replace("[(100, 100)]", "[(100, 200)]")
+    starter.write_text(text.replace("isp=3000,", f"isp=3000, launch_dv_tangential={launch},"))
+    can, need = adapter.speed_changes(adapter.load_mission(starter))
+    assert need == pytest.approx(5.6, abs=0.06) and (can < need) == weak
+
+
+def test_closed_flight_at_a_limit_could_burn_less_beyond_it(starter, tmp_path, capsys):
+    starter.write_text(
+        starter.read_text().replace("window_start=datetime(2028, 3, 1)", "window_start=datetime(2028, 9, 1)")
+    )
+    adapter.command_line(["run", "my_mission.py", "--seed", "1", "--no-plots", "--quiet", "--goal", "propellant"])
+    report = capsys.readouterr().out
+    assert "  Closed within" in report and "NOT A FLIGHT" not in report
+    assert "earlier ones, it may burn less" in report or "longer ones, it may burn less" in report

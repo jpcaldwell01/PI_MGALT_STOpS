@@ -96,8 +96,8 @@ MISSIONS = {
     "demo_short": _T2_INDIRECT_SHORT,
     "demo_long": _T2_INDIRECT_LONG,
     "custom": _EARTH_MARS,
-    # Five legs. The engine is too weak for a spacecraft of 20,000 kg on the last one, so this does not close. With
-    # 6,000 kg it does
+    # Five legs. The engine is too weak for a spacecraft of 20,000 kg in these flight times, so this does not close. It
+    # does with 6,000 kg, or with more time on every leg, about twice as much in total
     "EVMVEJ_IN": replace(
         _T2_INDIRECT_LONG,
         bodies=("Earth", "Venus", "Mars", "Venus", "Earth", "Jupiter"),

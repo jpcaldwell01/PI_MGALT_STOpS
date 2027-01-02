@@ -64,6 +64,7 @@ from mgalt_stops.plotting import history, plot_time_history, plot_trajectory
 from mgalt_stops.presets import COST, DE, GA, ISLANDS, MBH, PSO, THRUST
 from mgalt_stops.progress import Progress
 from mgalt_stops.report import format_report
+from mgalt_stops.report import speed_changes as project_speed_changes
 from mgalt_stops.search_space import search_space
 from mgalt_stops.solvers import conditions, encounter, engine, eom, flyby
 from mgalt_stops.solvers.cost import match_cost as project_match_cost
@@ -1293,6 +1294,10 @@ def run_logged(mission):
 
 def command_line(arguments):
     cli.main(arguments)
+
+
+def speed_changes(config):
+    return project_speed_changes(problem_module.build_problem(config))
 
 
 def command_environment(tests=False):

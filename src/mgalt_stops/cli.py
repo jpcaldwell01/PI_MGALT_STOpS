@@ -14,6 +14,7 @@ from pathlib import Path
 from mgalt_stops import __version__
 from mgalt_stops.config import Mission
 from mgalt_stops.ephemeris.download import FIRST_YEAR, LAST_YEAR, planet_file
+from mgalt_stops.export import save_json
 from mgalt_stops.missions import MISSIONS, get_mission, load_mission
 from mgalt_stops.monitoring import LivePage, Monitor, TerminalView, can_rewrite_lines, combine
 from mgalt_stops.optimizer import RunResult, optimize
@@ -49,6 +50,10 @@ def main(arguments=None):
     mission = _chosen_mission(options, parser)
     try:  # before the run, which can take hours
         _check_folder(options.save_plots)
+        if options.json:
+            _check_folder(options.json.parent)
+            if options.json.is_dir():
+                parser.error(f"cannot write to {options.json}: it is a folder")
         if options.live_page:
             LivePage(options.live_page, mission)  # the run does the same again
     except OSError as error:
@@ -62,7 +67,7 @@ def main(arguments=None):
         stream=view or sys.stderr,
     )
     try:
-        run_mission(
+        result = run_mission(
             mission,
             options.seed,
             plots=options.plots,
@@ -71,6 +76,8 @@ def main(arguments=None):
             on_progress=view or log_progress,
             live_page=options.live_page,
         )
+        if options.json:
+            save_json(result, options.json, options.seed)
     except KeyboardInterrupt:  # the monitors have shown their last state already
         print("Stopped with Ctrl+C. There is no result.", file=sys.stderr)
         sys.exit(INTERRUPTED)
@@ -80,7 +87,8 @@ def _write_starter(file, parser):
     """Write the file of a new mission, but never over another one."""
     if file.suffix != ".py":
         parser.error(f"the name of the file must end in .py, such as {file.stem or 'my_mission'}.py")
-    text = Path(starter_file).read_text(encoding="utf-8").replace("THIS_FILE", file.name)
+    quoted = '"{}"' if " " in str(file) else "{}"
+    text = Path(starter_file).read_text(encoding="utf-8").replace("THIS_FILE", quoted.format(file.name))
     try:
         with open(file, "x", encoding="utf-8") as new:
             new.write(text)
@@ -88,7 +96,7 @@ def _write_starter(file, parser):
         parser.error(f"{file} exists already. Choose another name")
     except OSError as error:
         parser.error(f"cannot write to {file}: {error.strerror}")
-    print(f"Wrote {file}. Change the mission in it, then: mgalt-stops run {file}")
+    print(f"Wrote {file}. Change the mission in it, then: mgalt-stops run {quoted.format(file)}")
 
 
 def _chosen_mission(options, parser):
@@ -240,6 +248,7 @@ def _parser():
     run.add_argument(
         "--live-page", type=Path, metavar="FILE", help="also write the state of the run to this HTML file all the time"
     )
+    run.add_argument("--json", type=Path, metavar="FILE", help="also save the result as numbers for other programs")
     run.add_argument("--quiet", action="store_true", help="only print the result and warnings")
     return parser
 

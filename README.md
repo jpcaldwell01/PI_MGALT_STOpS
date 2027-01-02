@@ -18,6 +18,7 @@ Polytechnic State University, San Luis Obispo, see [history and credits](#histor
 - [How to read the result](#how-to-read-the-result)
 - [Included missions](#included-missions)
 - [Your own mission](#your-own-mission)
+- [With an AI assistant](#with-an-ai-assistant)
 - [What you can choose](#what-you-can-choose)
 - [Plots and monitoring](#plots-and-monitoring)
 - [How well it is checked](#how-well-it-is-checked)
@@ -79,7 +80,7 @@ Best Total Cost: 4.9e-08
 
 Departure from Earth: 21/10/2021 00:58:04
 Flyby of Mars: 20/12/2023 23:30:09
-  Periapsis Height:  266080 km
+  Periapsis Height:  266080 km, allowed from 299 km
   V Infinity:        6.256 km/s, turned by 0.46 deg
   Heliocentric Speed: 25.427 km/s before, 25.476 km/s after
 Arrival at Jupiter: 20/09/2027 13:17:31
@@ -148,8 +149,9 @@ Two missions have limits that no search can overcome:
 - `LT_STOpS_IN_SHORT` needs more time than it may take. Its best flight ends at the limit of 700 days. The arcs just
   meet, with gaps that cost 0.96, but the cost also counts the difference from the wanted 600 days and stays at 1.21. If
   the flight may take 750 days, it takes 724 and the cost is 0.38.
-- `EVMVEJ_IN` has a spacecraft of 20,000 kg, which is too heavy for its engine on the last leg, and that leg may take at
-  most 820 days. A gap of 3 AU is left. With a mass of 6,000 kg it closes, see below.
+- `EVMVEJ_IN` has a spacecraft of 20,000 kg, which is too heavy for its engine and its flight times. A gap of 3 AU is
+  left on the last leg. With a mass of 6,000 kg it closes, see below. With 20,000 kg every
+  leg needs more time than it may take, and the whole flight about twice as much.
 
 To change an included mission, make a copy in Python. This is `EVMVEJ_IN` with 6,000 kg. It takes
 6 minutes on a Raspberry Pi 5, and the flight burns 85 percent of the mass, so the engine is still not a good choice:
@@ -195,9 +197,9 @@ the best one is off and what could help. This is the same spacecraft with an eng
 
 What Could Help
 ---------------
-- The flight from Earth to Mars takes the longest time that is allowed, 600 days. Allow longer ones.
-- The engine runs at full thrust all the time. Try more thrust, or a lighter spacecraft.
-- Search again with another seed, or longer, with more migrations or larger islands.
+- The engine is too weak. At full thrust all the time, the speed changes by 0.9 km/s in the longest flight that is
+  allowed, and a flight from Earth to Mars needs about 5.6 km/s. Allow longer flights, or try more thrust or a lighter
+  spacecraft.
 ```
 
 ### In Python
@@ -224,9 +226,9 @@ Wrong options raise an error with an explanation when the mission is created.
 The package knows where the planets are from 1970 to 2030. For every other date from 1850 to 2149, it downloads a file of
 JPL by itself, the first time a mission needs it: 33 MB, kept for all later runs. You only set the dates:
 
-```python
-window_start = (datetime(2040, 1, 1),)
-window_end = (datetime(2042, 1, 1),)
+```text
+window_start=datetime(2040, 1, 1),
+window_end=datetime(2042, 1, 1),
 ```
 
 If the computer will have no internet when you run a mission, fetch the file before:
@@ -241,6 +243,29 @@ newer or longer one of JPL.
 Three more examples are in [examples](examples): [another mission](examples/own_mission.py), a
 [run that reports its progress](examples/live_progress.py) to your own function, and a
 [comparison of the learning islands](examples/learning_islands.py).
+
+## With an AI assistant
+
+An AI that can run programs on your computer, such as Claude Code, can plan flights with you. Start it in the folder of
+the repository and say what you want:
+
+> Plan a flight to Mars in 2028 for a spacecraft of 3,000 kg that burns little propellant.
+
+It finds its instructions by itself: a [skill](.claude/skills/plan-trajectory/SKILL.md) for Claude Code, and
+[AGENTS.md](AGENTS.md) for other assistants that read this file. They tell it how to check whether the engine is strong
+enough, how to write and run the mission, what to change if no flight closes, and what the result does not prove. You
+keep an ordinary mission file, which you can change and run without an AI.
+
+An AI can make mistakes. Look at the line `Closed within the tolerances` in the report yourself.
+
+For your own programs, `--json` saves the result as numbers:
+
+```bash
+mgalt-stops run my_mission.py --seed 1 --json result.json
+```
+
+It has the dates, masses and gaps of every leg, the flybys, the other choices, and `closed`. Only if that is `true` the
+trajectory connects.
 
 ## What you can choose
 

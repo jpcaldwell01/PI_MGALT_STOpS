@@ -1,11 +1,15 @@
 """Text summary of a run."""
 
+import math
+
 import numpy as np
 
-from mgalt_stops.ephemeris.constants import AU
+from mgalt_stops.ephemeris.constants import AU, BODIES, SECONDS_PER_DAY
 from mgalt_stops.ephemeris.dates import from_jd
-from mgalt_stops.flight import describe_flight
+from mgalt_stops.flight import SPEED_UNIT, describe_flight
 from mgalt_stops.optimizer import RunResult
+from mgalt_stops.problem import Problem
+from mgalt_stops.solvers.result import Evaluation
 from mgalt_stops.solvers.setup import SEGMENTED
 
 AT_LIMIT = 0.01  # share of the range next to a limit where a value counts as at the limit
@@ -59,43 +63,103 @@ def _optimization(result):
     return lines
 
 
+def gap_size(problem: Problem, evaluation: Evaluation, leg: int) -> tuple[float, float]:
+    """How far the arcs of a leg miss each other [km, m/s]."""
+    gap = describe_flight(problem, evaluation, points=2, orbit_points=2).gaps[leg]
+    distance = gap.distance
+    if not problem.mission.cost.angle_weight:  # any place on the orbit of the planet will do
+        distance = abs(evaluation.forward_end[leg, 0] - evaluation.backward_end[leg, 0])
+    return float(distance * AU), float(gap.speed * 1000)
+
+
 def _largest_gap(result):
-    """How far the arcs miss each other on the leg where that costs most."""
+    """The gap of the leg where it costs most."""
     problem, best = result.problem, result.best
     if best.dates is None:
         return []
     leg = int(np.argmax(best.leg_costs))
-    gap = describe_flight(problem, best, points=2, orbit_points=2).gaps[leg]
-    distance, where = gap.distance * AU, " to ".join(problem.mission.bodies[leg : leg + 2])
-    if not problem.mission.cost.angle_weight:  # any place on the orbit of the planet will do
-        distance = abs(best.forward_end[leg, 0] - best.backward_end[leg, 0]) * AU
-    return [f"  Largest gap: {_short(distance)} km and {_short(gap.speed * 1000)} m/s, from {where}"]
+    distance, speed = gap_size(problem, best, leg)
+    where = " to ".join(problem.mission.bodies[leg : leg + 2])
+    return [f"  Largest gap: {_short(distance)} km and {_short(speed)} m/s, from {where}"]
 
 
 def _short(number):
     return f"{number:,.0f}" if number >= 10 else f"{number:.2g}"
 
 
-def _advice(result):
+def advice(result: RunResult) -> list[str]:
     """What to change if the trajectory is not closed: limits of the mission that it has run into."""
     problem, best = result.problem, result.best
     if best.dates is None or problem.is_closed(best):
         return []
-    mission, space, member = problem.mission, problem.space, best.member
-    lines = _title("What Could Help")
+    if too_weak := _engine_too_weak(problem):
+        return [too_weak]  # what the search has run into does not matter then, and can point the wrong way
+    hints = [f"{place} Allow {other} ones." for place, other in _limits_reached(problem, best.member)]
+    if best.propellant > MUCH_PROPELLANT:
+        hints.append(f"It burns {100 * best.propellant:.0f} percent of the mass. Try a higher isp or less thrust.")
+    if _always_at_full_thrust(problem, best.member):
+        hints.append("The engine runs at full thrust all the time. Try more thrust, or a lighter spacecraft.")
+    return [*hints, "Search again with another seed, or longer, with more migrations or larger islands."]
+
+
+def possible_improvements(result: RunResult) -> list[str]:
+    """Limits of the mission that a closed trajectory has run into. Beyond them one may burn less propellant."""
+    problem, best = result.problem, result.best
+    if problem.mission.goal != "propellant" or not result.choices:
+        return []
+    limits = _limits_reached(problem, best.member)
+    return [f"{place} If you allow {other} ones, it may burn less." for place, other in limits]
+
+
+def _advice(result):
+    hints, better = advice(result), possible_improvements(result)
+    title = _title("What Could Help" if hints else "What Could Burn Less")
+    return [*title, *(f"- {hint}" for hint in hints or better)] if hints or better else []
+
+
+def speed_changes(problem: Problem) -> tuple[float, float]:
+    """What the engine and the launch vehicle can do in the longest flight time, and what a flight from the first to the
+    last planet needs without flybys: a Hohmann transfer between circular orbits [km/s]."""
+    mission, setup, space = problem.mission, problem.setup, problem.space
+    seconds = SECONDS_PER_DAY * sum(space.high[space.layout.time_of_flight(leg)] for leg in range(mission.legs))
+    burned = setup.mass_flow * seconds / setup.mass
+    can = math.inf if burned >= 1 else -setup.thrust / setup.mass_flow / 1000 * math.log(1 - burned)
+    year = BODIES["Earth"].period
+    start, end = ((BODIES[body].period / year) ** (2 / 3) for body in (mission.bodies[0], mission.bodies[-1]))
+    middle = (start + end) / 2
+    leave = abs(math.sqrt(2 / start - 1 / middle) - math.sqrt(1 / start))
+    arrive = abs(math.sqrt(1 / end) - math.sqrt(2 / end - 1 / middle))
+    return can + float(np.hypot(*setup.launch_dv)), (leave + arrive) * SPEED_UNIT
+
+
+def _engine_too_weak(problem):
+    """A hint if the mission is out of reach whatever the search does. Flybys can save much, so only without them."""
+    mission = problem.mission
+    if mission.legs > 1 or problem.setup.solar_power:
+        return None
+    can, need = speed_changes(problem)
+    if can >= need:
+        return None
+    return (
+        f"The engine is too weak. At full thrust all the time, the speed changes by {can:.1f} km/s in the longest "
+        f"flight that is allowed, and a flight from {mission.bodies[0]} to {mission.bodies[1]} needs about {need:.1f} km/s. "
+        "Allow longer flights, or try more thrust or a lighter spacecraft."
+    )
+
+
+def _limits_reached(problem, member):
+    """What a trajectory has run into, and which values lie beyond it: 'shorter', 'longer', 'earlier' or 'later'."""
+    mission, space = problem.mission, problem.space
+    limits = []
     for leg in range(mission.legs):
         gene = space.layout.time_of_flight(leg)
-        way = f"The flight from {mission.bodies[leg]} to {mission.bodies[leg + 1]} takes the"
         if at := _limit_reached(member, space, gene):
-            lines.append(f"- {way} {at}est time that is allowed, {member[gene]:.0f} days. Allow {at}er ones.")
+            way = f"The flight from {mission.bodies[leg]} to {mission.bodies[leg + 1]}"
+            limits.append((f"{way} takes the {at}est time that is allowed, {member[gene]:.0f} days.", f"{at}er"))
     if at := _limit_reached(member, space, 0):
         day, other = ("first", "earlier") if at == "short" else ("last", "later")
-        lines.append(f"- It leaves at the {day} days of the launch window. Allow {other} ones.")
-    if best.propellant > MUCH_PROPELLANT:
-        lines.append(f"- It burns {100 * best.propellant:.0f} percent of the mass. Try a higher isp or less thrust.")
-    if _always_at_full_thrust(problem, member):
-        lines.append("- The engine runs at full thrust all the time. Try more thrust, or a lighter spacecraft.")
-    return [*lines, "- Search again with another seed, or longer, with more migrations or larger islands."]
+        limits.append((f"It leaves at the {day} days of the launch window.", other))
+    return limits
 
 
 def _limit_reached(member, space, gene):
@@ -122,9 +186,12 @@ def _clusters(problem):
     if problem.clusters_found is None:
         return ["  Did not run: it needs a DE island and at least one migration."]
     if not problem.clusters_found:
-        return ["  No significant clusters found. Try larger launch windows and time margins, or more DE members."]
+        return ["  Found no clusters, so it has not limited the dates. This is usual in short runs."]
     low, high = space.pruned_low, space.pruned_high
-    lines = [f"  Departure from {mission.bodies[0]}: {_date(low[0])} to {_date(high[0])}"]
+    lines = [
+        "  It limited the last rounds of the search to these dates:",
+        f"  Departure from {mission.bodies[0]}: {_date(low[0])} to {_date(high[0])}",
+    ]
     for leg in range(mission.legs):
         gene = space.layout.time_of_flight(leg)
         lines.append(
@@ -139,6 +206,8 @@ def _trajectory(result):
     lines = _title("Trajectory (dates as DD/MM/YYYY)")
     if not legs:
         return [*lines, "The best member could not be integrated."]
+    if not result.problem.is_closed(result.best):
+        lines.append("NOT A FLIGHT: its arcs do not meet, so do not use these numbers.")
     layout, member = result.problem.space.layout, result.best.member
     lines.append(f"Departure from {mission.bodies[0]}: {_date(legs[0].departure)}")
     flybys = describe_flight(result.problem, result.best, points=2, orbit_points=2).flybys
@@ -157,7 +226,7 @@ def _trajectory(result):
         if number < len(legs):
             flyby = flybys[number - 1]
             lines += [
-                f"  Periapsis Height:  {flyby.height:.0f} km",
+                f"  Periapsis Height:  {flyby.height:.0f} km, allowed from {flyby.lowest:.0f} km",
                 f"  V Infinity:        {flyby.v_infinity:.3f} km/s, turned by {flyby.turn:.2f} deg",
                 f"  Heliocentric Speed: {flyby.speed_before:.3f} km/s before, {flyby.speed_after:.3f} km/s after",
             ]

@@ -73,6 +73,8 @@ costs, dates and propellant in the thesis come from the old physics. Do not comp
 
 - **Your own mission from the command line**: `mgalt-stops new my_mission.py` writes a file to change, and
   `mgalt-stops run my_mission.py` runs it. If nothing closes, the report says what could help.
+- **For AI assistants**: a skill and `AGENTS.md` explain how to plan a flight with this program, and `--json FILE` saves
+  the result as numbers.
 - **Goal `propellant`**: closed flights that burn as little as possible, and a list of choices between propellant and time.
 - **Three islands**: LM follows the derivatives of the gaps, SURROGATE learns where to start, and GENERATIVE proposes
   flights with a neural network that comes with the package. See [docs/islands.md](docs/islands.md).
