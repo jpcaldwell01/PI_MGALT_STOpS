@@ -115,8 +115,8 @@ time if a flight takes too long, which rewards it. Here every difference from th
 | `LT` solvers | 0.01 | 0.1 | 0.01 | 3.5 | 1 |
 
 Three members of one run show what the cost means. Every leg has an arc forward in time (solid) and one backward
-(dashed). The red lines are the gaps between them. The first member is one of the first guesses, the second one comes from the PSO
-island, and the third one is what the LM island made of such guesses:
+(dashed). The red lines are the gaps between them. The first member is one of the first guesses, the second one comes
+from the PSO island, and the third one is what the LM island made of such guesses:
 
 ![Three members of a run: large gaps at a cost of millions, smaller ones, and a closed flight](images/model/arcs.svg)
 

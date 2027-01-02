@@ -50,7 +50,7 @@ def with_new_files(levels):
         return levels
     first, top = levels[0], max(block.y for block in levels[0].blocks) + 1.4
     blocks = tuple(
-        Block(f"new{i}", Path(file).stem, i % NEW_FILES, top + 0.9 * (i // NEW_FILES), code=(file,))
+        Block(f"new{i}", Path(file.removesuffix("/__init__.py")).stem, i % NEW_FILES, top + 0.9 * (i // NEW_FILES), code=(file,))
         for i, file in enumerate(new)
     )
     frame = Frame("new", "New files", -0.45, top - 0.55, NEW_FILES - 0.55, blocks[-1].y + 0.5)

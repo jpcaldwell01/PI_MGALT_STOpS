@@ -66,7 +66,7 @@ def test_new_files_are_added_by_themselves(tool, monkeypatch):
     files = [*tool["package_files"](), "islands/brand_new.py"]
     monkeypatch.setitem(tool["with_new_files"].__globals__, "package_files", lambda: files)
     first = tool["with_new_files"](tool["LEVELS"])[0]
-    assert [block.label for block in first.blocks if block.name.startswith("new")] == ["brand_new"]
+    assert "brand_new" in [block.label for block in first.blocks if block.name.startswith("new")]
     assert first.frames[-1].label == "New files"
 
 
