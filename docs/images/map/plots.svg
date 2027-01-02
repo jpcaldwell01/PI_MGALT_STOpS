@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-116 -59 1262 350" role="img" aria-label="Plots">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-116" y="-59" width="1262" height="350" fill="#fff"/>
+<g class="wire" data-wire="0"><path d="M90.0 0.0L164.6 0.0Q171.6 0.0 171.6 7.0L171.6 92.5Q171.6 99.5 178.6 99.5L246.2 99.5"/><path class="head" d="M253.2 99.5L244.2 95.0L244.2 104.0Z"/></g>
+<g class="wire" data-wire="1"><path d="M90.0 116.0L246.2 116.0"/><path class="head" d="M253.2 116.0L244.2 111.5L244.2 120.5Z"/></g>
+<g class="wire" data-wire="2"><path d="M90.0 232.0L164.6 232.0Q171.6 232.0 171.6 225.0L171.6 139.5Q171.6 132.5 178.6 132.5L246.2 132.5"/><path class="head" d="M253.2 132.5L244.2 128.0L244.2 137.0Z"/></g>
+<g class="block block" data-block="trajectory"><rect class="box" x="-90.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="0.0" y="-3.0">Trajectory</text><text class="file" x="0.0" y="16.0">plotting/trajectory.py</text></g>
+<g class="block block" data-block="history"><rect class="box" x="-90.0" y="83.0" width="180" height="66" rx="4"/><text class="name" x="0.0" y="113.0">Time history</text><text class="file" x="0.0" y="132.0">plotting/history.py</text></g>
+<g class="block block" data-block="convergence"><rect class="box" x="-90.0" y="199.0" width="180" height="66" rx="4"/><text class="name" x="0.0" y="229.0">Convergence</text><text class="file" x="0.0" y="248.0">plotting/convergence.py</text></g>
+<g class="block block" data-block="summary"><rect class="box" x="253.2" y="83.0" width="180" height="66" rx="4"/><text class="name" x="343.2" y="113.0">Summary</text><text class="file" x="343.2" y="132.0">plotting/summary.py</text></g>
+<g class="block block" data-block="flybys"><rect class="box" x="596.4" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="686.4" y="-3.0">Flybys</text><text class="file" x="686.4" y="16.0">plotting/flybys.py</text></g>
+<g class="block block" data-block="legs"><rect class="box" x="596.4" y="83.0" width="180" height="66" rx="4"/><text class="name" x="686.4" y="113.0">Costs of the legs</text><text class="file" x="686.4" y="132.0">plotting/leg_costs.py</text></g>
+<g class="block block" data-block="propellant"><rect class="box" x="596.4" y="199.0" width="180" height="66" rx="4"/><text class="name" x="686.4" y="229.0">Propellant and time</text><text class="file" x="686.4" y="248.0">plotting/propellant.py</text></g>
+<g class="block block" data-block="style"><rect class="box" x="939.6" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="1029.6" y="-3.0">Style</text><text class="file" x="1029.6" y="16.0">plotting/style.py</text></g>
+<g class="block block" data-block="colors"><rect class="box" x="939.6" y="83.0" width="180" height="66" rx="4"/><text class="name" x="1029.6" y="113.0">Colors</text><text class="file" x="1029.6" y="132.0">colors.py</text></g>
+<g class="block block" data-block="windows"><rect class="box" x="939.6" y="199.0" width="180" height="66" rx="4"/><text class="name" x="1029.6" y="229.0">Windows</text><text class="file" x="1029.6" y="248.0">plotting/windows.py</text></g>
+</svg>
