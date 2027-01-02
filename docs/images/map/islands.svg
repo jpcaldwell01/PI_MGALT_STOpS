@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-116 -163 1790 605" role="img" aria-label="Islands">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-116" y="-163" width="1790" height="605" fill="#fff"/>
+<g class="frame"><rect x="258.7" y="-71.9" width="723.4" height="361.9" rx="8"/><text x="270.7" y="-54.9">One round: the islands of the mission, one after the other</text></g>
+<g class="wire" data-wire="0"><path d="M90.0 116.0L251.7 116.0"/><path class="head" d="M258.7 116.0L249.7 111.5L249.7 120.5Z"/><text x="174.4" y="109.0">limits</text></g>
+<g class="wire" data-wire="1"><path d="M90.0 255.2L251.7 255.2"/><path class="head" d="M258.7 255.2L249.7 250.7L249.7 259.7Z"/><text x="174.4" y="248.2">members</text></g>
+<g class="wire" data-wire="2"><path d="M982.1 23.2L1143.8 23.2"/><path class="head" d="M1150.8 23.2L1141.8 18.7L1141.8 27.7Z"/><text x="1066.4" y="16.2">15 best</text></g>
+<g class="wire" data-wire="3"><path d="M1240.8 -9.8L1240.8 -110.9Q1240.8 -117.9 1233.8 -117.9L627.4 -117.9Q620.4 -117.9 620.4 -110.9L620.4 -78.9"/><path class="head" d="M620.4 -71.9L615.9 -80.9L624.9 -80.9Z"/><text x="930.6" y="-124.9">15 best of all</text></g>
+<g class="wire" data-wire="4"><path d="M982.1 139.2L1143.8 139.2"/><path class="head" d="M1150.8 139.2L1141.8 134.7L1141.8 143.7Z"/><text x="1066.4" y="132.2">good legs</text></g>
+<g class="wire" data-wire="5"><path d="M982.1 255.2L1143.8 255.2"/><path class="head" d="M1150.8 255.2L1141.8 250.7L1141.8 259.7Z"/><text x="1066.4" y="248.2">descents</text></g>
+<g class="wire" data-wire="6"><path d="M352.8 290.0L352.8 356.8"/><path class="head" d="M352.8 363.8L348.3 354.8L357.3 354.8Z"/><text x="323.1" y="331.4">members</text></g>
+<g class="wire" data-wire="7"><path d="M412.8 363.8L412.8 297.0"/><path class="head" d="M412.8 290.0L417.3 299.0L408.3 299.0Z"/><text x="436.1" y="331.4">costs</text></g>
+<g class="wire" data-wire="8"><path d="M739.2 290.0L739.2 342.8"/><path class="head" d="M739.2 349.8L734.7 340.8L743.7 340.8Z"/><text x="696.4" y="324.4">dates of DE</text></g>
+<g class="wire" data-wire="9"><path d="M1330.8 23.2L1460.6 23.2"/><path class="head" d="M1467.6 23.2L1458.6 18.7L1458.6 27.7Z"/><text x="1399.2" y="16.2">best ones</text></g>
+<g class="block port" data-block="problem"><rect class="box" x="-90.0" y="97.0" width="180" height="38" rx="19.0"/><text class="name" x="0.0" y="121.0">Problem</text></g>
+<g class="block block" data-block="random"><rect class="box" x="-90.0" y="222.2" width="180" height="66" rx="4"/><text class="name" x="0.0" y="252.2">Random members</text><text class="file" x="0.0" y="271.2">islands/population.py</text></g>
+<g class="block block opens" data-block="de"><rect class="box" x="292.8" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="382.8" y="-3.0">DE</text><text class="file" x="382.8" y="16.0">islands/de.py</text><path class="plus" d="M457.8 -27.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="ga"><rect class="box" x="530.4" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="620.4" y="-3.0">GA</text><text class="file" x="620.4" y="16.0">islands/ga.py</text><path class="plus" d="M695.4 -27.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="pso"><rect class="box" x="768.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="858.0" y="-3.0">PSO</text><text class="file" x="858.0" y="16.0">islands/pso.py</text><path class="plus" d="M933.0 -27.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="mbh"><rect class="box" x="292.8" y="83.0" width="180" height="66" rx="4"/><text class="name" x="382.8" y="113.0">MBH</text><text class="file" x="382.8" y="132.0">islands/mbh.py</text><path class="plus" d="M457.8 89.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="lm"><rect class="box" x="530.4" y="83.0" width="180" height="66" rx="4"/><text class="name" x="620.4" y="113.0">LM</text><text class="file" x="620.4" y="132.0">islands/lm.py</text><path class="plus" d="M695.4 89.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="surrogate"><rect class="box" x="292.8" y="199.0" width="180" height="66" rx="4"/><text class="name" x="382.8" y="229.0">SURROGATE</text><text class="file" x="382.8" y="248.0">islands/surrogate.py</text><path class="plus" d="M457.8 205.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="generative"><rect class="box" x="530.4" y="199.0" width="180" height="66" rx="4"/><text class="name" x="620.4" y="229.0">GENERATIVE</text><text class="file" x="620.4" y="248.0">islands/generative.py</text><path class="plus" d="M695.4 205.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block" data-block="turn"><rect class="box" x="768.0" y="83.0" width="180" height="66" rx="4"/><text class="name" x="858.0" y="113.0">One turn</text><text class="file" x="858.0" y="132.0">islands/island.py</text></g>
+<g class="block block" data-block="repair"><rect class="box" x="768.0" y="199.0" width="180" height="66" rx="4"/><text class="name" x="858.0" y="229.0">Repair</text><text class="file" x="858.0" y="248.0">islands/repair.py</text></g>
+<g class="block block" data-block="migration"><rect class="box" x="1150.8" y="-9.8" width="180" height="66" rx="4"/><text class="name" x="1240.8" y="20.2">Migration</text><text class="file" x="1240.8" y="39.2">islands/sharing.py</text></g>
+<g class="block store" data-block="legs"><rect class="box" x="1150.8" y="106.2" width="180" height="66" rx="4"/><line class="side" x1="1157.8" x2="1157.8" y1="106.2" y2="172.2"/><line class="side" x1="1323.8" x2="1323.8" y1="106.2" y2="172.2"/><text class="name" x="1240.8" y="136.2">Best legs</text><text class="file" x="1240.8" y="155.2">islands/best_legs.py</text></g>
+<g class="block port" data-block="solver"><rect class="box" x="292.8" y="363.8" width="180" height="38" rx="19.0"/><text class="name" x="382.8" y="387.8">Trajectory solver</text></g>
+<g class="block block" data-block="pruning"><rect class="box" x="649.2" y="349.8" width="180" height="66" rx="4"/><text class="name" x="739.2" y="379.8">Cluster Pruning</text><text class="file" x="739.2" y="398.8">islands/pruning.py</text></g>
+<g class="block block opens" data-block="learning"><rect class="box" x="1150.8" y="222.2" width="180" height="66" rx="4"/><text class="name" x="1240.8" y="252.2">Learning</text><text class="file" x="1240.8" y="271.2">learning/</text><path class="plus" d="M1315.8 228.2h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block port" data-block="best"><rect class="box" x="1467.6" y="4.2" width="180" height="38" rx="19.0"/><text class="name" x="1557.6" y="28.2">Least propellant</text></g>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-116 -59 1750 269" role="img" aria-label="Least propellant">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-116" y="-59" width="1750" height="269" fill="#fff"/>
+<g class="wire" data-wire="0"><path d="M90.0 0.0L206.6 0.0"/><path class="head" d="M213.6 0.0L204.6 -4.5L204.6 4.5Z"/><text x="151.8" y="-7.0">members</text></g>
+<g class="wire" data-wire="1"><path d="M393.6 0.0L510.2 0.0"/><path class="head" d="M517.2 0.0L508.2 -4.5L508.2 4.5Z"/><text x="455.4" y="-7.0">up to 10</text></g>
+<g class="wire" data-wire="2"><path d="M697.2 0.0L813.8 0.0"/><path class="head" d="M820.8 0.0L811.8 -4.5L811.8 4.5Z"/><text x="759.0" y="-7.0">closed</text></g>
+<g class="wire" data-wire="3"><path d="M880.8 33.0L880.8 110.8"/><path class="head" d="M880.8 117.8L876.3 108.8L885.3 108.8Z"/><text x="854.3" y="79.9">where?</text></g>
+<g class="wire" data-wire="4"><path d="M940.8 117.8L940.8 40.0"/><path class="head" d="M940.8 33.0L945.3 42.0L936.3 42.0Z"/><text x="967.3" y="79.9">slopes</text></g>
+<g class="wire" data-wire="5"><path d="M1000.8 0.0L1117.4 0.0"/><path class="head" d="M1124.4 0.0L1115.4 -4.5L1115.4 4.5Z"/><text x="1062.6" y="-7.0">lighter</text></g>
+<g class="wire" data-wire="6"><path d="M1304.4 0.0L1421.0 0.0"/><path class="head" d="M1428.0 0.0L1419.0 -4.5L1419.0 4.5Z"/><text x="1366.2" y="-7.0">flights</text></g>
+<g class="wire" data-wire="7"><path d="M1518.0 33.0L1518.0 124.8"/><path class="head" d="M1518.0 131.8L1513.5 122.8L1522.5 122.8Z"/></g>
+<g class="block port" data-block="islands"><rect class="box" x="-90.0" y="-19.0" width="180" height="38" rx="19.0"/><text class="name" x="0.0" y="5.0">Islands</text></g>
+<g class="block block" data-block="different"><rect class="box" x="213.6" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="303.6" y="-3.0">Different flights</text><text class="file" x="303.6" y="16.0">_different</text></g>
+<g class="block block" data-block="close"><rect class="box" x="517.2" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="607.2" y="-3.0">Close the gaps</text><text class="file" x="607.2" y="16.0">_Neighbourhood.close</text></g>
+<g class="block block" data-block="slopes"><rect class="box" x="820.8" y="117.8" width="180" height="66" rx="4"/><text class="name" x="910.8" y="147.8">Derivatives</text><text class="file" x="910.8" y="166.8">_Neighbourhood._slopes</text></g>
+<g class="block block" data-block="burn"><rect class="box" x="820.8" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="910.8" y="-3.0">Burn less</text><text class="file" x="910.8" y="16.0">save_propellant</text></g>
+<g class="block block" data-block="again"><rect class="box" x="1124.4" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="1214.4" y="-3.0">Close again</text><text class="file" x="1214.4" y="16.0">_improve</text></g>
+<g class="block block" data-block="choices"><rect class="box" x="1428.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="1518.0" y="-3.0">Choices</text><text class="file" x="1518.0" y="16.0">least_propellant</text></g>
+<g class="block port" data-block="flight"><rect class="box" x="1428.0" y="131.8" width="180" height="38" rx="19.0"/><text class="name" x="1518.0" y="155.8">Best flight</text></g>
+</svg>

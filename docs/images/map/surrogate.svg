@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-116 -60 1499 270" role="img" aria-label="SURROGATE: learn where to start">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-116" y="-60" width="1499" height="270" fill="#fff"/>
+<g class="wire" data-wire="0"><path d="M90.0 0.0L219.8 0.0"/><path class="head" d="M226.8 0.0L217.8 -4.5L217.8 4.5Z"/><text x="158.4" y="-7.0">members</text></g>
+<g class="wire" data-wire="1"><path d="M406.8 0.0L536.6 0.0"/><path class="head" d="M543.6 0.0L534.6 -4.5L534.6 4.5Z"/><text x="475.2" y="-7.0">numbers</text></g>
+<g class="wire" data-wire="2"><path d="M723.6 0.0L853.4 0.0"/><path class="head" d="M860.4 0.0L851.4 -4.5L851.4 4.5Z"/><text x="792.0" y="-22.0">predicted</text><text x="792.0" y="-7.0">costs</text></g>
+<g class="wire" data-wire="3"><path d="M1040.4 0.0L1170.2 0.0"/><path class="head" d="M1177.2 0.0L1168.2 -4.5L1168.2 4.5Z"/><text x="1108.8" y="-7.0">starts</text></g>
+<g class="wire" data-wire="4"><path d="M1267.2 19.0L1267.2 143.8Q1267.2 150.8 1260.2 150.8L1047.4 150.8"/><path class="head" d="M1040.4 150.8L1049.4 155.3L1049.4 146.3Z"/><text x="1176.5" y="143.8">ended searches</text></g>
+<g class="wire" data-wire="5"><path d="M860.4 150.8L640.6 150.8Q633.6 150.8 633.6 143.8L633.6 40.0"/><path class="head" d="M633.6 33.0L638.1 42.0L629.1 42.0Z"/><text x="747.0" y="143.8">learn again</text></g>
+<g class="block block" data-block="pool"><rect class="box" x="-90.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="0.0" y="-3.0">300 random members</text><text class="file" x="0.0" y="16.0">random_candidates</text></g>
+<g class="block block" data-block="encode"><rect class="box" x="226.8" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="316.8" y="-3.0">Inputs</text><text class="file" x="316.8" y="16.0">learning/encoding.py</text></g>
+<g class="block block" data-block="model"><rect class="box" x="543.6" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="633.6" y="-3.0">Model</text><text class="file" x="633.6" y="16.0">learning/regression.py</text></g>
+<g class="block block" data-block="pick"><rect class="box" x="860.4" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="950.4" y="-3.0">Most promising</text><text class="file" x="950.4" y="16.0">_ChosenStarts.candidates</text></g>
+<g class="block port" data-block="lm"><rect class="box" x="1177.2" y="-19.0" width="180" height="38" rx="19.0"/><text class="name" x="1267.2" y="5.0">LM</text></g>
+<g class="block store" data-block="experience"><rect class="box" x="860.4" y="117.8" width="180" height="66" rx="4"/><line class="side" x1="867.4" x2="867.4" y1="117.8" y2="183.8"/><line class="side" x1="1033.4" x2="1033.4" y1="117.8" y2="183.8"/><text class="name" x="950.4" y="147.8">Experience</text><text class="file" x="950.4" y="166.8">learning/experience.py</text></g>
+</svg>

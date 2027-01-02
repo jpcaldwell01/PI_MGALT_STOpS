@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-145 -59 1346 735" role="img" aria-label="PI-MGALT-STOpS">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-145" y="-59" width="1346" height="735" fill="#fff"/>
+<g class="frame"><rect x="-118.8" y="527.8" width="1293.6" height="121.8" rx="8"/><text x="-106.8" y="544.8">Around the program</text></g>
+<g class="wire" data-wire="0"><path d="M90.0 116.0L167.0 116.0"/><path class="head" d="M174.0 116.0L165.0 111.5L165.0 120.5Z"/><text x="132.0" y="109.0">name or file</text></g>
+<g class="wire" data-wire="1"><path d="M354.0 105.0L431.0 105.0"/><path class="head" d="M438.0 105.0L429.0 100.5L429.0 109.5Z"/><text x="396.0" y="98.0">choices</text></g>
+<g class="wire" data-wire="2"><path d="M354.0 266.8L389.0 266.8Q396.0 266.8 396.0 259.8L396.0 134.0Q396.0 127.0 403.0 127.0L431.0 127.0"/><path class="head" d="M438.0 127.0L429.0 122.5L429.0 131.5Z"/><text x="432.2" y="201.4">positions</text></g>
+<g class="wire" data-wire="3"><path d="M618.0 116.0L695.0 116.0"/><path class="head" d="M702.0 116.0L693.0 111.5L693.0 120.5Z"/><text x="660.0" y="109.0">limits</text></g>
+<g class="wire" data-wire="4"><path d="M762.0 149.0L762.0 226.8"/><path class="head" d="M762.0 233.8L757.5 224.8L766.5 224.8Z"/><text x="732.2" y="195.9">members</text></g>
+<g class="wire" data-wire="5"><path d="M822.0 233.8L822.0 156.0"/><path class="head" d="M822.0 149.0L826.5 158.0L817.5 158.0Z"/><text x="845.2" y="195.9">costs</text></g>
+<g class="wire" data-wire="6"><path d="M618.0 266.8L695.0 266.8"/><path class="head" d="M702.0 266.8L693.0 262.3L693.0 271.3Z"/><text x="660.0" y="259.8">integrator</text></g>
+<g class="wire" data-wire="7"><path d="M882.0 116.0L959.0 116.0"/><path class="head" d="M966.0 116.0L957.0 111.5L957.0 120.5Z"/><text x="924.0" y="94.0">best</text><text x="924.0" y="109.0">members</text></g>
+<g class="wire" data-wire="8"><path d="M792.0 83.0L792.0 7.0Q792.0 0.0 799.0 0.0L959.0 0.0"/><path class="head" d="M966.0 0.0L957.0 -4.5L957.0 4.5Z"/><text x="879.0" y="-7.0">every step</text></g>
+<g class="wire" data-wire="9"><path d="M1056.0 149.0L1056.0 226.8"/><path class="head" d="M1056.0 233.8L1051.5 224.8L1060.5 224.8Z"/><text x="1016.5" y="195.9">trajectory</text></g>
+<g class="wire" data-wire="10"><path d="M1056.0 299.8L1056.0 377.6"/><path class="head" d="M1056.0 384.6L1051.5 375.6L1060.5 375.6Z"/><text x="1013.2" y="346.7">dates, km/s</text></g>
+<g class="block block" data-block="command"><rect class="box" x="-90.0" y="83.0" width="180" height="66" rx="4"/><text class="name" x="0.0" y="113.0">Command line</text><text class="file" x="0.0" y="132.0">cli.py</text></g>
+<g class="block block opens" data-block="mission"><rect class="box" x="174.0" y="83.0" width="180" height="66" rx="4"/><text class="name" x="264.0" y="113.0">Mission</text><text class="file" x="264.0" y="132.0">config.py</text><path class="plus" d="M339.0 89.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="planets"><rect class="box" x="174.0" y="233.8" width="180" height="66" rx="4"/><text class="name" x="264.0" y="263.8">Planet positions</text><text class="file" x="264.0" y="282.8">ephemeris/state.py</text><path class="plus" d="M339.0 239.8h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="problem"><rect class="box" x="438.0" y="83.0" width="180" height="66" rx="4"/><text class="name" x="528.0" y="113.0">Problem</text><text class="file" x="528.0" y="132.0">problem.py</text><path class="plus" d="M603.0 89.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="islands"><rect class="box" x="702.0" y="83.0" width="180" height="66" rx="4"/><text class="name" x="792.0" y="113.0">Islands</text><text class="file" x="792.0" y="132.0">optimizer.py</text><path class="plus" d="M867.0 89.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="solver"><rect class="box" x="702.0" y="233.8" width="180" height="66" rx="4"/><text class="name" x="792.0" y="263.8">Trajectory solver</text><text class="file" x="792.0" y="282.8">solvers/evaluation.py</text><path class="plus" d="M867.0 239.8h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="propellant"><rect class="box" x="966.0" y="83.0" width="180" height="66" rx="4"/><text class="name" x="1056.0" y="113.0">Least propellant</text><text class="file" x="1056.0" y="132.0">propellant.py</text><path class="plus" d="M1131.0 89.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block" data-block="flight"><rect class="box" x="966.0" y="233.8" width="180" height="66" rx="4"/><text class="name" x="1056.0" y="263.8">Best flight</text><text class="file" x="1056.0" y="282.8">flight.py</text></g>
+<g class="block block opens" data-block="results"><rect class="box" x="966.0" y="384.6" width="180" height="66" rx="4"/><text class="name" x="1056.0" y="414.6">Report and plots</text><text class="file" x="1056.0" y="433.6">report.py</text><path class="plus" d="M1131.0 390.6h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="monitoring"><rect class="box" x="966.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="1056.0" y="-3.0">Live progress</text><text class="file" x="1056.0" y="16.0">progress.py</text><path class="plus" d="M1131.0 -27.0h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block block opens" data-block="numerics"><rect class="box" x="438.0" y="233.8" width="180" height="66" rx="4"/><text class="name" x="528.0" y="263.8">Numerical tools</text><text class="file" x="528.0" y="282.8">numerics/</text><path class="plus" d="M603.0 239.8h9v9h-9zm4.5 2v5m-2.5-2.5h5"/></g>
+<g class="block folder" data-block="tests"><rect class="box" x="-90.0" y="558.6" width="180" height="66" rx="4"/><text class="name" x="0.0" y="588.6">Tests</text><text class="file" x="0.0" y="607.6">tests</text></g>
+<g class="block folder" data-block="benchmarks"><rect class="box" x="121.2" y="558.6" width="180" height="66" rx="4"/><text class="name" x="211.2" y="588.6">Benchmarks</text><text class="file" x="211.2" y="607.6">benchmarks</text></g>
+<g class="block folder" data-block="docs"><rect class="box" x="332.4" y="558.6" width="180" height="66" rx="4"/><text class="name" x="422.4" y="588.6">Documentation</text><text class="file" x="422.4" y="607.6">docs</text></g>
+<g class="block folder" data-block="examples"><rect class="box" x="543.6" y="558.6" width="180" height="66" rx="4"/><text class="name" x="633.6" y="588.6">Examples</text><text class="file" x="633.6" y="607.6">examples</text></g>
+<g class="block folder" data-block="tools"><rect class="box" x="754.8" y="558.6" width="180" height="66" rx="4"/><text class="name" x="844.8" y="588.6">Tools</text><text class="file" x="844.8" y="607.6">tools</text></g>
+<g class="block folder" data-block="ci"><rect class="box" x="966.0" y="558.6" width="180" height="66" rx="4"/><text class="name" x="1056.0" y="588.6">CI</text><text class="file" x="1056.0" y="607.6">.github/workflows</text></g>
+</svg>

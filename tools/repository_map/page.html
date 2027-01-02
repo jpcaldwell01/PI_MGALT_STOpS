@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map of PI-MGALT-STOpS</title>
+<style>
+__DRAWING_STYLE__
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template:auto 1fr/210px 1fr 340px;grid-template-areas:"head head head" "tree sheet panel";
+  font:14px/1.5 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#191919;background:#fff}
+header{grid-area:head;display:flex;gap:18px;align-items:center;padding:9px 16px;border-bottom:1px solid #d9dde2;background:#f8f9fb}
+header h1{font-size:15px;margin:0;white-space:nowrap}
+#note{color:#666;font-size:12.5px;margin-left:auto;text-align:right}
+nav.path{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:13.5px}
+nav.path button+button::before{content:"\203A";color:#8a8a8a;margin-right:8px}
+button{font:inherit;color:inherit;background:none;border:0;padding:3px 4px;cursor:pointer;border-radius:4px;text-align:left}
+button:hover{color:#0a5cb8}
+:focus-visible{outline:2px solid #127eee;outline-offset:1px}
+#tree{grid-area:tree;overflow:auto;border-right:1px solid #d9dde2;padding:10px 8px;font-size:13px}
+#tree ul{list-style:none;margin:0;padding-left:13px}
+#tree>ul{padding-left:0}
+#tree button{display:block;width:100%;padding:2px 7px}
+#tree .here{background:#eaf3fe;font-weight:600}
+#search{width:100%;font:inherit;padding:5px 8px;border:1px solid #c5cad1;border-radius:5px;margin-bottom:9px}
+#found small{display:block;color:#666}
+#sheet{grid-area:sheet;position:relative;overflow:hidden;min-height:300px;touch-action:none;cursor:grab;
+  background:#fff radial-gradient(#dfe3e8 1px,transparent 1px) 0 0/20px 20px}
+#sheet.moving{cursor:grabbing}
+#sheet svg{position:absolute;inset:0;width:100%;height:100%}
+#sheet .block{cursor:pointer;outline:none}
+#sheet .block:hover .box{stroke-width:2.2}
+#sheet .block.chosen .box,#sheet .block:focus-visible .box{stroke:#bc378d;stroke-width:2.8}
+#sheet .wire.near path{stroke:#bc378d;stroke-width:2.2}
+#sheet .wire.near .head{fill:#bc378d;stroke:none}
+#sheet .faint{opacity:.33}
+#zoom{position:absolute;right:12px;bottom:12px;display:flex;background:#fff;border:1px solid #c5cad1;border-radius:6px;cursor:default}
+#zoom button{width:34px;height:32px;text-align:center;font-size:16px}
+#zoom button:last-child{width:auto;padding:0 10px;font-size:12.5px}
+#panel{grid-area:panel;overflow:auto;border-left:1px solid #d9dde2;padding:14px 18px 40px}
+#panel h2{font-size:18px;margin:0 0 4px}
+#panel h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:#666;margin:20px 0 5px}
+#panel p{margin:5px 0}
+#panel .open{background:#127eee;color:#fff;padding:6px 13px;margin-top:8px}
+#panel .open:hover{background:#0a5cb8;color:#fff}
+#panel .thesis{color:#666;font-size:13px}
+.formula{overflow-x:auto;padding:9px 4px;margin:6px 0;background:#f8f9fb;border-radius:5px}
+.formula math{font-size:1.1em;font-family:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif}
+.formula small{display:block;color:#666;padding:6px 6px 0}
+.wires{margin:0;padding:0;list-style:none}
+.wires li{padding:1px 0}.wires i{color:#666;font-style:normal}
+code,.code a{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;overflow-wrap:anywhere}
+a{color:#0a5cb8}
+.code{margin-bottom:12px}.code p{font-size:13px;margin:2px 0 5px}
+.code ul{margin:0;padding-left:16px;font-size:13px}.code li{margin:3px 0}
+@media (max-width:900px){
+  body{grid-template:auto 52vh auto/1fr;grid-template-areas:"head" "sheet" "panel";height:auto}
+  #tree,#note{display:none}#panel{border-left:0;border-top:1px solid #d9dde2}header{flex-wrap:wrap;gap:4px 14px}
+}
+</style>
+</head>
+<body>
+<header><h1>Repository map</h1><nav class="path" aria-label="Where you are"></nav>
+<div id="note">A map of the code, made from the code. It explains and does not run anything.</div></header>
+<div id="tree"><input id="search" type="search" placeholder="Search" aria-label="Search"><div id="found"></div><ul id="levels"></ul></div>
+<main id="sheet"><div id="drawing"></div><div id="zoom"><button title="Smaller (-)">&minus;</button><button title="Larger (+)">+</button><button title="Show everything (0)">Fit</button></div></main>
+<aside id="panel" aria-live="polite"></aside>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const {levels, source} = JSON.parse(document.getElementById("data").textContent);
+const byName = Object.fromEntries(levels.map(level => [level.name, level]));
+const $ = selector => document.querySelector(selector);
+const sheet = $("#sheet"), drawing = $("#drawing"), panel = $("#panel");
+let level, chosen = null, svg, whole, view;
+
+function element(tag, options = {}, ...children) {
+  const made = Object.assign(document.createElement(tag), options);
+  made.append(...children);
+  return made;
+}
+const button = (text, action, className = "") => element("button", {type: "button", textContent: text, className, onclick: action});
+
+// ---- Going from level to level. The address remembers the place, so the back button works
+const go = (name, block = "") => { location.hash = block ? `${name}/${block}` : name; };
+function follow() {
+  const [name, block] = decodeURIComponent(location.hash.slice(1)).split("/");
+  const next = byName[name] || levels[0];
+  if (next !== level) show(next);
+  choose(level.blocks[block] ? block : null);
+}
+function ancestors(one) {
+  const line = [one];
+  while (line[0].parent) line.unshift(byName[line[0].parent]);
+  return line;
+}
+function show(next) {
+  level = next;
+  drawing.innerHTML = level.svg;
+  svg = drawing.firstElementChild;
+  whole = svg.getAttribute("viewBox").split(" ").map(Number);
+  fit();
+  for (const group of svg.querySelectorAll("[data-block]")) {
+    const name = group.dataset.block, block = level.blocks[name];
+    group.setAttribute("tabindex", 0);
+    group.setAttribute("role", "button");
+    group.setAttribute("aria-label", block.label);
+    group.addEventListener("dblclick", () => block.opens && go(block.opens));
+    group.addEventListener("keydown", event => {
+      if (event.key === "Enter") block.opens && chosen === name ? go(block.opens) : go(level.name, name);
+    });
+  }
+  $("nav.path").replaceChildren(...ancestors(level).map(one => button(one.title.split(":")[0], () => go(one.name))));
+  for (const entry of document.querySelectorAll("#levels button")) entry.classList.toggle("here", entry.dataset.level === level.name);
+  document.title = `${level.title} - map of PI-MGALT-STOpS`;
+}
+
+// ---- What a block is
+function choose(name) {
+  chosen = name;
+  for (const group of svg.querySelectorAll("[data-block]")) group.classList.toggle("chosen", group.dataset.block === name);
+  const near = new Set();
+  svg.querySelectorAll("[data-wire]").forEach(group => {
+    const wire = level.wires[group.dataset.wire], touches = name !== null && (wire.start === name || wire.end === name);
+    group.classList.toggle("near", touches);
+    group.classList.toggle("faint", name !== null && !touches);
+  });
+  name === null ? describeLevel() : describeBlock(level.blocks[name], name);
+  panel.scrollTop = 0;
+}
+function describeLevel() {
+  const parts = [element("h2", {textContent: level.title}), element("p", {textContent: level.text}),
+    element("p", {className: "thesis", textContent: "Click a block to read about it. Double-click a blue one to look inside."})];
+  if (level.parent) parts.push(button("\u2191 One level up", () => go(level.parent), "open"));
+  panel.replaceChildren(...parts);
+}
+function describeBlock(block, name) {
+  const parts = [element("h2", {textContent: block.label})];
+  if (block.text) parts.push(element("p", {textContent: block.text}));
+  if (block.thesis) parts.push(element("p", {className: "thesis", textContent: `${block.thesis} of the thesis`}));
+  if (block.opens) parts.push(button(block.kind === "port" ? `Go to ${byName[block.opens].title.split(":")[0]}` : "Look inside", () => go(block.opens), "open"));
+  if (block.formulas.length) parts.push(element("h3", {textContent: "The math"}));
+  for (const [math, note] of block.formulas) {
+    const box = element("div", {className: "formula", innerHTML: math});
+    if (note) box.append(element("small", {textContent: note}));
+    parts.push(box);
+  }
+  for (const [title, mine, other] of [["Gets", "end", "start"], ["Gives", "start", "end"]]) {
+    const wires = level.wires.filter(wire => wire[mine] === name);
+    if (!wires.length) continue;
+    const list = element("ul", {className: "wires"});
+    for (const wire of wires) {
+      const there = level.blocks[wire[other]];
+      const end = there ? button(there.label, () => go(level.name, wire[other])) : element("span", {textContent: "the islands"});
+      list.append(element("li", {}, element("i", {textContent: `${wire.label || "data"} ${mine === "end" ? "from" : "to"} `}), end));
+    }
+    parts.push(element("h3", {textContent: title}), list);
+  }
+  if (block.code.length) parts.push(element("h3", {textContent: "In the code"}));
+  for (const file of block.code) {
+    const box = element("div", {className: "code"}, link(file.path));
+    if (file.text) box.append(element("p", {textContent: file.text}));
+    const list = element("ul");
+    for (const part of file.parts) {
+      const entry = element("li", {}, link(file.path, part));
+      if (part.text) entry.append(element("br"), part.text);
+      list.append(entry);
+    }
+    if (file.parts.length) box.append(list);
+    parts.push(box);
+  }
+  panel.replaceChildren(...parts);
+}
+const link = (path, part) => element("a", {
+  href: source + path + (part ? `#L${part.line}` : ""), target: "_blank", rel: "noopener", textContent: part ? part.name : path});
+
+// ---- Moving and zooming
+function look() { svg.setAttribute("viewBox", view.join(" ")); }
+function fit() {
+  const {width, height} = sheet.getBoundingClientRect();
+  // On a phone everything would be too small to read, so it begins at the left
+  const scale = Math.max(Math.min(width / whole[2], height / whole[3], 1.35), 0.5), [w, h] = [width / scale, height / scale];
+  view = [w < whole[2] ? whole[0] : whole[0] + (whole[2] - w) / 2, whole[1] + (whole[3] - h) / 2, w, h];
+  look();
+}
+function zoom(factor, x = 0.5, y = 0.5) {
+  const width = Math.min(Math.max(view[2] * factor, 250), 4 * whole[2]), used = width / view[2];
+  view = [view[0] + x * view[2] * (1 - used), view[1] + y * view[3] * (1 - used), width, view[3] * used];
+  look();
+}
+sheet.addEventListener("wheel", event => {
+  event.preventDefault();
+  const box = sheet.getBoundingClientRect();
+  zoom(Math.exp(Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY), 60) / 400), (event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+}, {passive: false});
+const fingers = new Map();
+let moved = 0;
+sheet.addEventListener("pointerdown", event => {
+  if (event.target.closest("#zoom")) return;
+  fingers.set(event.pointerId, event);
+  if (fingers.size === 1) moved = 0;
+});
+window.addEventListener("pointermove", event => {
+  const before = fingers.get(event.pointerId);
+  if (!before) return;
+  const box = sheet.getBoundingClientRect(), others = [...fingers.values()].filter(one => one.pointerId !== event.pointerId);
+  if (others.length) {
+    const apart = one => Math.hypot(one.clientX - others[0].clientX, one.clientY - others[0].clientY);
+    zoom(apart(before) / Math.max(apart(event), 1), (others[0].clientX - box.left) / box.width, (others[0].clientY - box.top) / box.height);
+    moved = 99;
+  } else {
+    const dx = event.clientX - before.clientX, dy = event.clientY - before.clientY;
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (moved > 4) sheet.classList.add("moving");
+    view[0] -= dx * view[2] / box.width;
+    view[1] -= dy * view[3] / box.height;
+    look();
+  }
+  fingers.set(event.pointerId, event);
+});
+for (const end of ["pointerup", "pointercancel"]) window.addEventListener(end, event => {
+  fingers.delete(event.pointerId);
+  sheet.classList.remove("moving");
+});
+sheet.addEventListener("click", event => {
+  if (moved > 4 || event.target.closest("#zoom")) return;
+  const group = event.target.closest("[data-block]");
+  group ? go(level.name, group.dataset.block) : go(level.name);
+});
+const [smaller, larger, everything] = $("#zoom").children;
+smaller.onclick = () => zoom(1.25);
+larger.onclick = () => zoom(0.8);
+everything.onclick = fit;
+window.addEventListener("resize", fit);
+window.addEventListener("keydown", event => {
+  if (event.target.matches("input") || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === "Escape") chosen !== null ? go(level.name) : level.parent && go(level.parent);
+  else if (event.key === "+") zoom(0.8);
+  else if (event.key === "-") zoom(1.25);
+  else if (event.key === "0") fit();
+  else if (event.key === "/") { event.preventDefault(); $("#search").focus(); }
+});
+
+// ---- The list on the left
+function branch(one) {
+  const entry = button(one.title.split(":")[0], () => go(one.name));
+  entry.dataset.level = one.name;
+  const below = levels.filter(other => other.parent === one.name), item = element("li", {}, entry);
+  if (below.length) item.append(element("ul", {}, ...below.map(branch)));
+  return item;
+}
+$("#levels").append(branch(levels[0]));
+const entries = levels.flatMap(one => Object.entries(one.blocks).filter(([, block]) => block.kind !== "port").map(([name, block]) => ({
+  level: one, name, block, words: [block.label, block.text, ...block.code.flatMap(file => [file.path, ...file.parts.map(part => part.name)])].join(" ").toLowerCase()})));
+$("#search").addEventListener("input", event => {
+  const wanted = event.target.value.trim().toLowerCase();
+  $("#levels").hidden = Boolean(wanted);
+  const found = wanted ? entries.filter(entry => wanted.split(/\s+/).every(word => entry.words.includes(word))).slice(0, 40) : [];
+  $("#found").replaceChildren(...(wanted && !found.length ? ["Nothing found."] : found.map(({level, name, block}) => {
+    const entry = button(block.label, () => go(level.name, name));
+    entry.append(element("small", {textContent: level.title.split(":")[0]}));
+    return entry;
+  })));
+});
+
+window.addEventListener("hashchange", follow);
+follow();
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-116 -59 1182 338" role="img" aria-label="GENERATIVE: propose whole flights">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-116" y="-59" width="1182" height="338" fill="#fff"/>
+<g class="wire" data-wire="0"><path d="M90.0 58.6L151.4 58.6Q158.4 58.6 158.4 51.6L158.4 7.0Q158.4 0.0 165.4 0.0L219.8 0.0"/><path class="head" d="M226.8 0.0L217.8 -4.5L217.8 4.5Z"/></g>
+<g class="wire" data-wire="1"><path d="M90.0 80.6L151.4 80.6Q158.4 80.6 158.4 87.6L158.4 132.2Q158.4 139.2 165.4 139.2L219.8 139.2"/><path class="head" d="M226.8 139.2L217.8 134.7L217.8 143.7Z"/></g>
+<g class="wire" data-wire="2"><path d="M406.8 0.0L536.6 0.0"/><path class="head" d="M543.6 0.0L534.6 -4.5L534.6 4.5Z"/><text x="475.2" y="-7.0">direction</text></g>
+<g class="wire" data-wire="3"><path d="M723.6 0.0L785.0 0.0Q792.0 0.0 792.0 7.0L792.0 56.3Q792.0 63.3 799.0 63.3L853.4 63.3"/><path class="head" d="M860.4 63.3L851.4 58.8L851.4 67.8Z"/><text x="757.8" y="-7.0">starts</text></g>
+<g class="wire" data-wire="4"><path d="M406.8 139.2L762.7 139.2Q769.7 139.2 769.7 132.2L769.7 82.9Q769.7 75.9 776.7 75.9L853.4 75.9"/><path class="head" d="M860.4 75.9L851.4 71.4L851.4 80.4Z"/><text x="552.0" y="132.2">starts</text></g>
+<g class="wire" data-wire="5"><path d="M950.4 88.6L950.4 180.4"/><path class="head" d="M950.4 187.4L945.9 178.4L954.9 178.4Z"/><text x="927.1" y="142.5">ended</text></g>
+<g class="wire" data-wire="6"><path d="M860.4 220.4L323.8 220.4Q316.8 220.4 316.8 213.4L316.8 179.2"/><path class="head" d="M316.8 172.2L321.3 181.2L312.3 181.2Z"/><text x="588.6" y="213.4">learn</text></g>
+<g class="block block" data-block="noise"><rect class="box" x="-90.0" y="36.6" width="180" height="66" rx="4"/><text class="name" x="0.0" y="66.6">Random numbers</text><text class="file" x="0.0" y="85.6">random_members</text></g>
+<g class="block block" data-block="trained"><rect class="box" x="226.8" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="316.8" y="-3.0">Trained network</text><text class="file" x="316.8" y="16.0">learning/flow.py</text></g>
+<g class="block block" data-block="own"><rect class="box" x="226.8" y="106.2" width="180" height="66" rx="4"/><text class="name" x="316.8" y="136.2">Network of this run</text><text class="file" x="316.8" y="155.2">_ProposedStarts</text></g>
+<g class="block block" data-block="steer"><rect class="box" x="543.6" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="633.6" y="-3.0">Steer</text><text class="file" x="633.6" y="16.0">steer</text></g>
+<g class="block port" data-block="lm"><rect class="box" x="860.4" y="50.6" width="180" height="38" rx="19.0"/><text class="name" x="950.4" y="74.6">LM</text></g>
+<g class="block store" data-block="experience"><rect class="box" x="860.4" y="187.4" width="180" height="66" rx="4"/><line class="side" x1="867.4" x2="867.4" y1="187.4" y2="253.4"/><line class="side" x1="1033.4" x2="1033.4" y1="187.4" y2="253.4"/><text class="name" x="950.4" y="217.4">Closed flights</text><text class="file" x="950.4" y="236.4">learning/experience.py</text></g>
+</svg>

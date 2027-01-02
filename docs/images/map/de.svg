@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-116 -59 1446 338" role="img" aria-label="DE: differential evolution">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-116" y="-59" width="1446" height="338" fill="#fff"/>
+<g class="wire" data-wire="0"><path d="M90.0 58.6L144.8 58.6Q151.8 58.6 151.8 51.6L151.8 7.0Q151.8 0.0 158.8 0.0L206.6 0.0"/><path class="head" d="M213.6 0.0L204.6 -4.5L204.6 4.5Z"/><text x="120.9" y="51.6">b</text></g>
+<g class="wire" data-wire="1"><path d="M90.0 80.6L144.8 80.6Q151.8 80.6 151.8 87.6L151.8 132.2Q151.8 139.2 158.8 139.2L206.6 139.2"/><path class="head" d="M213.6 139.2L204.6 134.7L204.6 143.7Z"/><text x="120.9" y="73.6">x1, x2</text></g>
+<g class="wire" data-wire="2"><path d="M393.6 0.0L448.4 0.0Q455.4 0.0 455.4 7.0L455.4 51.6Q455.4 58.6 462.4 58.6L510.2 58.6"/><path class="head" d="M517.2 58.6L508.2 54.1L508.2 63.1Z"/></g>
+<g class="wire" data-wire="3"><path d="M393.6 139.2L448.4 139.2Q455.4 139.2 455.4 132.2L455.4 87.6Q455.4 80.6 462.4 80.6L510.2 80.6"/><path class="head" d="M517.2 80.6L508.2 76.1L508.2 85.1Z"/></g>
+<g class="wire" data-wire="4"><path d="M697.2 69.6L813.8 69.6"/><path class="head" d="M820.8 69.6L811.8 65.1L811.8 74.1Z"/><text x="759.0" y="62.6">trials</text></g>
+<g class="wire" data-wire="5"><path d="M1000.8 69.6L1117.4 69.6"/><path class="head" d="M1124.4 69.6L1115.4 65.1L1115.4 74.1Z"/><text x="1062.6" y="62.6">trials</text></g>
+<g class="wire" data-wire="6"><path d="M1214.4 88.6L1214.4 180.4"/><path class="head" d="M1214.4 187.4L1209.9 178.4L1218.9 178.4Z"/><text x="1191.1" y="142.5">costs</text></g>
+<g class="wire" data-wire="7"><path d="M1124.4 220.4L7.0 220.4Q0.0 220.4 0.0 213.4L0.0 109.6"/><path class="head" d="M0.0 102.6L4.5 111.6L-4.5 111.6Z"/><text x="562.2" y="213.4">next generation</text></g>
+<g class="block store" data-block="members"><rect class="box" x="-90.0" y="36.6" width="180" height="66" rx="4"/><line class="side" x1="-83.0" x2="-83.0" y1="36.6" y2="102.6"/><line class="side" x1="83.0" x2="83.0" y1="36.6" y2="102.6"/><text class="name" x="0.0" y="66.6">Members</text><text class="file" x="0.0" y="85.6">random_members</text></g>
+<g class="block block" data-block="base"><rect class="box" x="213.6" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="303.6" y="-3.0">Base</text><text class="file" x="303.6" y="16.0">_base_indices</text></g>
+<g class="block block" data-block="difference"><rect class="box" x="213.6" y="106.2" width="180" height="66" rx="4"/><text class="name" x="303.6" y="136.2">Two others</text><text class="file" x="303.6" y="155.2">_other_member</text></g>
+<g class="block block" data-block="trial"><rect class="box" x="517.2" y="36.6" width="180" height="66" rx="4"/><text class="name" x="607.2" y="66.6">Trial</text><text class="file" x="607.2" y="85.6">trial_members</text></g>
+<g class="block block" data-block="repair"><rect class="box" x="820.8" y="36.6" width="180" height="66" rx="4"/><text class="name" x="910.8" y="66.6">Repair</text><text class="file" x="910.8" y="85.6">repair_member</text></g>
+<g class="block port" data-block="solver"><rect class="box" x="1124.4" y="50.6" width="180" height="38" rx="19.0"/><text class="name" x="1214.4" y="74.6">Trajectory solver</text></g>
+<g class="block block" data-block="survivors"><rect class="box" x="1124.4" y="187.4" width="180" height="66" rx="4"/><text class="name" x="1214.4" y="217.4">Better half</text><text class="file" x="1214.4" y="236.4">survivors</text></g>
+</svg>

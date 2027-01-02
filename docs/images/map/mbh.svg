@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-116 -59 1486 269" role="img" aria-label="MBH: monotonic basin hopping">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-116" y="-59" width="1486" height="269" fill="#fff"/>
+<g class="wire" data-wire="0"><path d="M90.0 0.0L206.6 0.0"/><path class="head" d="M213.6 0.0L204.6 -4.5L204.6 4.5Z"/><text x="151.8" y="-7.0">members</text></g>
+<g class="wire" data-wire="1"><path d="M607.2 117.8L607.2 40.0"/><path class="head" d="M607.2 33.0L611.7 42.0L602.7 42.0Z"/><text x="646.7" y="79.9">LT solvers</text></g>
+<g class="wire" data-wire="2"><path d="M393.6 0.0L510.2 0.0"/><path class="head" d="M517.2 0.0L508.2 -4.5L508.2 4.5Z"/><text x="455.4" y="-7.0">gaps</text></g>
+<g class="wire" data-wire="3"><path d="M697.2 0.0L813.8 0.0"/><path class="head" d="M820.8 0.0L811.8 -4.5L811.8 4.5Z"/><text x="759.0" y="-7.0">yes</text></g>
+<g class="wire" data-wire="4"><path d="M1000.8 0.0L1157.0 0.0"/><path class="head" d="M1164.0 0.0L1155.0 -4.5L1155.0 4.5Z"/><text x="1082.4" y="-7.0">member</text></g>
+<g class="wire" data-wire="5"><path d="M1254.0 33.0L1254.0 124.8"/><path class="head" d="M1254.0 131.8L1249.5 122.8L1258.5 122.8Z"/></g>
+<g class="wire" data-wire="6"><path d="M1164.0 150.8L1007.8 150.8"/><path class="head" d="M1000.8 150.8L1009.8 155.3L1009.8 146.3Z"/><text x="1082.4" y="143.8">cost</text></g>
+<g class="wire" data-wire="7"><path d="M910.8 117.8L910.8 40.0"/><path class="head" d="M910.8 33.0L915.3 42.0L906.3 42.0Z"/><text x="927.6" y="79.9">yes</text></g>
+<g class="block block" data-block="random"><rect class="box" x="-90.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="0.0" y="-3.0">Random members</text><text class="file" x="0.0" y="16.0">run_mbh</text></g>
+<g class="block port" data-block="solver"><rect class="box" x="213.6" y="-19.0" width="180" height="38" rx="19.0"/><text class="name" x="303.6" y="5.0">Trajectory solver</text></g>
+<g class="block block" data-block="feasible"><rect class="box" x="517.2" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="607.2" y="-3.0">Nearly closed?</text><text class="file" x="607.2" y="16.0">feasible_legs</text></g>
+<g class="block block" data-block="encounter"><rect class="box" x="517.2" y="117.8" width="180" height="66" rx="4"/><text class="name" x="607.2" y="147.8">Close to the target?</text><text class="file" x="607.2" y="166.8">solvers/encounter.py</text></g>
+<g class="block store" data-block="basin"><rect class="box" x="820.8" y="-33.0" width="180" height="66" rx="4"/><line class="side" x1="827.8" x2="827.8" y1="-33.0" y2="33.0"/><line class="side" x1="993.8" x2="993.8" y1="-33.0" y2="33.0"/><text class="name" x="910.8" y="-3.0">Best so far</text><text class="file" x="910.8" y="16.0">explore_basin</text></g>
+<g class="block block" data-block="perturb"><rect class="box" x="1164.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="1254.0" y="-3.0">Small random change</text><text class="file" x="1254.0" y="16.0">perturb</text></g>
+<g class="block port" data-block="again"><rect class="box" x="1164.0" y="131.8" width="180" height="38" rx="19.0"/><text class="name" x="1254.0" y="155.8">Trajectory solver</text></g>
+<g class="block block" data-block="better"><rect class="box" x="820.8" y="117.8" width="180" height="66" rx="4"/><text class="name" x="910.8" y="147.8">Feasible and better?</text><text class="file" x="910.8" y="166.8">explore_basin</text></g>
+</svg>

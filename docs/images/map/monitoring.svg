@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-116 -59 1182 257" role="img" aria-label="Live progress">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-116" y="-59" width="1182" height="257" fill="#fff"/>
+<g class="wire" data-wire="0"><path d="M90.0 69.6L219.8 69.6"/><path class="head" d="M226.8 69.6L217.8 65.1L217.8 74.1Z"/><text x="158.4" y="62.6">steps</text></g>
+<g class="wire" data-wire="1"><path d="M406.8 69.6L536.6 69.6"/><path class="head" d="M543.6 69.6L534.6 65.1L534.6 74.1Z"/><text x="475.2" y="62.6">state</text></g>
+<g class="wire" data-wire="2"><path d="M723.6 58.6L785.0 58.6Q792.0 58.6 792.0 51.6L792.0 7.0Q792.0 0.0 799.0 0.0L853.4 0.0"/><path class="head" d="M860.4 0.0L851.4 -4.5L851.4 4.5Z"/></g>
+<g class="wire" data-wire="3"><path d="M723.6 80.6L785.0 80.6Q792.0 80.6 792.0 87.6L792.0 132.2Q792.0 139.2 799.0 139.2L853.4 139.2"/><path class="head" d="M860.4 139.2L851.4 134.7L851.4 143.7Z"/></g>
+<g class="block port" data-block="islands"><rect class="box" x="-90.0" y="50.6" width="180" height="38" rx="19.0"/><text class="name" x="0.0" y="74.6">Islands</text></g>
+<g class="block block" data-block="progress"><rect class="box" x="226.8" y="36.6" width="180" height="66" rx="4"/><text class="name" x="316.8" y="66.6">Progress</text><text class="file" x="316.8" y="85.6">progress.py</text></g>
+<g class="block block" data-block="tracker"><rect class="box" x="543.6" y="36.6" width="180" height="66" rx="4"/><text class="name" x="633.6" y="66.6">Tracker</text><text class="file" x="633.6" y="85.6">monitoring/tracker.py</text></g>
+<g class="block block" data-block="terminal"><rect class="box" x="860.4" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="950.4" y="-3.0">Line in the terminal</text><text class="file" x="950.4" y="16.0">monitoring/terminal.py</text></g>
+<g class="block block" data-block="page"><rect class="box" x="860.4" y="106.2" width="180" height="66" rx="4"/><text class="name" x="950.4" y="136.2">Live page</text><text class="file" x="950.4" y="155.2">monitoring/page.py</text></g>
+</svg>

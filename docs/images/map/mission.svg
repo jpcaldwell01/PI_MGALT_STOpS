@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-116 -59 1182 396" role="img" aria-label="Mission">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-116" y="-59" width="1182" height="396" fill="#fff"/>
+<g class="wire" data-wire="0"><path d="M90.0 0.0L423.2 0.0Q430.2 0.0 430.2 7.0L430.2 121.2Q430.2 128.2 437.2 128.2L536.6 128.2"/><path class="head" d="M543.6 128.2L534.6 123.7L534.6 132.7Z"/><text x="226.1" y="-7.0">my_mission.py</text></g>
+<g class="wire" data-wire="1"><path d="M90.0 150.2L536.6 150.2"/><path class="head" d="M543.6 150.2L534.6 145.7L534.6 154.7Z"/><text x="316.8" y="143.2">copy of a mission</text></g>
+<g class="wire" data-wire="2"><path d="M90.0 278.4L219.8 278.4"/><path class="head" d="M226.8 278.4L217.8 273.9L217.8 282.9Z"/><text x="158.4" y="271.4">values</text></g>
+<g class="wire" data-wire="3"><path d="M406.8 278.4L626.6 278.4Q633.6 278.4 633.6 271.4L633.6 179.2"/><path class="head" d="M633.6 172.2L638.1 181.2L629.1 181.2Z"/><text x="520.2" y="271.4">options</text></g>
+<g class="wire" data-wire="4"><path d="M723.6 139.2L853.4 139.2"/><path class="head" d="M860.4 139.2L851.4 134.7L851.4 143.7Z"/><text x="792.0" y="132.2">mission</text></g>
+<g class="block block" data-block="starter"><rect class="box" x="-90.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="0.0" y="-3.0">Starter file</text><text class="file" x="0.0" y="16.0">starter.py</text></g>
+<g class="block block" data-block="included"><rect class="box" x="-90.0" y="106.2" width="180" height="66" rx="4"/><text class="name" x="0.0" y="136.2">Included missions</text><text class="file" x="0.0" y="155.2">missions.py</text></g>
+<g class="block block" data-block="presets"><rect class="box" x="-90.0" y="245.4" width="180" height="66" rx="4"/><text class="name" x="0.0" y="275.4">Presets</text><text class="file" x="0.0" y="294.4">presets.py</text></g>
+<g class="block block" data-block="options"><rect class="box" x="226.8" y="245.4" width="180" height="66" rx="4"/><text class="name" x="316.8" y="275.4">Options</text><text class="file" x="316.8" y="294.4">options.py</text></g>
+<g class="block block" data-block="config"><rect class="box" x="543.6" y="106.2" width="180" height="66" rx="4"/><text class="name" x="633.6" y="136.2">Mission</text><text class="file" x="633.6" y="155.2">Mission</text></g>
+<g class="block port" data-block="out"><rect class="box" x="860.4" y="120.2" width="180" height="38" rx="19.0"/><text class="name" x="950.4" y="144.2">Problem</text></g>
+</svg>

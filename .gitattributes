@@ -1,0 +1,4 @@
+# Made by tools/repository_map, so GitHub folds them in diffs and does not count them as code
+src/mgalt_stops/pages/repository_map.html linguist-generated=true
+docs/repository_map.md linguist-generated=true
+docs/images/map/*.svg linguist-generated=true

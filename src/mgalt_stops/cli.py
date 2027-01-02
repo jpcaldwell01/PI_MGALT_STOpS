@@ -1,4 +1,4 @@
-"""Command line: list the missions and run one."""
+"""Command line: list the missions, run one, or show the map of the repository."""
 
 import argparse
 import copy
@@ -18,6 +18,7 @@ from mgalt_stops.export import save_json
 from mgalt_stops.missions import MISSIONS, get_mission, load_mission
 from mgalt_stops.monitoring import LivePage, Monitor, TerminalView, can_rewrite_lines, combine
 from mgalt_stops.optimizer import RunResult, optimize
+from mgalt_stops.pages import REPOSITORY_MAP, open_page
 from mgalt_stops.progress import ProgressCallback, log_progress
 from mgalt_stops.report import format_report
 from mgalt_stops.starter import __file__ as starter_file
@@ -43,6 +44,9 @@ def main(arguments=None):
             print(f"Planet positions for {FIRST_YEAR} to {LAST_YEAR}: {planet_file()}")
         except OSError as error:
             parser.exit(1, f"{parser.prog}: error: {error}\n")
+        return
+    if options.command == "map":
+        _show_map(options.file, parser)
         return
     if options.command == "new":
         _write_starter(options.file, parser)
@@ -124,6 +128,22 @@ def _line_of(error, file):
     if isinstance(error, SyntaxError) and error.filename == file:
         lines = [error.lineno]
     return f", line {lines[-1]}" if lines else ""
+
+
+def _show_map(copy_to, parser):
+    """Open the map of the repository, or a copy of it that the user has asked for."""
+    page = REPOSITORY_MAP
+    if copy_to is not None:
+        try:
+            copy_to.write_bytes(page.read_bytes())
+        except OSError as error:
+            parser.error(f"cannot write {copy_to}: {error.strerror}")
+        page = copy_to
+    print(f"{'Opened' if open_page(page) else 'Open this file in a browser:'} {page.resolve()}")
+    if copy_to is None:
+        print(
+            "If the browser does not show it, save it where the browser may read: mgalt-stops map repository_map.html"
+        )
 
 
 def _check_folder(folder):
@@ -225,6 +245,10 @@ def _parser():
         help="download the planet positions for missions before 1970 or after 2030. A run does this by itself when it "
         "needs them, so this is for computers that will have no internet then",
     )
+    show_map = commands.add_parser(
+        "map", help="show a map of the code in the browser, with the equations. Runs nothing"
+    )
+    show_map.add_argument("file", type=Path, nargs="?", help="save the map to this file, and show that one")
     run = commands.add_parser("run", help="run a mission")
     run.add_argument("mission", help="name from the list, or a file of your own, such as my_mission.py")
     run.add_argument("--seed", type=partial(_whole_number, 0), help="number that makes the run repeatable")

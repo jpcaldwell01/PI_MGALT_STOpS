@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-116 -59 1446 284" role="img" aria-label="PSO: particle swarm">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-116" y="-59" width="1446" height="284" fill="#fff"/>
+<g class="wire" data-wire="0"><path d="M90.0 69.6L206.6 69.6"/><path class="head" d="M213.6 69.6L204.6 65.1L204.6 74.1Z"/><text x="151.8" y="62.6">positions</text></g>
+<g class="wire" data-wire="1"><path d="M393.6 63.3L448.4 63.3Q455.4 63.3 455.4 56.3L455.4 7.0Q455.4 0.0 462.4 0.0L510.2 0.0"/><path class="head" d="M517.2 0.0L508.2 -4.5L508.2 4.5Z"/><text x="478.6" y="36.1">costs</text></g>
+<g class="wire" data-wire="2"><path d="M393.6 75.9L448.4 75.9Q455.4 75.9 455.4 82.9L455.4 132.2Q455.4 139.2 462.4 139.2L510.2 139.2"/><path class="head" d="M517.2 139.2L508.2 134.7L508.2 143.7Z"/></g>
+<g class="wire" data-wire="3"><path d="M697.2 0.0L752.0 0.0Q759.0 0.0 759.0 7.0L759.0 51.6Q759.0 58.6 766.0 58.6L813.8 58.6"/><path class="head" d="M820.8 58.6L811.8 54.1L811.8 63.1Z"/></g>
+<g class="wire" data-wire="4"><path d="M697.2 139.2L752.0 139.2Q759.0 139.2 759.0 132.2L759.0 87.6Q759.0 80.6 766.0 80.6L813.8 80.6"/><path class="head" d="M820.8 80.6L811.8 76.1L811.8 85.1Z"/></g>
+<g class="wire" data-wire="5"><path d="M1000.8 69.6L1117.4 69.6"/><path class="head" d="M1124.4 69.6L1115.4 65.1L1115.4 74.1Z"/><text x="1062.6" y="62.6">velocity</text></g>
+<g class="wire" data-wire="6"><path d="M1214.4 102.6L1214.4 191.6Q1214.4 198.6 1207.4 198.6L7.0 198.6Q0.0 198.6 0.0 191.6L0.0 109.6"/><path class="head" d="M0.0 102.6L4.5 111.6L-4.5 111.6Z"/><text x="607.2" y="191.6">next step</text></g>
+<g class="block store" data-block="swarm"><rect class="box" x="-90.0" y="36.6" width="180" height="66" rx="4"/><line class="side" x1="-83.0" x2="-83.0" y1="36.6" y2="102.6"/><line class="side" x1="83.0" x2="83.0" y1="36.6" y2="102.6"/><text class="name" x="0.0" y="66.6">Swarm</text><text class="file" x="0.0" y="85.6">Swarm</text></g>
+<g class="block port" data-block="solver"><rect class="box" x="213.6" y="50.6" width="180" height="38" rx="19.0"/><text class="name" x="303.6" y="74.6">Trajectory solver</text></g>
+<g class="block store" data-block="own"><rect class="box" x="517.2" y="-33.0" width="180" height="66" rx="4"/><line class="side" x1="524.2" x2="524.2" y1="-33.0" y2="33.0"/><line class="side" x1="690.2" x2="690.2" y1="-33.0" y2="33.0"/><text class="name" x="607.2" y="-3.0">Own best</text><text class="file" x="607.2" y="16.0">Swarm.remember</text></g>
+<g class="block block" data-block="others"><rect class="box" x="517.2" y="106.2" width="180" height="66" rx="4"/><text class="name" x="607.2" y="136.2">Ask others</text><text class="file" x="607.2" y="155.2">_informants</text></g>
+<g class="block block" data-block="velocity"><rect class="box" x="820.8" y="36.6" width="180" height="66" rx="4"/><text class="name" x="910.8" y="66.6">New velocity</text><text class="file" x="910.8" y="85.6">move</text></g>
+<g class="block block" data-block="move"><rect class="box" x="1124.4" y="36.6" width="180" height="66" rx="4"/><text class="name" x="1214.4" y="66.6">Move</text><text class="file" x="1214.4" y="85.6">move</text></g>
+</svg>

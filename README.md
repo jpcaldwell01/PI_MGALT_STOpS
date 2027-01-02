@@ -23,11 +23,13 @@ Polytechnic State University, San Luis Obispo, see [history and credits](#histor
 - [Plots and monitoring](#plots-and-monitoring)
 - [How well it is checked](#how-well-it-is-checked)
 - [What the model leaves out](#what-the-model-leaves-out)
+- [How the code is organized](#how-the-code-is-organized)
 - [For developers](#for-developers)
 - [History and credits](#history-and-credits)
 
-More depth: [options and solvers](docs/options.md), [islands](docs/islands.md), [the model and its
-equations](docs/model.md), [benchmarks](benchmarks/standard/README.md), [changes since version 1.3](CHANGELOG.md).
+More depth: a [map of the code](docs/repository_map.md), [options and solvers](docs/options.md),
+[islands](docs/islands.md), [the model and its equations](docs/model.md),
+[benchmarks](benchmarks/standard/README.md), [changes since version 1.3](CHANGELOG.md).
 
 ## First run
 
@@ -376,6 +378,21 @@ To repeat the first ones: `python benchmarks/standard/run.py quick --only propag
 Check a promising flight with a tool that has the full dynamics before you rely on it. The equations are in
 [docs/model.md](docs/model.md).
 
+## How the code is organized
+
+[![Map of the repository](docs/images/map/program.svg)](docs/repository_map.md)
+
+This is the top level of a map of the whole repository, drawn like a block diagram. Open it in the browser to go inside
+the blue blocks, down to the single steps of each algorithm, with their equations, their section in the thesis and the
+functions that do the work:
+
+```bash
+mgalt-stops map
+```
+
+It only explains the code and runs nothing. [On GitHub](docs/repository_map.md) you find the same drawings without the
+clicking. Both are made from the code itself after every push, so they stay up to date.
+
 ## For developers
 
 ```bash
@@ -403,6 +420,8 @@ request:
 - Run the commands above. GitHub runs them too.
 - Add a test with every fix. If a result changes on purpose, say why, with a source. Do not widen a tolerance to make a
   test pass.
+- If you add a file, move one or rename a function, place it on the map in `tools/repository_map/content.py`. New files
+  appear there by themselves, but not in the right place.
 - Functions marked `@compiled` must stay within what [Numba](https://numba.pydata.org) supports.
 
 ## History and credits

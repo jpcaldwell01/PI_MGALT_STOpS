@@ -38,7 +38,7 @@ version = { attr = "mgalt_stops.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-mgalt_stops = ["ephemeris/data/*.npz", "learning/data/*.npz"]
+mgalt_stops = ["ephemeris/data/*.npz", "learning/data/*.npz", "pages/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -59,3 +59,4 @@ select = ["E", "F", "W", "I", "B", "UP", "NPY"]
     "NPY002",   # tests seed numpy's global generator, the adapter derives the project's generator from it
     "B017",     # some tests accept any exception
 ]
+"tools/repository_map/content.py" = ["E501"]    # one line for each block is easier to read

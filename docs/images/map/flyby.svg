@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-116 -59 1552 269" role="img" aria-label="Flyby">
+<style>
+text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
+.box{fill:#fff;stroke:#191919;stroke-width:1.3}
+.opens .box{fill:#eaf3fe;stroke:#127eee}
+.port .box{fill:#f1f1f1;stroke:#8a8a8a}
+.folder .box{fill:#fbf8ee;stroke:#a58a2c}
+.name{font-size:15.5px;font-weight:600;text-anchor:middle}
+.port .name{font-weight:500;font-size:14px;fill:#444}
+.file{font-size:11.5px;text-anchor:middle;fill:#666;font-family:ui-monospace,Menlo,Consolas,monospace}
+.plus{stroke:#127eee;stroke-width:1.4;fill:none}
+.side{stroke:#191919;stroke-width:1.3}
+.wire path{fill:none;stroke:#555;stroke-width:1.5}
+.wire .head{fill:#555;stroke:none}
+.wire text{font-size:13px;fill:#333;text-anchor:middle}
+.wire text{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
+.frame text{font-size:13px;fill:#555;font-weight:600}
+</style>
+<rect x="-116" y="-59" width="1552" height="269" fill="#fff"/>
+<g class="wire" data-wire="0"><path d="M90.0 0.0L233.0 0.0"/><path class="head" d="M240.0 0.0L231.0 -4.5L231.0 4.5Z"/><text x="165.0" y="-7.0">velocity</text></g>
+<g class="wire" data-wire="1"><path d="M420.0 -11.0L563.0 -11.0"/><path class="head" d="M570.0 -11.0L561.0 -15.5L561.0 -6.5Z"/><text x="495.0" y="-18.0">v∞</text></g>
+<g class="wire" data-wire="2"><path d="M420.0 11.0L488.0 11.0Q495.0 11.0 495.0 18.0L495.0 132.8Q495.0 139.8 502.0 139.8L563.0 139.8"/><path class="head" d="M570.0 139.8L561.0 135.3L561.0 144.3Z"/><text x="471.8" y="54.1">speed</text></g>
+<g class="wire" data-wire="3"><path d="M420.0 161.8L563.0 161.8"/><path class="head" d="M570.0 161.8L561.0 157.3L561.0 166.3Z"/><text x="495.0" y="154.8">distance</text></g>
+<g class="wire" data-wire="4"><path d="M660.0 117.8L660.0 40.0"/><path class="head" d="M660.0 33.0L664.5 42.0L655.5 42.0Z"/><text x="683.2" y="79.9">angle</text></g>
+<g class="wire" data-wire="5"><path d="M750.0 0.0L893.0 0.0"/><path class="head" d="M900.0 0.0L891.0 -4.5L891.0 4.5Z"/><text x="825.0" y="-7.0">v∞</text></g>
+<g class="wire" data-wire="6"><path d="M1080.0 0.0L1223.0 0.0"/><path class="head" d="M1230.0 0.0L1221.0 -4.5L1221.0 4.5Z"/><text x="1155.0" y="-7.0">state</text></g>
+<g class="block block" data-block="arrival"><rect class="box" x="-90.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="0.0" y="-3.0">Velocity at arrival</text><text class="file" x="0.0" y="16.0">arrival_conditions</text></g>
+<g class="block block" data-block="relative"><rect class="box" x="240.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="330.0" y="-3.0">Seen from the planet</text><text class="file" x="330.0" y="16.0">gravity_assist</text></g>
+<g class="block block" data-block="periapsis"><rect class="box" x="240.0" y="117.8" width="180" height="66" rx="4"/><text class="name" x="330.0" y="147.8">Closest approach</text><text class="file" x="330.0" y="166.8">Body</text></g>
+<g class="block block" data-block="turn"><rect class="box" x="570.0" y="117.8" width="180" height="66" rx="4"/><text class="name" x="660.0" y="147.8">Turn angle</text><text class="file" x="660.0" y="166.8">gravity_assist</text></g>
+<g class="block block" data-block="turned"><rect class="box" x="570.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="660.0" y="-3.0">Turn</text><text class="file" x="660.0" y="16.0">gravity_assist</text></g>
+<g class="block block" data-block="frame"><rect class="box" x="900.0" y="-33.0" width="180" height="66" rx="4"/><text class="name" x="990.0" y="-3.0">Seen from the Sun</text><text class="file" x="990.0" y="16.0">lvlh_frame</text></g>
+<g class="block port" data-block="next"><rect class="box" x="1230.0" y="-19.0" width="180" height="38" rx="19.0"/><text class="name" x="1320.0" y="5.0">Next leg</text></g>
+</svg>
