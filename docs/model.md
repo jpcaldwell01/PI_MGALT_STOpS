@@ -25,6 +25,8 @@ from the local horizontal, which is positive away from the Sun:
 \dot u = \frac{v^2}{r} - \frac{\mu}{r^2} + \frac{T}{m}\sin\phi \qquad \dot v = -\frac{u v}{r} + \frac{T}{m}\cos\phi
 ```
 
+![The state of the spacecraft: distance and angle from the Sun, two speeds, mass, and the thrust with its angle](images/model/state.svg)
+
 Here $\dot m_p$ is the mass flow of the engine. An adaptive Runge-Kutta method of order 8 (DOP853) integrates these
 equations.
 
@@ -46,6 +48,12 @@ after Conway, *Spacecraft Trajectory Optimization*):
 
 The equations of `INDIRECT` limit every costate to the range from -1 to 1. Those of `LT_INDIRECT` do not.
 
+This is how both steer on a flight from the Earth over Mars (blue) to Jupiter (violet). Where a line of the direct
+solver is missing, the engine is off. The costates begin anew at both ends of a leg, so the angle of the indirect solver
+may jump where the two arcs of a leg meet:
+
+![Angle of the thrust in time: steps with the direct solver, curves with the indirect one](images/model/steering.svg)
+
 **An engine on solar power** has the thrust $T = 2 P / (g_0 I_{sp})$. The power $P$ falls with the distance from the Sun
 ($r$ in DU, $P_0$ the power at 1 DU), after Rauwolf and Coverstone-Carroll (1996):
 
@@ -54,6 +62,8 @@ P = \frac{P_0}{r^2}\cdot\frac{1.4279 - 0.6139/r + 0.0038/r^2}{1 - 0.2619 r + 0.0
 ```
 
 Within 0.65 DU the formula would fall again. There the power keeps its highest value.
+
+![Power of the solar cells against the distance from the Sun: 132 % at Venus, 56 % at Mars, 3 % at Jupiter](images/model/solar_power.svg)
 
 ## Flybys
 
@@ -74,6 +84,12 @@ keeps its length (Curtis, *Orbital Mechanics for Engineering Students*, section 
 ```
 
 The distance of the closest approach $r_p$ lies between the lowest safe one and the radius of the sphere of influence.
+
+![A flyby of the Earth seen from the planet, and the velocities around the Sun before and after it](images/model/flyby.svg)
+
+This is a flyby of the Earth at a height of 300 km, with a $v_\infty$ of 8 km/s. Seen from the planet, the spacecraft
+leaves as fast as it came, in a direction turned by $\delta = 58$ degrees: $\mathbf v_\infty$ stays on the dashed
+circle. Around the Sun it flies 36.8 km/s in place of 30.8 km/s, without any propellant.
 
 ## The cost
 
@@ -97,6 +113,12 @@ time if a flight takes too long, which rewards it. Here every difference from th
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `MGALT` solvers | 0.001 | 0.05 | 0.001 | 3.5 | 0 |
 | `LT` solvers | 0.01 | 0.1 | 0.01 | 3.5 | 1 |
+
+Three members of one run show what the cost means. Every leg has an arc forward in time (solid) and one backward
+(dashed). The red lines are the gaps between them. The first member is one of the first guesses, the second one comes from the PSO
+island, and the third one is what the LM island made of such guesses:
+
+![Three members of a run: large gaps at a cost of millions, smaller ones, and a closed flight](images/model/arcs.svg)
 
 A flight is **closed** if the first four parts, added over all legs, are at most 1, and it burns less than its own mass.
 
