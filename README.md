@@ -20,6 +20,7 @@ Polytechnic State University, San Luis Obispo, see [history and credits](#histor
 - [Your own mission](#your-own-mission)
 - [With an AI assistant](#with-an-ai-assistant)
 - [What you can choose](#what-you-can-choose)
+- [Explore a flight](#explore-a-flight)
 - [Plots and monitoring](#plots-and-monitoring)
 - [How well it is checked](#how-well-it-is-checked)
 - [What the model leaves out](#what-the-model-leaves-out)
@@ -314,6 +315,26 @@ mission = replace(
 )
 print(optimize(mission, seed=1).best.cost)
 ```
+
+## Explore a flight
+
+```bash
+mgalt-stops run demo_short --seed 1 --view flight.html
+```
+
+[![A flight from Earth to Jupiter in the browser](docs/images/viewer.png)](docs/images/viewer.png)
+
+This opens the finished flight in the browser. Play it, or drag the bar at the bottom, and everything follows:
+
+- the spacecraft, the planets and the direction of the thrust,
+- distance, speed, mass and thrust in time,
+- the equations of motion, each term with its number at this moment,
+- each flyby, where you can [move the closest approach](docs/images/viewer_flyby.png) and see how the turn changes,
+- the gaps where the arcs of a leg meet, with their part of the cost.
+
+Space plays, the arrow keys move by a day, and with Shift by 30. Ctrl and the mouse wheel zoom. The page is a single
+file that needs no internet, so you can send it to somebody who does not have this program. In Python,
+`mgalt_stops.viewer.write_viewer(result, "flight.html")` writes it.
 
 ## Plots and monitoring
 

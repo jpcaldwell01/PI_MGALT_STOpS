@@ -15,5 +15,5 @@ def open_page(file: Path) -> bool:
         return False
     try:
         return webbrowser.open(file.resolve().as_uri())
-    except webbrowser.Error:
+    except (webbrowser.Error, OSError):
         return False

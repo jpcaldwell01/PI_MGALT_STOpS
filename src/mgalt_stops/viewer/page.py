@@ -1,19 +1,13 @@
-"""Writes the page and opens it."""
+"""Writes the page."""
 
 import html
 import json
-import logging
-import os
-import sys
-import webbrowser
 from importlib import resources
 from pathlib import Path
 
 from mgalt_stops import colors
 from mgalt_stops.optimizer import RunResult
 from mgalt_stops.viewer.data import describe_run
-
-log = logging.getLogger(__name__)
 
 
 def write_viewer(result: RunResult, file: Path, seed: int | None = None) -> Path:
@@ -25,17 +19,6 @@ def write_viewer(result: RunResult, file: Path, seed: int | None = None) -> Path
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(render(describe_run(result, seed)), encoding="utf-8")
     return file
-
-
-def open_viewer(file: Path) -> bool:
-    """Open the page in the browser. Returns whether that worked, which it cannot without a display."""
-    if sys.platform not in ("win32", "darwin") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
-        return False  # a browser for the terminal may open there, and would take it over
-    try:
-        return webbrowser.open(Path(file).resolve().as_uri())
-    except (webbrowser.Error, OSError) as error:
-        log.debug("No browser could be opened: %s", error)
-        return False
 
 
 def render(data: dict) -> str:

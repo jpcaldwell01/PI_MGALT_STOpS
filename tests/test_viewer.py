@@ -5,6 +5,7 @@ import math
 import re
 import shutil
 import subprocess
+import sys
 import webbrowser
 from dataclasses import replace
 from importlib import resources
@@ -17,6 +18,7 @@ from test_physics import random_member
 from mgalt_stops import viewer
 from mgalt_stops.ephemeris.constants import AU, SECONDS_PER_DAY, TU_DAYS
 from mgalt_stops.flight import SPEED_UNIT, describe_flight
+from mgalt_stops.pages import open_page
 from mgalt_stops.solvers.flyby import gravity_assist
 from mgalt_stops.viewer import page
 from mgalt_stops.viewer.data import ACCELERATION, describe_run
@@ -267,24 +269,44 @@ def test_template_belongs_to_the_package():
 
 def test_page_opens_in_the_browser(monkeypatch, tmp_path):
     opened = []
-    monkeypatch.setattr(page.sys, "platform", "win32")
+    monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(webbrowser, "open", lambda address: opened.append(address) or True)
-    assert viewer.open_viewer(tmp_path / "a page.html")
+    assert open_page(tmp_path / "a page.html")
     assert opened == [(tmp_path / "a page.html").resolve().as_uri()]
 
 
 def test_no_display_is_no_error(monkeypatch, tmp_path):
-    monkeypatch.setattr(page.sys, "platform", "linux")
+    monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     monkeypatch.setattr(webbrowser, "open", lambda address: pytest.fail("there is no display"))
-    assert not viewer.open_viewer(tmp_path / "viewer.html")
+    assert not open_page(tmp_path / "viewer.html")
 
 
 def test_broken_browser_is_no_error(monkeypatch, tmp_path):
     def broken(address):
         raise webbrowser.Error("no browser")
 
-    monkeypatch.setattr(page.sys, "platform", "darwin")
+    monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(webbrowser, "open", broken)
-    assert not viewer.open_viewer(tmp_path / "viewer.html")
+    assert not open_page(tmp_path / "viewer.html")
+
+
+# ---- The command ------------------------------------------------------------------------------- #
+
+
+def test_command_writes_and_opens_it_in_place_of_plots(monkeypatch, tmp_path, capsys):
+    opened, file = [], tmp_path / "new folder" / "flight.html"
+    monkeypatch.setattr(adapter.cli, "open_page", lambda file: opened.append(file) or True)
+    monkeypatch.setattr(adapter.cli, "_show", lambda _: pytest.fail("it opened the plots"))
+    adapter.command_line(["run", "tiny", "--seed", "1", "--quiet", "--view", str(file)])
+    assert opened == [file]
+    assert "Earth" in file.read_text(encoding="utf-8")
+    assert f"Opened {file}" in capsys.readouterr().out
+
+
+def test_command_checks_the_place_before_the_run(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(adapter.cli, "run_mission", lambda *_, **__: pytest.fail("it ran"))
+    with pytest.raises(SystemExit):
+        adapter.command_line(["run", "tiny", "--view", str(tmp_path)])
+    assert "it is a folder" in capsys.readouterr().err

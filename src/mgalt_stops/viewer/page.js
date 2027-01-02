@@ -572,7 +572,7 @@ function buildHistories() {
   const svg = clear($("histories")), width = svg.getBoundingClientRect().width || 900, wide = width > 640;
   const { flight, arcs } = state, row = wide ? 84 : 92, gap = wide ? 16 : 34, top = wide ? 10 : 26, bottom = 24;
   const height = top + HISTORIES.length * (row + gap) - gap + bottom;
-  Object.assign(chart, { left: wide ? 232 : 46, right: width - 12, values: [] });
+  Object.assign(chart, { left: wide ? 232 : 54, right: width - 12, values: [] });
   svg.setAttribute("height", height);
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   const across = (day) => chart.left + ((chart.right - chart.left) * day) / flight.days;

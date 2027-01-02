@@ -82,6 +82,9 @@ mgalt-stops run my_mission.py --seed 1 --goal propellant --no-plots --quiet --js
 Use `--goal propellant` unless the user only asks whether a flight is possible. Most runs take 5 to 60 seconds. The first
 one takes a minute or two longer, because it compiles the solver, so allow several minutes before you stop it.
 
+Add `--view flight.html` to the run that you present at the end. It opens the flight as an interactive page in the user's
+browser, or prints where the file is.
+
 Read `result.json`. The names of its values end in their units. Start with `closed`:
 
 - **`true`**: the trajectory connects. Look at `what_could_burn_less`: if the flight leaves on the first or last day of

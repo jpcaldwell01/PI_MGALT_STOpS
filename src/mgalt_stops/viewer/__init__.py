@@ -4,6 +4,6 @@ Python calculates every number and writes them with the page into one file, whic
 ``data`` collects the numbers. ``page.html``, ``page.css`` and ``page.js`` show them, and ``page`` puts all together.
 """
 
-from mgalt_stops.viewer.page import open_viewer, write_viewer
+from mgalt_stops.viewer.page import write_viewer
 
-__all__ = ["open_viewer", "write_viewer"]
+__all__ = ["write_viewer"]

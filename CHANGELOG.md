@@ -73,6 +73,7 @@ costs, dates and propellant in the thesis come from the old physics. Do not comp
 
 - **Your own mission from the command line**: `mgalt-stops new my_mission.py` writes a file to change, and
   `mgalt-stops run my_mission.py` runs it. If nothing closes, the report says what could help.
+- **A page to explore a flight** in the browser: `run ... --view flight.html`.
 - **Figures in [the model](docs/model.md)** that show the equations on real flights.
 - **A map of the repository**: `mgalt-stops map` shows the code as a block diagram to click through, with equations. CI
   makes it again after every push.

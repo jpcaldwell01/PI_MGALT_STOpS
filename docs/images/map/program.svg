@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-145 -59 1874 897" role="img" aria-label="PI-MGALT-STOpS">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-145 -59 1346 735" role="img" aria-label="PI-MGALT-STOpS">
 <style>
 text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;fill:#191919}
 .box{fill:#fff;stroke:#191919;stroke-width:1.3}
@@ -17,9 +17,8 @@ text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-ser
 .frame rect{fill:#f8f9fb;stroke:#9aa3ad;stroke-width:1.2;stroke-dasharray:6 4}
 .frame text{font-size:13px;fill:#555;font-weight:600}
 </style>
-<rect x="-145" y="-59" width="1874" height="897" fill="#fff"/>
+<rect x="-145" y="-59" width="1346" height="735" fill="#fff"/>
 <g class="frame"><rect x="-118.8" y="527.8" width="1293.6" height="121.8" rx="8"/><text x="-106.8" y="544.8">Around the program</text></g>
-<g class="frame"><rect x="-118.8" y="690.2" width="1821.6" height="121.8" rx="8"/><text x="-106.8" y="707.2">New files</text></g>
 <g class="wire" data-wire="0"><path d="M90.0 116.0L167.0 116.0"/><path class="head" d="M174.0 116.0L165.0 111.5L165.0 120.5Z"/><text x="132.0" y="109.0">name or file</text></g>
 <g class="wire" data-wire="1"><path d="M354.0 105.0L431.0 105.0"/><path class="head" d="M438.0 105.0L429.0 100.5L429.0 109.5Z"/><text x="396.0" y="98.0">choices</text></g>
 <g class="wire" data-wire="2"><path d="M354.0 266.8L389.0 266.8Q396.0 266.8 396.0 259.8L396.0 134.0Q396.0 127.0 403.0 127.0L431.0 127.0"/><path class="head" d="M438.0 127.0L429.0 122.5L429.0 131.5Z"/><text x="432.2" y="201.4">positions</text></g>
@@ -48,7 +47,4 @@ text{font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-ser
 <g class="block folder" data-block="examples"><rect class="box" x="543.6" y="558.6" width="180" height="66" rx="4"/><text class="name" x="633.6" y="588.6">Examples</text><text class="file" x="633.6" y="607.6">examples</text></g>
 <g class="block folder" data-block="tools"><rect class="box" x="754.8" y="558.6" width="180" height="66" rx="4"/><text class="name" x="844.8" y="588.6">Tools</text><text class="file" x="844.8" y="607.6">tools</text></g>
 <g class="block folder" data-block="ci"><rect class="box" x="966.0" y="558.6" width="180" height="66" rx="4"/><text class="name" x="1056.0" y="588.6">CI</text><text class="file" x="1056.0" y="607.6">.github/workflows</text></g>
-<g class="block block" data-block="new0"><rect class="box" x="-90.0" y="721.0" width="180" height="66" rx="4"/><text class="name" x="0.0" y="751.0">viewer</text><text class="file" x="0.0" y="770.0">viewer/</text></g>
-<g class="block block" data-block="new1"><rect class="box" x="174.0" y="721.0" width="180" height="66" rx="4"/><text class="name" x="264.0" y="751.0">data</text><text class="file" x="264.0" y="770.0">viewer/data.py</text></g>
-<g class="block block" data-block="new2"><rect class="box" x="438.0" y="721.0" width="180" height="66" rx="4"/><text class="name" x="528.0" y="751.0">page</text><text class="file" x="528.0" y="770.0">viewer/page.py</text></g>
 </svg>

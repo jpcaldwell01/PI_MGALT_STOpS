@@ -22,6 +22,7 @@ from mgalt_stops.pages import REPOSITORY_MAP, open_page
 from mgalt_stops.progress import ProgressCallback, log_progress
 from mgalt_stops.report import format_report
 from mgalt_stops.starter import __file__ as starter_file
+from mgalt_stops.viewer import write_viewer
 
 log = logging.getLogger(__name__)
 
@@ -54,10 +55,10 @@ def main(arguments=None):
     mission = _chosen_mission(options, parser)
     try:  # before the run, which can take hours
         _check_folder(options.save_plots)
-        if options.json:
-            _check_folder(options.json.parent)
-            if options.json.is_dir():
-                parser.error(f"cannot write to {options.json}: it is a folder")
+        for file in filter(None, (options.json, options.view)):
+            _check_folder(file.parent)
+            if file.is_dir():
+                parser.error(f"cannot write to {file}: it is a folder")
         if options.live_page:
             LivePage(options.live_page, mission)  # the run does the same again
     except OSError as error:
@@ -74,7 +75,7 @@ def main(arguments=None):
         result = run_mission(
             mission,
             options.seed,
-            plots=options.plots,
+            plots=options.plots and not options.view,  # the page would have to wait for the windows
             save_plots=options.save_plots,
             plot_format=options.plot_format,
             on_progress=view or log_progress,
@@ -82,6 +83,8 @@ def main(arguments=None):
         )
         if options.json:
             save_json(result, options.json, options.seed)
+        if options.view:
+            _show_page(write_viewer(result, options.view, options.seed))
     except KeyboardInterrupt:  # the monitors have shown their last state already
         print("Stopped with Ctrl+C. There is no result.", file=sys.stderr)
         sys.exit(INTERRUPTED)
@@ -139,11 +142,16 @@ def _show_map(copy_to, parser):
         except OSError as error:
             parser.error(f"cannot write {copy_to}: {error.strerror}")
         page = copy_to
-    print(f"{'Opened' if open_page(page) else 'Open this file in a browser:'} {page.resolve()}")
+    _show_page(page)
     if copy_to is None:
         print(
             "If the browser does not show it, save it where the browser may read: mgalt-stops map repository_map.html"
         )
+
+
+def _show_page(file):
+    """Open a page, or say where it is."""
+    print(f"{'Opened' if open_page(file) else 'Open this file in a browser:'} {file.resolve()}")
 
 
 def _check_folder(folder):
@@ -261,6 +269,12 @@ def _parser():
     )
     run.add_argument("--no-plots", dest="plots", action="store_false", help="do not show the plots")
     run.add_argument("--save-plots", type=Path, metavar="FOLDER", help="save the plots instead of showing them")
+    run.add_argument(
+        "--view",
+        type=Path,
+        metavar="FILE",
+        help="save the flight as a page to explore, such as flight.html, and open that in place of the plots",
+    )
     run.add_argument("--plot-format", choices=("png", "pdf", "svg"), default="png", help="of the saved plots")
     run.add_argument(
         "--progress",

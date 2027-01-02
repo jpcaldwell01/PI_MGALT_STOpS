@@ -51,9 +51,6 @@ How a mission becomes a trajectory. The islands search, the solver tells them wh
 | Examples | Short programs to start from. | [examples](../examples) |
 | Tools | They make the files that come with the package: planet tables, the trained network, images and this map. | [tools](../tools) |
 | CI | What GitHub does on every push. | [.github/workflows](../.github/workflows) |
-| viewer | An interactive page of a finished run, for the browser: the flight in motion, its equations, flybys and gaps. | [viewer/__init__.py](../src/mgalt_stops/viewer/__init__.py) |
-| data | The numbers of the page, in the units that it shows. | [viewer/data.py](../src/mgalt_stops/viewer/data.py) |
-| page | Writes the page and opens it. | [viewer/page.py](../src/mgalt_stops/viewer/page.py) |
 
 ## Mission
 
@@ -66,7 +63,7 @@ Part of [PI-MGALT-STOpS](#pi-mgalt-stops).
 | Block | What it does | Code |
 | --- | --- | --- |
 | Starter file | A commented mission to change. 'mgalt-stops new my_mission.py' writes a copy. | [starter.py](../src/mgalt_stops/starter.py) |
-| Included missions | Nine missions, most of them from the thesis. | [missions.py](../src/mgalt_stops/missions.py) |
+| Included missions | Ready to run, most of them from the thesis. | [missions.py](../src/mgalt_stops/missions.py) |
 | Presets | Small and large searches, engines and island sets. | [presets.py](../src/mgalt_stops/presets.py) |
 | Options | One class for each group of options. Each checks its own values. | [options.py](../src/mgalt_stops/options.py) |
 | Mission | All choices together. It checks whether they fit each other. | [Mission](../src/mgalt_stops/config.py#L36) |
@@ -383,6 +380,8 @@ Part of [PI-MGALT-STOpS](#pi-mgalt-stops).
 | Report | With hints if a flight does not close. | [report.py](../src/mgalt_stops/report.py) |
 | JSON | For scripts, and for AI assistants. | [export.py](../src/mgalt_stops/export.py) |
 | [Plots](#plots) | Shown in windows, or saved. | [plotting/__init__.py](../src/mgalt_stops/plotting/__init__.py) |
+| Numbers to explore | Every term of the equations along the flight. | [viewer/data.py](../src/mgalt_stops/viewer/data.py) |
+| Page to explore | The flight in motion, in the browser. | [viewer/page.py](../src/mgalt_stops/viewer/page.py), [viewer/__init__.py](../src/mgalt_stops/viewer/__init__.py) |
 
 ## Plots
 
