@@ -51,6 +51,9 @@ How a mission becomes a trajectory. The islands search, the solver tells them wh
 | Examples | Short programs to start from. | [examples](../examples) |
 | Tools | They make the files that come with the package: planet tables, the trained network, images and this map. | [tools](../tools) |
 | CI | What GitHub does on every push. | [.github/workflows](../.github/workflows) |
+| viewer | An interactive page of a finished run, for the browser: the flight in motion, its equations, flybys and gaps. | [viewer/__init__.py](../src/mgalt_stops/viewer/__init__.py) |
+| data | The numbers of the page, in the units that it shows. | [viewer/data.py](../src/mgalt_stops/viewer/data.py) |
+| page | Writes the page and opens it. | [viewer/page.py](../src/mgalt_stops/viewer/page.py) |
 
 ## Mission
 
