@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>@@title@@</title>
+<style>
+:root { color-scheme: light; @@colors@@ }
+@@style@@
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">@@title@@</h1>
+  <p id="verdict"></p>
+  <p id="summary"></p>
+  <div id="choices" class="tabs" role="group" aria-label="Trajectories to choose from" hidden></div>
+</header>
+<noscript><p>This page needs JavaScript to draw the flight. It loads nothing from the internet.</p></noscript>
+<main id="main" hidden>
+  <section id="flight" aria-label="The flight">
+    <div class="map" id="map">
+      <canvas id="still"></canvas><canvas id="moving" role="img" aria-label="Map of the flight from the north"></canvas>
+      <div class="views" id="views"></div>
+      <p class="hint" id="hint" hidden>Hold Ctrl and turn the wheel to zoom</p>
+    </div>
+    <div class="now">
+      <dl id="numbers"></dl>
+      <svg id="dial" viewBox="0 0 200 176" role="img" aria-label="Direction of flight and thrust"></svg>
+    </div>
+    <ol id="route"></ol>
+    <p class="key" id="key"></p>
+  </section>
+
+  <section>
+    <h2>The flight in time</h2>
+    <svg id="histories" role="img" aria-label="Time histories"></svg>
+  </section>
+
+  <section id="motion">
+    <h2>Equations of motion</h2>
+    <p>Gravity and the engine change how fast the spacecraft moves away from the Sun, <i>u</i>, and along its orbit,
+      <i>v</i>. Each row is one term of the equation, with the numbers of this moment. The gravity of the Sun,
+      <i>μ</i>, is <span id="sun-mu"></span> km³/s².</p>
+    <div class="pair" id="accelerations"></div>
+    <p id="weaker"></p>
+    <div class="pair">
+      <div id="rates"></div>
+      <div id="steering"></div>
+    </div>
+    <div id="costates"></div>
+  </section>
+
+  <section id="flybys" hidden>
+    <h2>Flybys</h2>
+    <div class="tabs" id="flyby-tabs" role="group" aria-label="Flybys"></div>
+    <p>Seen from the planet, the spacecraft leaves as fast as it came, but its gravity has turned the
+      velocity. Seen from
+      the Sun, the speed has changed too. The closer it passes, the larger the turn.</p>
+    <div class="slide">
+      <label for="periapsis">Closest approach</label>
+      <input type="range" id="periapsis" min="0" max="1000" step="1">
+      <button id="as-flown">As flown</button>
+      <p id="what-if"></p>
+    </div>
+    <div class="panels">
+      <figure><svg id="hyperbola" viewBox="0 0 320 320" role="img" aria-label="Path around the planet"></svg>
+        <figcaption>The path, as the planet sees it</figcaption></figure>
+      <figure><svg id="triangle" viewBox="0 0 320 320" role="img" aria-label="Velocities"></svg>
+        <figcaption id="triangle-text"></figcaption></figure>
+      <figure><svg id="turns" viewBox="0 0 320 320" role="img" aria-label="Turn by distance"></svg>
+        <figcaption>The turn for every distance</figcaption></figure>
+    </div>
+    <p class="soft">In both pictures on the left, the Sun is on the left and the planet moves up.</p>
+    <div class="formula" id="turn-formula"></div>
+    <dl class="row" id="flyby-numbers"></dl>
+  </section>
+
+  <section id="match">
+    <h2 id="match-title"></h2>
+    <div class="tabs" id="match-tabs" role="group" aria-label="Legs"></div>
+    <p id="match-text"></p>
+    <div class="panels meet">
+      <figure><svg id="places" viewBox="0 0 320 320" role="img" aria-label="Gap between the places"></svg>
+        <figcaption id="places-text"></figcaption></figure>
+      <figure><svg id="speeds" viewBox="0 0 320 320" role="img" aria-label="Gap between the velocities"></svg>
+        <figcaption id="speeds-text"></figcaption></figure>
+      <div class="wide"><table id="gaps"></table></div>
+    </div>
+    <div class="formula" id="cost-formula"></div>
+  </section>
+
+  <section>
+    <h2>About this run</h2>
+    <dl class="row" id="facts"></dl>
+  </section>
+</main>
+<div id="transport" role="group" aria-label="Time" hidden>
+  <button id="play" aria-label="Play"></button>
+  <output id="clock"></output>
+  <div id="strip"><svg id="legs" aria-hidden="true"></svg>
+    <input type="range" id="time" min="0" step="any" aria-label="Day of the flight"></div>
+  <label class="speed"><select id="speed" aria-label="Speed"></select></label>
+</div>
+<script type="application/json" id="data">@@data@@</script>
+<script>
+@@script@@
+</script>
+</body>
+</html>

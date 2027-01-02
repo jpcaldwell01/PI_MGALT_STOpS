@@ -38,7 +38,7 @@ version = { attr = "mgalt_stops.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-mgalt_stops = ["ephemeris/data/*.npz", "learning/data/*.npz", "pages/*.html"]
+mgalt_stops = ["ephemeris/data/*.npz", "learning/data/*.npz", "pages/*.html", "viewer/page.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
