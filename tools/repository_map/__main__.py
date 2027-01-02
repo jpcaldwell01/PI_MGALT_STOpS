@@ -20,7 +20,7 @@ from source import PACKAGE, REPOSITORY, describe, document_formulas, package_fil
 PAGE = f"{PACKAGE}/pages/repository_map.html"
 DOCUMENT = "docs/repository_map.md"
 IMAGES = "docs/images/map"
-ONLINE = "https://github.com/jpcaldwell01/PI_MGALT_STOpS/blob/main/"
+ONLINE = "https://github.com/jpcaldwell01/PI_MGALT_STOpS/blob/v2/"
 NEW_FILES = 7  # in a row
 CAPTION = 24  # letters that fit into a block
 

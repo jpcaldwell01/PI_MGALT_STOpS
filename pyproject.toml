@@ -17,8 +17,8 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/jpcaldwell01/PI_MGALT_STOpS"
-Changelog = "https://github.com/jpcaldwell01/PI_MGALT_STOpS/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/jpcaldwell01/PI_MGALT_STOpS/tree/v2"
+Changelog = "https://github.com/jpcaldwell01/PI_MGALT_STOpS/blob/v2/CHANGELOG.md"
 
 [project.scripts]
 mgalt-stops = "mgalt_stops.cli:main"

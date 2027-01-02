@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 beta
+
+On the branch `v2`. The branch `main` and the tag `v1.3` hold version 1.3.
 
 Everything since version 1.3, the version of the thesis by Caldwell (2023).
 

@@ -15,4 +15,4 @@ Spacecraft Trajectory Optimization Suite (2023). Its PDF is in the repository. I
 names that end in .m belong to their MATLAB code, from which these parts were ported.
 """
 
-__version__ = "2.0.0.dev0"
+__version__ = "2.0.0b1"

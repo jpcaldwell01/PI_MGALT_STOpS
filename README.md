@@ -2,6 +2,12 @@
 
 **Spacecraft Trajectory Optimization Suite for low-thrust missions with gravity assists.**
 
+> [!WARNING]
+> **This is the beta of version 2.0, on the branch `v2`.** It is mostly new code, and its results differ from those of
+> version 1.3 and of the 2023 thesis, also for the same mission and seed: [what has changed](CHANGELOG.md). Nobody
+> outside the project has reviewed it yet, so check a result before you rely on it. The code that belongs to the thesis
+> is [version 1.3](https://github.com/jpcaldwell01/PI_MGALT_STOpS/tree/v1.3).
+
 You name the planets, a launch window and a spacecraft with an electric engine. The program looks for a flight that
 connects the planets: when to leave, where to push at every moment, and how to pass each planet on the way. Several
 search algorithms, called islands, work on the same mission and share their best solutions.
@@ -40,7 +46,7 @@ download is about 120 MB, most of it planet data and the thesis. Everything toge
 Linux, macOS and Raspberry Pi:
 
 ```bash
-git clone --depth 1 https://github.com/jpcaldwell01/PI_MGALT_STOpS.git
+git clone --depth 1 --branch v2 https://github.com/jpcaldwell01/PI_MGALT_STOpS.git
 cd PI_MGALT_STOpS
 python3 -m venv .venv
 source .venv/bin/activate
@@ -51,7 +57,7 @@ mgalt-stops run demo_short --seed 1
 Windows, in the Command Prompt:
 
 ```bat
-git clone --depth 1 https://github.com/jpcaldwell01/PI_MGALT_STOpS.git
+git clone --depth 1 --branch v2 https://github.com/jpcaldwell01/PI_MGALT_STOpS.git
 cd PI_MGALT_STOpS
 py -m venv .venv
 .venv\Scripts\activate
